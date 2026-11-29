@@ -58,12 +58,20 @@
     if (built) return; built = true;
     const ov = document.createElement('div'); ov.id = 'opb';
     ov.innerHTML = '<style>' + css + '</style><div class="op-top"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">' +
-      '<b style="font-size:16.5px">🛡️ OPSEC Bible</b><span class="small mute" id="opn"></span><span class="sp"></span><button class="ib" id="opbm" title="Bookmark this OPSEC Bible post or jump to any book bookmark">🔖 Bookmark</button><button class="ib" id="ophome" style="display:none">← All posts</button><button class="ib" id="opx">← Shelves</button></div>' +
+      '<b style="font-size:16.5px">🛡️ OPSEC Bible</b><span class="small mute" id="opn"></span><span class="sp"></span><button class="ib" id="opspk" style="display:none" title="Read this OPSEC Bible article aloud">🔊 Read aloud</button><button class="ib" id="opbm" title="Bookmark this OPSEC Bible post or jump to any book bookmark">🔖 Bookmark</button><button class="ib" id="ophome" style="display:none">← All posts</button><button class="ib" id="opx">← Shelves</button></div>' +
       '<div class="row" id="opbar" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="opq" type="text" placeholder="Search the OPSEC Bible... (try tor, simplex, monero, metadata)" style="flex:1;min-width:220px">' +
       '<button class="ib" data-sec="opsec">🛡️ OPSEC</button><button class="ib" data-sec="productivity">⚡ Productivity</button></div></div>' +
       '<div class="op-shell"><aside class="op-side" id="opside" style="display:none"></aside><div class="scroll op-main" id="opbody"></div></div><div class="op-foot" id="opfoot"></div>';
     root.appendChild(ov);
     $('opx').onclick = close;
+    $('opspk').onclick = () => {
+      if (!A.speech) return A.toast('Read aloud is not available.');
+      const bodyEl = $('opbody') && $('opbody').querySelector('.op-body');
+      const sel = window.getSelection ? String(window.getSelection()).trim() : '';
+      const txt = sel || (bodyEl ? bodyEl.innerText.trim() : '');
+      if (!txt) return A.toast('Open an article first to read it aloud.');
+      A.speech.speak(txt, $('opspk'));
+    };
     $('opbm').onclick = () => {
       if (!A.bm) return;
       A.bm.menu($('opbm'), {
@@ -74,7 +82,7 @@
         open: b => A.library && A.library.openBookmark ? A.library.openBookmark(b) : null
       });
     };
-    $('ophome').onclick = () => { view.t = 'home'; view.path = ''; view.title = ''; draw(); };
+    $('ophome').onclick = () => { try { A.speech && A.speech.stop(); } catch (e) { } view.t = 'home'; view.path = ''; view.title = ''; draw(); };
     let t = null; $('opq').oninput = e => { clearTimeout(t); t = setTimeout(() => { view.q = e.target.value.trim(); view.t = 'home'; draw(); }, 150); };
     $('opbar').onclick = e => { const b = e.target.closest('[data-sec]'); if (!b) return; view.sec = b.dataset.sec; view.tag = ''; view.t = 'home'; draw(); };
     $('opside').onclick = e => {
@@ -133,6 +141,7 @@
   async function draw() {
     const b = $('opbody'), side = $('opside'); if (!b) return;
     $('ophome').style.display = view.t === 'post' ? '' : 'none';
+    if ($('opspk')) $('opspk').style.display = view.t === 'post' ? '' : 'none';
     document.querySelectorAll('#opbar [data-sec]').forEach(x => x.classList.toggle('pri', x.dataset.sec === view.sec && !view.q));
     foot();
     if (!st || !st.installed) {
@@ -185,9 +194,11 @@
   }
 
   async function openPost(section, p, opts) {
+    try { A.speech && A.speech.stop(); } catch (e) { }
     const r = await api('/api/opsec-bible/post?s=' + encodeURIComponent(section) + '&p=' + encodeURIComponent(p));
     const b = $('opbody'); if (!b) return;
     view.t = 'post'; view.sec = section; view.path = p; $('ophome').style.display = '';
+    if ($('opspk')) $('opspk').style.display = '';
     if (!r || r.error || !r.html) { view.title = ''; b.innerHTML = '<div class="op-wrap"><div class="op-card"><p class="mute">That post is not in your copy.</p></div></div>'; return; }
     const m = r.meta || {};
     view.title = m.title || (posts && (posts.find(x => x.section === section && x.path === p) || {}).title) || p.replace(/\.md$/i, '');
@@ -229,7 +240,7 @@
   function badge(card) { if (!card || !st) return; if (st.available && st.installed) { const s = document.createElement('div'); s.className = 'small op-up'; s.style.cssText = 'color:var(--acc);font-weight:700;margin-top:6px'; s.textContent = 'Update available'; card.appendChild(s); } }
 
   async function open() { A.showTab('lib'); build(); $('opb').style.display = 'flex'; $('opbody').innerHTML = '<p class="mute" style="text-align:center;margin-top:40px">Loading...</p>'; await refreshStatus(); if (st && st.busy) watch(); draw(); }
-  function close() { const ov = $('opb'); if (ov) ov.style.display = 'none'; }
+  function close() { try { A.speech && A.speech.stop(); } catch (e) { } const ov = $('opb'); if (ov) ov.style.display = 'none'; }
   const isOpen = () => !!$('opb') && $('opb').style.display !== 'none';
 
   async function openBookmark(url, bm) {

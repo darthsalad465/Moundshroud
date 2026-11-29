@@ -16,6 +16,7 @@
       F.getBible().then(() => init(b, opts)).catch(() => { b.innerHTML = '<div class="scroll pad"><div class="card">The Bible could not be loaded.</div></div>'; });
     },
     currentSpot: () => activeApi ? activeApi.currentSpot() : { url: '', title: '', el: null },
+    currentText: () => activeApi ? activeApi.currentText() : '',
     openRef: (ref, bm) => activeApi && activeApi.openRef(ref, bm)
   };
 
@@ -98,7 +99,7 @@
       const bkn = bk(c), n = bkn.ch.length;
       let h = '<div class="pb-card" data-i="' + i + '"><div class="pb-row" style="margin-bottom:6px"><span class="pb-ref">' + esc2(label(c)) + '</span><span class="small mute">' + trShort() + '</span><span style="flex:1"></span>' +
         '<button class="ib" data-a="prev" title="Previous chapter">◀</button><button class="ib" data-a="next" title="Next chapter">▶</button>' + (!c.whole && !c.book ? '<button class="ib" data-a="chapter">Whole chapter</button><button class="ib" data-a="ctx">' + (c.ctx ? 'Less' : '+ Context') + '</button>' : '') +
-        '<button class="ib" data-a="bm" title="Bookmark this passage in Library">🔖 Bookmark</button><button class="ib" data-a="copy">Copy</button><button class="ib" data-a="spirit">Open in Spiritual</button><button class="ib" data-a="explain">Explain</button><button class="ib" data-a="close" title="Remove">✕</button></div>';
+        '<button class="ib" data-a="speak" title="Read this passage aloud">🔊 Read</button><button class="ib" data-a="bm" title="Bookmark this passage in Library">🔖 Bookmark</button><button class="ib" data-a="copy">Copy</button><button class="ib" data-a="spirit">Open in Spiritual</button><button class="ib" data-a="explain">Explain</button><button class="ib" data-a="close" title="Remove">✕</button></div>';
       if (c.book) h += '<div class="small mute" style="margin-bottom:8px">' + esc2(bkn.t === 'NT' ? 'New Testament' : 'Old Testament') + (bkn.dc ? ' · deuterocanonical' : '') + ' · ' + n + ' chapter' + (n === 1 ? '' : 's') + '. Pick a chapter:</div><div style="margin-bottom:10px">' + Array.from({ length: n }, (_, k) => '<span class="pb-chap" data-ch="' + k + '">' + (k + 1) + '</span>').join('') + '</div>';
       return h + '<div class="pb-txt" style="font-size:' + size() + 'px">' + textHtml(c) + '</div></div>';
     };
@@ -148,6 +149,10 @@
       else if (k === 'chapter') { st.cards[i] = { b: c.b, c: c.c, whole: true }; draw(); }
       else if (k === 'ctx') { c.ctx = c.ctx ? 0 : 3; draw(); }
       else if (k === 'close') { st.cards.splice(i, 1); draw(); }
+      else if (k === 'speak' && A.speech) {
+        const txt = label(c) + '. ' + versesOf(c).filter(v => !v.ctxv).map(v => v.t.replace(/\s*\n\s*/g, ' ')).join(' ');
+        A.speech.speak(txt, a);
+      }
       else if (k === 'bm' && A.bm) {
         const ref = label(c), u = 'bible://' + encodeURIComponent(ref), t = '📖 ' + ref + ' (' + trShort() + ')';
         const bm = A.bm.add(q('pbsc'), 'lib', u, t);
@@ -164,6 +169,10 @@
         const ref = curRef();
         if (!ref) return { url: '', title: '', el: null };
         return { url: 'bible://' + encodeURIComponent(ref), title: '📖 ' + ref + ' (' + trShort() + ')', el: q('pbsc') };
+      },
+      currentText: () => {
+        if (!st.cards.length) return '';
+        return st.cards.map(c => label(c) + '. ' + versesOf(c).filter(v => !v.ctxv).map(v => v.t.replace(/\s*\n\s*/g, ' ')).join(' ')).join(' ');
       },
       openRef: (ref, bm) => {
         go(ref);
