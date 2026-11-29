@@ -12,8 +12,42 @@
     insane: { id: 'insane', label: 'Insane', icon: '🔴', depth: 15, col: '#f87171', note: '4–5 stages · multi-hop CTF gauntlet & 3–6 stacked layers' }
   };
 
+  /* ---------------------------------------------------------------- pictures
+     An image file is not readable text: the puzzle rooms merge a whole simulated PC, so a picture has to open in the
+     viewer here too instead of printing the one-line description the machine stores in its place. */
+  const PIC_EXT = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'tif', 'tiff', 'svg', 'ico', 'heic'];
+  const pictureOf = (path, text, os, host, user) => {
+    const ext = (String(path).match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase();
+    if (!PIC_EXT.includes(ext)) return null;
+    const A = window.A;
+    const hint = (/^\s*\(([^()]{2,90})\)\s*$/.exec(String(text == null ? '' : text)) || [, ''])[1];
+    const shown = A && typeof A.imageView === 'function'
+      ? A.imageView({ path: String(path).replace(/^\.?\//, ''), host: host || 'PUZZLE-LAB', user: user || 'solver',
+        text: hint, ext, os: os === 'windows' ? 'windows' : 'linux' })
+      : null;
+    return '[ ' + ext.toUpperCase() + ' image' + (hint ? ' — ' + hint : '') + ' ] ' +
+      (shown ? 'open in the viewer (click it, or press Esc, to close).' : 'the viewer draws this file.');
+  };
+
   const CATEGORIES = {
     bash: [
+      ['auto', '🎲 Random (Tier-Scaled)'],
+      ['breadcrumb', '🗺️ Vault Breadcrumb Chain'],
+      ['corrupt_shards', '🧩 Corrupted Shard Assembly'],
+      ['forensic_corr', '🕵️ Multi-Log Forensics'],
+      ['pipeline', '⛓️ Multi-Stage Pipeline'],
+      ['hidden', '🔒 Hidden Vault'],
+      ['assemble', '📦 Fragment Assembly'],
+      ['grep', '🔍 Log Hunt'],
+      ['nested', '🌳 Deep Nested Tree'],
+      ['encoded', '🔐 Encoded Secret'],
+      ['count', '📊 Log Frequency Count'],
+      ['sep', '📐 Field Separators (awk -F, cut -d)'],
+      ['flags', '🚩 Grep Flags (-i -w -n -v -l)'],
+      ['recon', '🧭 Whole-Disk Recon (grep -r)'],
+      ['intrusion', '🕵️ Break-In: person → company → government']
+    ],
+    zsh: [
       ['auto', '🎲 Random (Tier-Scaled)'],
       ['breadcrumb', '🗺️ Vault Breadcrumb Chain'],
       ['corrupt_shards', '🧩 Corrupted Shard Assembly'],
@@ -369,11 +403,19 @@
   function buildCustomFileRoom(spec) {
     spec = Object.assign({}, spec);
     const shell = spec.shell || 'bash';
+    /* 'all' is MoundShell's combined shell: one tree at the Unix paths, carrying bash, zsh/macOS, Command Prompt
+       and PowerShell commands at once (see mergeWinTables below). */
+    const isAll = shell === 'all';
     const diff = spec.difficulty;
     /* Windows rooms are a real workstation: the files live in the user's profile (C:\Users\<user>), and the rest of
        the machine (Desktop, Documents, Downloads, AppData, Program Files, Windows) is there as it would be on a PC. */
-    const isWin = shell === 'powershell' || shell === 'cmd';
-    const pcUser = String(spec.user || 'solver').replace(/[\\/:*?"<>|]/g, '') || 'solver';
+    const isWin = shell === 'powershell' || shell === 'pwsh' || shell === 'cmd';
+    /* the combined shell takes PowerShell's pipeline rules ($vars, object pipelines) on top of the Unix tree, so a
+       pasted `Get-Process | Sort-Object CPU | Select-Object -First 2` behaves as it does in PowerShell */
+    const isPs = shell === 'powershell' || shell === 'pwsh' || shell === 'all';
+    /* the Windows command kit is installed for the combined shell too, but onto the Unix tree */
+    const winKit = isWin || isAll;
+    const pcUser = String((spec.machine && spec.machine.user) || spec.user || 'solver').replace(/[\\/:*?"<>|]/g, '') || 'solver';
     let filesMap = spec.files && typeof spec.files === 'object' ? spec.files : { 'README.txt': spec.brief || '' };
     /* the task text keeps only its objective; the explanation becomes a file you have to find */
     if (diff && spec.trimBrief !== false) {
@@ -384,7 +426,7 @@
       }
     }
     /* more floors down means more to search: clutter scales with the difficulty and never overwrites a real file */
-    if (diff && spec.pad !== false) {
+    if (diff && spec.pad !== false && !spec.machine) {
       const target = Number(spec.pad) || ({ easy: 10, medium: 26, hard: 50, insane: 85 }[diff] || 26);
       const existing = Object.keys(filesMap);
       if (existing.length < target) {
@@ -394,7 +436,7 @@
       }
     }
     /* Two notes left inside the machine: where the trail starts and the first move. They never carry the answer. */
-    if (diff && window.TerminalHints) {
+    if (diff && !spec.machine && window.TerminalHints) {
       /* copy before adding, so the caller's spec.files never changes */
       filesMap = Object.assign({}, filesMap);
       const notes = TerminalHints.noteTexts({ hint: spec.hint, hints: spec.hints, walkthrough: spec.walkthrough, answer: spec.answer, files: filesMap });
@@ -409,7 +451,7 @@
     const { put, isDir, textOf, walk, listTree } = L.fs;
     const entries = Object.entries(filesMap);
     /* the machine comes first; the room's own files are written on top, so a task file never disappears */
-    if (isWin && window.TerminalPC) {
+    if (isWin && window.TerminalPC && !spec.machine) {
       TerminalPC.merge(tree, TerminalPC.windows({ user: pcUser, host: 'PUZZLE-LAB', seed: spec.seed || 1, leaf: t => ({ text: t }) }));
       cwd.push('Users', pcUser);
     } else if (window.TerminalPC && !spec.machine) {
@@ -417,7 +459,7 @@
          The Moundshroud app shell (spec.machine) is a real file view, so it never gets a fake PC mixed into it. */
       TerminalPC.merge(tree, TerminalPC.linux({ user: 'solver', host: 'puzzle-lab', seed: spec.seed || 1, leaf: t => ({ text: t }) }));
     }
-    const pcPrefix = isWin ? 'Users/' + pcUser + '/' : '';
+    const pcPrefix = isWin && !spec.machine ? 'Users/' + pcUser + '/' : '';
     if (!entries.length) put(tree, pcPrefix + 'README.txt', spec.brief || 'Custom puzzle room');
     for (const [k, v] of entries) {
       const clean = String(k || '').trim().replace(/^\/+/, '').replace(/\\/g, '/');
@@ -475,7 +517,7 @@
     };
 
     const C = {};
-    if (shell === 'bash' && typeof TerminalOpsTraining !== 'undefined') {
+    if ((shell === 'bash' || shell === 'zsh' || isAll) && typeof TerminalOpsTraining !== 'undefined') {
       Object.assign(C, TerminalOpsTraining.asCommands(result => result.out));
     }
     if (!isWin) C.chmod = a => Unix.chmod(a, resolve, walkN, isDir).out;
@@ -547,7 +589,10 @@
           if (r.err) {
             if (!reportError) return 'cat: ' + r.err;
             reportError('cat: ' + r.err);
-          } else outs.push(r.text);
+          } else {
+            const pic = pictureOf(f, r.text, isWin, 'PUZZLE-LAB', isWin ? pcUser : 'solver');
+            outs.push(pic || r.text);
+          }
         }
         combined = outs.join('\n');
       }
@@ -670,6 +715,22 @@
         user: isWin ? pcUser : 'solver'
       });
     };
+    /* a wildcard argument (`tree -P '*.log'`) becomes a regex the way GNU tree reads it */
+    const treeGlob = pat => {
+      const p = String(pat == null ? '' : pat).replace(/^["']|["']$/g, '');
+      if (!p) return null;
+      const rx = p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+      try { return new RegExp('^' + rx + '$'); } catch (e) { return null; }
+    };
+    const treeSize = (n, human) => {
+      const b = isDir(n) ? 4096 : textOf(n).length;
+      if (!human) return String(b);
+      if (b < 1024) return b + 'B';
+      const units = ['K', 'M', 'G'];
+      let v = b, i = -1;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return (v < 10 ? v.toFixed(1) : String(Math.round(v))) + units[i];
+    };
     C.tree = a => {
       if (isWin && window.TerminalPlayground?.winTreeListing) {
         const target = a.find(x => !x.startsWith('/') && !x.startsWith('-'));
@@ -677,19 +738,92 @@
         if (!isDir(node)) return 'Invalid path - ' + String(target || '.').toUpperCase();
         return window.TerminalPlayground.winTreeListing(node, C.pwd().replace(/\//g, '\\'), a);
       }
-      const showHidden = a.includes('-a');
-      const t = a.find(x => !x.startsWith('-')) || '.'; const n = walkN(resolve(t));
-      if (!isDir(n)) return 'tree: not a directory';
-      const rows = [t];
-      const rec = (node, pre) => {
-        const ks = Object.keys(node).filter(k => showHidden || k[0] !== '.').sort();
+      let showHidden = false, dirsOnly = false, maxDepth = Infinity, fullPath = false, sizes = false, human = false,
+        noReport = false, dirsFirst = false, include = null, exclude = null, target = '';
+      /* GNU tree reads a value after these; without this, `tree -P ".*"` used the pattern as the folder name */
+      const takesValue = new Set(['-P', '--pattern', '-I', '--exclude', '-L', '--level', '-H', '--title', '-T', '--charset',
+        '-o', '--filelimit', '--timefmt', '--sort', '--hintro', '--houtro', '--infile', '--fromfile']);
+      for (let i = 0; i < a.length; i++) {
+        const tok = String(a[i]);
+        if (tok === '--') { if (!target && a[i + 1] != null) target = String(a[++i]); continue; }
+        if (tok === '--all') { showHidden = true; continue; }
+        if (tok === '--dirsfirst') { dirsFirst = true; continue; }
+        if (tok === '--noreport') { noReport = true; continue; }
+        if (tok === '--prune') continue;
+        if (takesValue.has(tok)) {
+          const v = a[i + 1] == null ? '' : String(a[++i]);
+          if (tok === '-P' || tok === '--pattern') include = treeGlob(v);
+          else if (tok === '-I' || tok === '--exclude') exclude = treeGlob(v);
+          else if (tok === '-L' || tok === '--level') maxDepth = Math.max(0, parseInt(v, 10) || 0);
+          continue;
+        }
+        if (/^-[a-zA-Z]+$/.test(tok) && tok.length > 2) {
+          for (const ch of tok.slice(1)) {
+            if (ch === 'a') showHidden = true;
+            else if (ch === 'd') dirsOnly = true;
+            else if (ch === 'f') fullPath = true;
+            else if (ch === 's') sizes = true;
+            else if (ch === 'h') { sizes = true; human = true; }
+          }
+          continue;
+        }
+        if (/^-L\d+$/.test(tok)) { maxDepth = Math.max(0, parseInt(tok.slice(2), 10) || 0); continue; }
+        if (tok.startsWith('-')) {
+          if (tok === '-a') showHidden = true;
+          else if (tok === '-d') dirsOnly = true;
+          else if (tok === '-f') fullPath = true;
+          else if (tok === '-s') sizes = true;
+          else if (tok === '-h') { sizes = true; human = true; }
+          continue;
+        }
+        if (!target) target = tok;
+      }
+      const t = target || '.';
+      const baseParts = resolve(t);
+      const rootNode = walkN(baseParts);
+      if (rootNode === undefined) return 'tree: ' + t + ': No such file or directory';
+      const rows = [fullPath ? '/' + baseParts.join('/') : t];
+      const stats = { d: 0, f: 0 };
+      const report = () => noReport ? [] : ['', stats.d + (stats.d === 1 ? ' directory, ' : ' directories, ') + stats.f + (stats.f === 1 ? ' file' : ' files')];
+      if (!isDir(rootNode)) {
+        stats.f = 1;
+        return rows.concat(report()).join('\n');
+      }
+      /* with -P, a folder only appears when it or something below it matches, so `tree -a -P ".*"`
+         is the hidden tree and not the whole visible skeleton */
+      const subtreeHas = (node, depth) => {
+        if (depth >= maxDepth) return false;
+        for (const k of Object.keys(node)) {
+          if (!showHidden && k[0] === '.') continue;
+          const child = node[k], isD = isDir(child);
+          if (dirsOnly && !isD) continue;
+          if (exclude && exclude.test(k)) continue;
+          if (include.test(k)) return true;
+          if (isD && subtreeHas(child, depth + 1)) return true;
+        }
+        return false;
+      };
+      const rec = (node, pre, depth, relParts) => {
+        if (depth >= maxDepth) return;
+        let ks = Object.keys(node).filter(k => {
+          if (!showHidden && k[0] === '.') return false;
+          const child = node[k], isD = isDir(child);
+          if (dirsOnly && !isD) return false;
+          if (exclude && exclude.test(k)) return false;
+          if (include && !include.test(k)) return isD && subtreeHas(child, depth + 1);
+          return true;
+        }).sort();
+        if (dirsFirst) ks = ks.filter(k => isDir(node[k])).concat(ks.filter(k => !isDir(node[k])));
         ks.forEach((k, i) => {
-          const last = i === ks.length - 1;
-          rows.push(pre + (last ? '└── ' : '├── ') + k + (isDir(node[k]) ? '/' : ''));
-          if (isDir(node[k])) rec(node[k], pre + (last ? '    ' : '│   '));
+          const last = i === ks.length - 1, child = node[k], isD = isDir(child);
+          if (isD) stats.d++; else stats.f++;
+          const label = fullPath ? '/' + baseParts.concat(relParts, [k]).join('/') : k + (isD ? '/' : '');
+          rows.push(pre + (last ? '└── ' : '├── ') + label + (sizes ? ' [' + treeSize(child, human) + ']' : ''));
+          if (isD) rec(child, pre + (last ? '    ' : '│   '), depth + 1, relParts.concat([k]));
         });
       };
-      rec(n, ''); return rows.join('\n');
+      rec(rootNode, '', 0, []);
+      return rows.concat(report()).join('\n');
     };
     C.stat = a => {
       const formatted = !isWin && Unix.permissionStat(a, p => walkN(resolve(p)), isDir);
@@ -934,8 +1068,10 @@
     /* the variables a real bash always sets. Without them `find "$PWD"` searched for a folder literally named $PWD. */
     const roomEnv = () => ({
       PWD: C.pwd(), OLDPWD: prevCwd ? (isWin ? 'C:' + (prevCwd.length ? '\\' + prevCwd.join('\\') : '\\') : '/' + prevCwd.join('/')) : '',
-      HOME: isWin ? 'C:\\Users\\' + pcUser : '/', USER: isWin ? pcUser : 'solver', LOGNAME: isWin ? pcUser : 'solver', SHELL: isWin ? '' : '/bin/bash',
-      HOSTNAME: 'puzzle-lab', TERM: 'xterm-256color'
+      HOME: isWin ? 'C:\\Users\\' + pcUser : '/', USER: isWin ? pcUser : 'solver', LOGNAME: isWin ? pcUser : 'solver',
+      SHELL: isWin ? '' : (shell === 'zsh' ? '/bin/zsh' : '/bin/bash'),
+      ...(shell === 'zsh' ? { ZSH_VERSION: '5.9', OSTYPE: 'darwin24.0', HOMEBREW_PREFIX: '/opt/homebrew' } : {}),
+      HOSTNAME: shell === 'zsh' ? 'MacBook-Pro' : 'puzzle-lab', TERM: 'xterm-256color'
     });
     const expandVars = text => {
       const src = String(text);
@@ -967,12 +1103,58 @@
       }
       return out;
     };
+    const psVars = {
+      HOME: spec.machine ? 'C:\\app' : 'C:\\Users\\' + pcUser,
+      PSVersionTable: 'PSVersion 7.4.2',
+      ErrorActionPreference: 'Continue'
+    };
+    const formatPsValue = v => {
+      if (Array.isArray(v)) {
+        if (!v.length) return '';
+        if (v[0] && typeof v[0] === 'object' && window.TerminalWindowsCommands && window.TerminalWindowsCommands.table) {
+          return window.TerminalWindowsCommands.table(v);
+        }
+        return v.join('\n');
+      }
+      return v == null ? '' : String(v);
+    };
     const run = (raw, subDepth) => {
       const line = String(raw == null ? '' : raw).trim();
       if (!line) return '';
       const outs = [];
-      for (let chain of splitTop(line, isWin ? ['&&', '&'] : [';', '&&', '||'])) {
-        chain = expandVars(chain);
+      const chainSeps = isAll ? [';', '&&', '||'] : isPs ? [';', '&&'] : isWin ? ['&&', '&'] : [';', '&&', '||'];
+      for (let chain of splitTop(line, chainSeps)) {
+        const trimmedChain = chain.trim();
+        if (!trimmedChain) continue;
+        /* CMD comments (`rem ...`) skip the rest of the segment */
+        if (shell === 'cmd' && /^rem(?:\s|$)/i.test(trimmedChain)) continue;
+        /* PowerShell variable assignment (`$x = 5`) and lookup (`$x`, `$env:USERNAME`). The combined shell answers
+           these too, so a PowerShell line pasted into it still keeps its variables. */
+        if (isPs || isAll) {
+          const assign = /^\$([A-Za-z_]\w*)\s*=\s*([\s\S]+)$/.exec(trimmedChain);
+          if (assign) {
+            psVars[assign[1]] = assign[2].trim().replace(/^['"]|['"]$/g, '');
+            continue;
+          }
+          const lookup = /^\$([A-Za-z_]\w*)$/.exec(trimmedChain);
+          if (lookup) {
+            const k = Object.keys(psVars).find(x => x.toLowerCase() === lookup[1].toLowerCase());
+            const v = lookup[1].toLowerCase() === 'pwd' ? C.pwd() : (k != null ? psVars[k] : '');
+            if (v !== '') outs.push(String(v));
+            continue;
+          }
+          /* expand $var references (excluding $_ and $PSItem used inside Where-Object / ForEach-Object blocks). In
+             the combined shell the tree's own variables win ($HOME is the Unix home), then PowerShell variables. */
+          if (isAll) chain = expandVars(chain);
+          chain = chain.replace(/\$(?!_|PSItem\b)([A-Za-z_]\w*)/g, (m, name) => {
+            if (name.toLowerCase() === 'pwd') return C.pwd();
+            const k = Object.keys(psVars).find(x => x.toLowerCase() === name.toLowerCase());
+            if (k != null) return String(psVars[k]);
+            return m;
+          });
+        } else {
+          chain = expandVars(chain);
+        }
         if (G.expandSub) chain = G.expandSub(chain, (inner, d2) => run(inner, d2), subDepth || 0);
         /* `2>/dev/null` is a stderr redirect: it must not swallow the command's stdout */
         chain = chain.replace(/\s*(?:2|1)?>\s*\/dev\/null/g, ' ').replace(/\s*2>&1/g, ' ').trim();
@@ -982,25 +1164,57 @@
         let stdin = null, out = '', diag = '';
         for (let seg of splitTop(chain, ['|'])) {
           const inM = seg.match(/\s<\s*(\S+)/);
-          if (inM) { const rf = read(inM[1]); if (rf.err) { out = 'puzzle: ' + rf.err; break; } stdin = rf.text; seg = seg.replace(inM[0], ' ').trim(); }
-          const words = G.expandShellWords ? G.expandShellWords(seg, listDir, isWin) : seg.split(/\s+/).filter(Boolean);
+          if (inM) { const rf = read(inM[1]); if (rf.err) { out = (isWin ? '' : 'puzzle: ') + rf.err; break; } stdin = rf.text; seg = seg.replace(inM[0], ' ').trim(); }
+          /* in the combined shell a PowerShell expression like `(21 * 2)` must reach the cmdlet whole: a `*` inside
+             parentheses is multiplication, not a filename glob */
+          const segForWords = isAll ? seg.replace(/\(([^()]*)\)/g, (m, inner) => '(' + inner.replace(/\*/g, '\u0001') + ')') : seg;
+          const words = (G.expandShellWords ? G.expandShellWords(segForWords, listDir, isWin) : segForWords.split(/\s+/).filter(Boolean))
+            .map(word => isAll ? String(word).replace(/\u0001/g, '*') : word);
           if (!words.length) continue;
           const head = words.shift(), low = head.toLowerCase();
           const fn = C[head] || C[low];
-          if (!fn) { out = 'puzzle: ' + head + ': command not found (try help)'; break; }
-          try { out = String(fn(words, stdin, isWin ? undefined : error => outs.push(error)) ?? ''); }
-          catch (e) { out = head + ': ' + (e && e.message || e); }
+          if (!fn) {
+            out = isAll
+              ? 'moundshroud: ' + head + ': command not found in any shell (type help for every command)'
+              : isPs
+              ? "The term '" + head + "' is not recognized as the name of a cmdlet, function, script file, or operable program."
+              : shell === 'cmd'
+                ? "'" + head + "' is not recognized as an internal or external command, operable program or batch file."
+                : shell === 'zsh'
+                  ? 'zsh: command not found: ' + head + ' (try help)'
+                  : 'puzzle: ' + head + ': command not found (try help)';
+            break;
+          }
+          try {
+            const res = fn(words, stdin, isWin ? undefined : error => outs.push(error));
+            out = isPs && Array.isArray(res) ? res
+              : (res && typeof res === 'object' && ('stdout' in res || 'stderr' in res)) ? String(res.stdout ?? res.stderr ?? '')
+              : String(res ?? '');
+          } catch (e) { out = head + ': ' + (e && e.message || e); }
           /* usage text is a diagnostic, not data: a real shell sends it to stderr, so it must not be piped onwards */
-          if (/^usage: /.test(out)) { diag = out; out = ''; }
+          if (typeof out === 'string' && /^usage: /.test(out)) { diag = out; out = ''; }
           stdin = out;
         }
-        if (redirect) { writeF(redirect.file, out, redirect.append); out = ''; }
-        if (out !== '') outs.push(out); else if (diag) outs.push(diag);
+        const finalText = (isPs || isAll) ? formatPsValue(out) : String(out ?? '');
+        if (redirect) { writeF(redirect.file, finalText, redirect.append); }
+        else if (finalText !== '') outs.push(finalText);
+        else if (diag) outs.push(diag);
       }
       return outs.join('\n');
     };
 
-    const defaultPalette = shell === 'powershell'
+    /* `source script.sh` (and its short form, `. script.sh`) runs the file's lines in this shell */
+    C.source = C['.'] = a => {
+      const f = (a || []).find(x => x && String(x)[0] !== '-');
+      if (!f) return 'source: filename argument required';
+      const r = read(f);
+      if (r.err) return 'source: ' + f + ': No such file or directory';
+      return String(r.text || '').split('\n').map(line => line.trim())
+        .filter(line => line && line[0] !== '#')
+        .map(line => String(run(line, 0) || '')).filter(Boolean).join('\n');
+    };
+
+    const defaultPalette = isPs
       ? [['Get-ChildItem -Force', 'list hidden items'], ['Get-ChildItem -Recurse', 'list tree'], ['Get-Content <file>', 'read file'], ['Select-String <pat> <file>', 'search text'], ['base64 -d', 'decode Base64'], ['xxd -r', 'decode Hex'], ['rot13', 'ROT13 decode'], ['rev', 'reverse text']]
       : shell === 'cmd'
         ? [['dir /a', 'list hidden items'], ['dir /s /b', 'recursive list'], ['type <file>', 'read file'], ['findstr <pat> <file>', 'search text'], ['base64 -d', 'decode Base64'], ['xxd -r', 'decode Hex'], ['rot13', 'ROT13 decode'], ['rev', 'reverse text']]
@@ -1010,9 +1224,9 @@
        of them against this room's own tree, so puzzle rooms, the app shell and the labyrinth speak the same shell */
     if (window.TerminalSharedCommands) {
       window.TerminalSharedCommands.install(C, {
-        shell: isWin ? shell : 'bash',
-        host: isWin ? 'PUZZLE-LAB' : 'puzzle-lab',
-        user: 'solver',
+        shell: isWin ? (isPs ? 'powershell' : 'cmd') : 'bash',
+        host: spec.machine ? (spec.machine.hostname || 'moundshroud') : (isWin ? 'PUZZLE-LAB' : 'puzzle-lab'),
+        user: spec.machine ? (spec.machine.user || 'moundshroud') : 'solver',
         machine: spec.machine || null,
         read,
         write: writeF,
@@ -1031,12 +1245,79 @@
 
     /* the same Windows command set every other simulated Windows box has: dir/type/copy/del, ipconfig, tasklist,
        systeminfo, net, sc, reg, and the PowerShell cmdlets (Get-Process, Get-Volume, Test-NetConnection, …) */
-    if (isWin && window.TerminalWindowsCommands) {
-      window.TerminalWindowsCommands.install(C, {
-        shell,
-        host: 'PUZZLE-LAB',
+    /* ---- the combined shell: every shell's command set on this one tree ----------------------------------------------
+       The Unix table is already in place (it is the tree's own shell), so the Windows kit is installed twice into
+       scratch tables — once as Command Prompt, once as PowerShell — and only what is missing is copied in. Where the
+       two kits both define a name, the one that belongs to the name wins: cmdlets with a dash (Get-ChildItem,
+       Select-Object, ConvertTo-Json) come from PowerShell, the Command Prompt classics (dir, del, copy, tasklist,
+       ipconfig, certutil) from CMD. A handful of names mean different things in different shells, and those decide by
+       what you typed (see the wrappers at the end), so `find "word" file` and `find . -name "*.txt"` both work. */
+    function mergeWinTables(target, baseApi) {
+      const cmdT = {}, psT = {};
+      window.TerminalWindowsCommands.install(cmdT, Object.assign({}, baseApi, { shell: 'cmd', objectMode: false, overrideWin: false }));
+      window.TerminalWindowsCommands.install(psT, Object.assign({}, baseApi, { shell: 'powershell', objectMode: false, overrideWin: false }));
+      const unix = Object.assign({}, target);
+      /* Command Prompt commands that must keep their own behaviour even though bash has a name-alike */
+      const CMD_FIRST = ['dir', 'md', 'rd', 'del', 'erase', 'copy', 'move', 'ren', 'rename', 'xcopy', 'robocopy', 'attrib',
+        'icacls', 'cacls', 'takeown', 'fc', 'comp', 'mklink', 'where', 'setx', 'path', 'set', 'doskey', 'clip', 'assoc', 'ftype',
+        'pause', 'rem', 'systeminfo', 'ipconfig', 'tracert', 'tasklist', 'taskkill', 'sc', 'reg', 'wmic', 'driverquery',
+        'wevtutil', 'certutil', 'chkdsk', 'sfc', 'dism', 'bcdedit', 'diskpart', 'netsh', 'gpresult', 'gpupdate', 'powercfg',
+        'schtasks', 'winget', 'fsutil', 'vol', 'title', 'color', 'prompt', 'chcp', 'cmd', 'logoff', 'nbtstat', 'arp', 'route',
+        'netstat', 'nslookup', 'getmac', 'openfiles', 'quser', 'query', 'typeperf', 'logman', 'mode', 'subst', 'label', 'print',
+        'verify', 'defrag', 'wusa', 'cipher', 'compact', 'replace', 'makecab', 'net', 'findstr', 'expand', 'robocopy'];
+      for (const name of Object.keys(cmdT)) if (!target[name]) target[name] = cmdT[name];
+      for (const name of Object.keys(psT)) {
+        if (!target[name]) { target[name] = psT[name]; continue; }
+        /* a dashed name is a cmdlet: PowerShell's own version is the one to keep */
+        if (name.includes('-') && target[name] === cmdT[name]) target[name] = psT[name];
+      }
+      for (const name of CMD_FIRST) if (cmdT[name]) target[name] = cmdT[name];
+      /* `type` is bash's lookup builtin and cmd's file reader: a real path decides which one you meant */
+      target.type = (a, s, report) => {
+        const noun = (a || []).find(x => !String(x).startsWith('-'));
+        if (noun && walkN(resolve(noun)) !== undefined && !isDir(walkN(resolve(noun)))) return target.cat([noun], s, report);
+        return (unix.type || cmdT.type)(a, s, report);
+      };
+      /* `find` is the Unix file walker and cmd's text search: a path that exists means Unix */
+      const winFind = cmdT.find;
+      target.find = (a, s, report) => {
+        const noun = (a || []).find(x => !String(x).startsWith('-') && !String(x).startsWith('/'));
+        if (noun && walkN(resolve(noun)) !== undefined) return (unix.find || winFind)(a, s, report);
+        return (winFind || unix.find)(a, s, report);
+      };
+      /* names whose CMD switches start with a slash: a `/switch` means the Command Prompt command */
+      const slashSwitch = name => {
+        const win = cmdT[name], sh = unix[name];
+        if (!win || !sh) return win || sh;
+        return (a, s, report) => ((a || []).some(x => String(x).startsWith('/')) ? win : sh)(a, s, report);
+      };
+      for (const name of ['tree', 'sort', 'timeout', 'more']) if (slashSwitch(name)) target[name] = slashSwitch(name);
+      /* ping talks Windows when you use its switches and POSIX when you use ours */
+      const winPing = cmdT.ping, shPing = unix.ping;
+      if (winPing && shPing) target.ping = (a, s, report) => ((a || []).some(x => /^-(n|w|t|l|a|f|r|i)$/i.test(x)) ? winPing : shPing)(a, s, report);
+      /* `echo off`, `echo.` and %VAR% are Command Prompt; everything else is the shell's own echo */
+      const winEcho = cmdT.echo, shEcho = unix.echo;
+      if (winEcho && shEcho) target.echo = (a, s, report) => {
+        const words = a || [], first = String(words[0] || '').toLowerCase();
+        if (words.length === 1 && /^(on|off)$/.test(first)) return '';
+        if (first === '.') return '';
+        if (words.join(' ').includes('%')) return winEcho(words, s, report);
+        return shEcho(words, s, report);
+      };
+      return target;
+    }
+    if (winKit && window.TerminalWindowsCommands) {
+      const winApi = {
+        shell: isPs ? 'powershell' : 'cmd',
+        host: spec.machine ? String(spec.machine.hostname || 'MOUNDSHROUD').toUpperCase() : 'PUZZLE-LAB',
         user: pcUser,
-        pwd: () => C.pwd(),
+        /* Windows commands print and resolve C:\ paths; the tree itself stays at the Unix paths, and resolve()
+           drops the drive, so C:\app\server.js and /app/server.js are the same file */
+        pwd: () => isAll ? 'C:' + String(C.pwd()).replace(/\/$/, '') : C.pwd(),
+        objectMode: isPs,
+        overrideWin: true,
+        psVars,
+        execLine: s => run(s),
         read,
         write: writeF,
         remove: p => {
@@ -1049,18 +1330,50 @@
           if (n === undefined || !isDir(n)) return { err: true };
           return { names: Object.keys(n), dirs: Object.keys(n).filter(k => isDir(n[k])) };
         },
-        history: () => [],
+        history: () => (typeof spec.history === 'function' ? spec.history() : []),
         mkdir: p => {
           const parts = resolve(p);
           let n = tree;
           for (const part of parts) { if (!isDir(n[part])) n[part] = {}; n = n[part]; }
           return '';
         }
+      };
+      if (isAll) mergeWinTables(C, winApi);
+      else window.TerminalWindowsCommands.install(C, winApi);
+      /* in PowerShell, ls/dir/ll/la use Get-ChildItem; in CMD, dir stays native CMD dir while ls/ll/la also work.
+         The combined shell keeps the Unix listing, so `ls` is ls and `dir` is dir there. */
+      if (isWin) {
+        C.ls = a => isPs ? C['get-childitem'](a) : C.dir(a);
+        C.ll = a => isPs ? C['get-childitem'](a) : C.dir(a);
+        C.la = a => isPs ? C['get-childitem'](a.concat(['-Force'])) : C.dir(a.concat(['/a']));
+        if (isPs) C.dir = a => C['get-childitem'](a);
+      }
+    }
+    if ((shell === 'zsh' || isAll) && TP && TP.installZshCommands) {
+      if (shell === 'zsh') {
+        C.uname = a => a && a.includes('-a') ? 'Darwin MacBook-Pro.local 24.1.0 Darwin Kernel Version 24.1.0: RELEASE_ARM64_T8122 arm64' : (a && a.includes('-r') ? '24.1.0' : 'Darwin');
+        C.arch = () => 'arm64';
+        C.hostname = () => spec.machine ? String(spec.machine.hostname || 'MacBook-Pro') : 'MacBook-Pro';
+        C.id = () => 'uid=501(' + (spec.machine ? String(spec.machine.user || 'moundshroud') : 'solver') + ') gid=20(staff) groups=20(staff),80(admin)';
+        C.env = () => Object.entries(roomEnv()).map(([k, v]) => k + '=' + v).join('\n');
+      }
+      /* the combined shell takes the macOS/Zsh tools it does not already have (sw_vers, brew, pbcopy, mdfind,
+         defaults, launchctl, diskutil, say …) and keeps its own core commands */
+      const zshTarget = isAll ? {} : C;
+      TP.installZshCommands(zshTarget, {
+        read,
+        write: (p, txt) => writeF(p, String(txt), false),
+        walk: walkN, resolve, listTree, isDir, textOf,
+        cwdPath: () => C.pwd(),
+        homePath: spec.machine ? '/app' : '/',
+        env: () => roomEnv(),
+        aliases: () => ({}),
+        hist: () => (typeof spec.history === 'function' ? spec.history() : []),
+        host: () => (spec.machine ? String(spec.machine.hostname || 'MacBook-Pro') : 'MacBook-Pro'),
+        user: () => (spec.machine ? String(spec.machine.user || 'moundshroud') : 'solver'),
+        exec: s => run(s)
       });
-      /* in both Windows shells, ls and dir mean Get-ChildItem: a table with Mode, LastWriteTime, Length, Name */
-      C.ls = a => C['get-childitem'](a);
-      C.ll = a => C['get-childitem'](a);
-      C.la = a => C['get-childitem'](a.concat(['-Force']));
+      if (isAll) for (const name of Object.keys(zshTarget)) if (!C[name]) C[name] = zshTarget[name];
     }
 
     return {
@@ -1078,9 +1391,9 @@
       hint: spec.hint || 'Start with ls -la or tree -a to inspect all files.',
       walkthrough: spec.walkthrough?.length ? spec.walkthrough : defaultPalette.slice(0, 2).map(([cmd]) => cmd),
       answer: String(spec.answer || '').trim(),
-      prompt: () => isWin ? (shell === 'powershell' ? 'PS ' + C.pwd() + '> ' : C.pwd() + '>') : 'solver@puzzle:' + C.pwd() + '$ ',
+      prompt: () => isWin ? (isPs ? 'PS ' + C.pwd() + '> ' : C.pwd() + '>') : shell === 'zsh' ? 'solver@MacBook-Pro ' + C.pwd() + ' % ' : 'solver@puzzle:' + C.pwd() + '$ ',
       cwdPath: C.pwd,
-      rootPath: isWin ? 'C:/Users/' + pcUser : '/',
+      rootPath: isWin ? (spec.machine ? 'C:/' : 'C:/Users/' + pcUser) : '/',
       run,
       createRuntime: () => buildCustomFileRoom(spec),
       /* merge files that appeared or changed on the real disk into this room (the app shell uses this so a file
@@ -1192,7 +1505,7 @@
     put(tree, 'README.txt', [
       'OPERATION: VAULT BREADCRUMB (' + DIFFS[diff].label.toUpperCase() + ')',
       '1. Inspect var/log/ops.log — find the ONLY line with BOTH env=prod AND audit=VERIFIED.',
-      ...(shell === 'bash' ? ['   Example: cat /var/log/ops.log | grep -i -n "env=prod audit=verified"'] : []),
+      ...(shell === 'bash' || shell === 'zsh' ? ['   Example: cat /var/log/ops.log | grep -i -n "env=prod audit=verified"'] : []),
       '2. Decode its ptr= value (' + (isInsane ? 'hex via xxd -r' : 'Base64 via base64 -d') + ') to locate the real hidden vault directory.',
       isInsane
         ? '3. Inside that hidden vault, list hidden files (ls -la) and ROT13-decode .clearance.rot to learn the required tier, region, and 4-layer decode pipeline.'
@@ -2541,8 +2854,8 @@
       custom: false
     });
 
-    /* --- 1. OS File Shells (Bash / PowerShell / CMD) --- */
-    if (shell === 'bash' || shell === 'powershell' || shell === 'cmd') {
+    /* --- 1. OS File Shells (Bash / PowerShell / CMD / Zsh) --- */
+    if (shell === 'bash' || shell === 'powershell' || shell === 'cmd' || shell === 'zsh') {
       /* field craft: separators, grep flags and whole-disk recon, each at its own difficulty */
       if (cat === 'sep') return tagSeed(makeFieldPuzzle(shell, diff, seed), 'sep');
       if (cat === 'flags') return tagSeed(makeFlagPuzzle(shell, diff, seed), 'flags');

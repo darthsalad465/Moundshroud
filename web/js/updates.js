@@ -7,6 +7,8 @@
   const post = u => A.api(u, {}).catch(e => ({ error: e.message }));
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
   const ago = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'just now' : m < 60 ? m + ' minutes ago' : m < 1440 ? Math.round(m / 60) + ' hours ago' : Math.round(m / 1440) + ' days ago'; };
+  /* a number of bytes as something a person can read */
+  const size = n => { n = Math.max(0, Number(n) || 0); return n >= 1048576 ? (n / 1048576).toFixed(1).replace(/[.]0$/, '') + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'; };
 
   /* the box inside Settings */
   async function render(host) {
@@ -14,7 +16,7 @@
     let h = '';
     if (!s.enabled) h = '<div class="small mute">This copy has no update source, so it never looks for updates. New versions are installed by unzipping them over this folder.</div>';
     else {
-      if (s.available) h += '<div style="margin-bottom:6px"><b>Version ' + esc(s.latest.version) + ' is available</b> (you have ' + esc(s.current) + ').</div><button class="pri" data-u="show">See what is new and update</button> ';
+      if (s.available) h += '<div style="margin-bottom:6px"><b>Version ' + esc(s.latest.version) + ' is available</b> (you have ' + esc(s.current) + (s.latest.bytes ? ') — ' + size(s.latest.bytes) + ' download.' : ').') + '</div><button class="pri" data-u="show">See what is new and update</button> ';
       else h += '<div class="small" style="margin-bottom:6px">' + (s.latest && !s.error ? 'You have the newest version.' : '') + '</div>';
       h += '<button class="ib" data-u="check">' + (s.busy === 'checking' ? 'Checking…' : 'Check now') + '</button>';
       h += '<div class="small mute" style="margin-top:6px">' + (s.internet ? 'Moundshroud looks once a day, while internet access is on. Last looked: ' + ago(s.lastCheck) + '.' : 'Internet access is off, so Moundshroud does not look for updates. Switch it on above to check.') + ' Nothing installs until you press Update now, and your notes, chats, passwords and settings are kept.</div>';
@@ -28,28 +30,53 @@
     };
   }
 
-  /* what is new, and the Update now button */
+  /* The Update now card. It always asks GitHub again first, so the version, what changed and the size of the download
+     are current before Update now can be pressed. Nothing is fetched until that button is pressed. */
   async function dialog() {
-    const s = await get(); if (!s || !s.available) return A.toast('There is no newer version to install.');
     const old = document.getElementById('upddlg'); if (old) old.remove();
     const d = document.createElement('div'); d.id = 'upddlg'; d.className = 'upd-back';
-    d.innerHTML = '<div class="upd-card" role="dialog" aria-label="Update Moundshroud"><h2 style="margin:0 0 6px">⬆ Moundshroud ' + esc(s.latest.version) + '</h2>' +
-      '<div class="small mute" style="margin-bottom:10px">You have ' + esc(s.current) + (s.latest.date ? '. Released ' + esc(s.latest.date) : '') + '.</div>' +
-      (s.latest.notes.length ? '<div style="font-weight:600;margin-bottom:4px">What is new</div><ul class="upd-notes">' + s.latest.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
-      '<div class="small mute" style="margin:10px 0">Moundshroud downloads it, checks every file is intact, then restarts in a few seconds. Your notes, chats, passwords and settings are not touched, and if the new version will not start, the one you have now is put back.</div>' +
-      '<div id="updmsg" class="small" style="min-height:1.2em;margin-bottom:8px"></div>' +
-      '<div class="row" style="gap:8px;justify-content:flex-end"><button class="ib" data-u="later">Later</button><button class="pri" data-u="go">Update now</button></div></div>';
+    d.innerHTML = '<div class="upd-card" role="dialog" aria-label="Update Moundshroud">' +
+      '<h2 id="updtitle" style="margin:0 0 6px">⬆ Checking for updates…</h2>' +
+      '<div id="updbody" class="small mute">Asking GitHub what the newest version of Moundshroud is. Nothing is downloaded by this step.</div>' +
+      '<div id="updmsg" class="small" style="min-height:1.2em;margin:8px 0"></div>' +
+      '<div class="row" style="gap:8px;justify-content:flex-end"><button class="ib" data-u="later">Close</button><button class="pri" data-u="go" disabled>Update now</button></div></div>';
     document.body.appendChild(d);
-    const msg = t => { const m = d.querySelector('#updmsg'); if (m) m.textContent = t; };
+    const q = sel => d.querySelector(sel);
+    const msg = t => { const m = q('#updmsg'); if (m) m.textContent = t; };
+    let cur = null;
     d.onclick = async e => {
       if (e.target === d) return d.remove();
-      const b = e.target.closest('[data-u]'); if (!b) return;
-      if (b.dataset.u === 'later') { ls.set('upd_later', s.latest.version); return d.remove(); }
+      const b = e.target.closest('[data-u]'); if (!b || b.disabled) return;
+      if (b.dataset.u === 'later') { if (cur && cur.latest) ls.set('upd_later', cur.latest.version); return d.remove(); }
       d.querySelectorAll('button').forEach(x => x.disabled = true); msg('Downloading and checking…');
       const r = await post('/api/update/install');
       if (!r || r.error) { msg(''); d.querySelectorAll('button').forEach(x => x.disabled = false); return A.notify('err', 'The update did not install. ' + ((r && r.error) || 'Moundshroud did not answer.') + (/nothing was changed/i.test((r && r.error) || '') ? '' : ' Nothing was changed.'), 9000); }
       msg('Installing… Moundshroud will be back in a moment.'); waitFor(r.version, d);
     };
+
+    const s = await post('/api/update/check');
+    if (!d.isConnected) return;
+    if (!s || s.error) {
+      q('#updtitle').textContent = '⬆ Could not check for updates';
+      q('#updbody').innerHTML = esc((s && s.error) || 'Moundshroud did not answer.') + ' You can try again from Settings › Backup & data.';
+      return;
+    }
+    if (!s.available) {
+      q('#updtitle').textContent = '⬆ You are up to date';
+      q('#updbody').innerHTML = 'You have the newest version' + (s.current ? ' (' + esc(s.current) + ')' : '') + '. Moundshroud checked just now and there is nothing newer to download.';
+      return;
+    }
+    cur = s; const L = s.latest, files = Array.isArray(L.files) ? L.files : [];
+    q('#updtitle').textContent = '⬆ Moundshroud ' + L.version;
+    q('#updbody').innerHTML =
+      '<div class="small mute" style="margin-bottom:10px">You have ' + esc(s.current) + (L.date ? '. Released ' + esc(L.date) : '') + '.</div>' +
+      (L.notes.length ? '<div style="font-weight:600;margin-bottom:4px">What is new</div><ul class="upd-notes">' + L.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
+      '<div style="font-weight:600;margin:12px 0 4px">The download</div><ul class="upd-notes">' +
+        '<li><b>' + size(L.bytes) + '</b> in ' + files.length + (files.length === 1 ? ' file' : ' files') + (s.from ? ', from ' + esc(s.from) : '') + '.</li>' +
+        files.map(f => '<li><code>' + esc(f.name) + '</code> — ' + size(f.size) + '</li>').join('') +
+        '<li>Checked just now. Nothing has been downloaded yet.</li></ul>' +
+      '<div class="small mute" style="margin:10px 0">Moundshroud downloads it, checks every file is intact, then restarts in a few seconds. Your notes, chats, passwords and settings are not touched, and if the new version will not start, the one you have now is put back.</div>';
+    q('[data-u="go"]').disabled = false;
   }
 
   /* the server restarts as the new version: wait for it, then load the new page */

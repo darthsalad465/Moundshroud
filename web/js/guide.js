@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-11-21';
+  const GUIDE_UPDATED = '2026-11-28';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -26,6 +26,11 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-11-28', [
+      '<b>♞ Fianchetto mode for chess.</b> Leif\'s chess app <b>Fianchetto</b> (by Sneak3, used with his permission) now runs inside Moundshroud. Chess and the Chess books shelf open in it, and a <b>Classic | Fianchetto</b> switch (chess bar, Chess books shelf, Settings › Chess) brings back Moundshroud\'s own chess section any time. A <b>♞ Classic chess</b> button always sits above it. It adds books you can play through, Board Sense training games, Smart Tactics, a repertoire trainer, story mode, skills and leagues, special worlds and more. Your chess progress is copied in the first time it opens; your classic chess data is never changed.',
+      '<b>📚 Chess books you can play.</b> In Fianchetto mode every move printed in a chess book is clickable and shows its position on a board, and printed games play to the end. 65 books now come as page scans, so every board picture shows. Two public-domain books from Leif\'s list were added (Alekhine\'s My Best Games of Chess 1908-1923 and Kling and Horwitz\'s Chess Studies), Checkmates for Three Pieces draws all 580 positions as boards, and 12 books with no readable boards or nothing on playing chess were removed. The shelf now has 76 books.',
+      '<b>🛡️ The OPSEC Bible in the Library.</b> A new Library card downloads the OPSEC Bible (about 280 public-domain tutorials on privacy, anonymity and deniability by the Nowhere community, about 240 MB) into your data folder, so it reads with no internet: grouped by topic, searchable, with every picture. Once a day, with internet access on, it looks for a newer version on the GitHub copy and, when Tor Browser is installed, on the official source through a hidden Tor, and keeps whichever is newer. A failed download keeps the copy you had. <b>Download updates by themselves</b> (in the reader and Settings › Backup &amp; data) decides whether it asks first (the default) or downloads.',
+    ]],
     ['2026-11-21', [
       '<b>🖥 A screen for your code, and full screen for games.</b> In <b>Cyber › 💻 Coding › Code playground</b> the output area is now a sandboxed <b>Screen</b>. An HTML page updates as you type (with its scripts off), and <b>▶ Run on the screen</b> runs the page for real, so a game you write is playable: click the screen, then use its keys. JavaScript has a <b>🖥 Show it as a web page</b> switch that runs your code in the same sealed page, where canvas, the DOM and keyboard events work. Python pictures, matplotlib figures and pygame frames appear there too. <b>⛶ Full screen</b> fills the window (or the monitor) and <b>Esc</b> comes back. The page still has no network, no popups and no way into this PC, and its console messages and errors are listed under the Screen. The safe Terminal shows the pages it makes in the same Screen.',
       '<b>🐞 The Debug workshop never runs out of broken code.</b> It now has tickets in <b>82 languages</b> at <b>three difficulty levels</b>. JavaScript and Python get a real broken function with test cases the workshop executes in the code sandbox, so the repair is proved by behaviour. Every other language gets a real program from its own lessons with one token quietly changed — a digit, a comparison, an operator, a boolean, a letter, a symbol, depending on what that language’s code looks like. Easy marks the line and says what kind of change it was; Medium marks the line only; Hard hides it in a longer program and marks nothing. A language and difficulty picker sits at the top, every ticket is generated fresh (300 in a row are all different), and each one counts towards your repaired total. Whitespace, Piet and Velato are the only languages without tickets: their programs are invisible, a picture and a MIDI file, so there is no text to repair.',
@@ -609,7 +614,7 @@
 <ul>
 <li>With <b>🧮 Run code</b> ticked (under the chat box, on by default), a question that needs working out (sums, percentages, primes, dates, statistics, a chart, numbers in an attached CSV) gets a small program first. Moundshroud runs it and the AI answers from what it really printed. A box under the answer shows the code, the output and any chart.</li>
 <li>Every Python or JavaScript block in a chat answer has <b>▶ Run</b>, to try it yourself.</li>
-<li>The code runs sealed off on this PC: Python (with numpy, pandas and matplotlib) and JavaScript each run in a sandbox with no internet, no access to your files or Moundshroud's data, and a time limit (60 s for Python, 10 s for JavaScript). Files you attach to the chat are copied in (Python reads them from /data/).</li>
+<li>The code runs sealed off on this PC: Python (with numpy, pandas, matplotlib and scipy) and JavaScript each run in a sandbox with no internet, no access to your files or Moundshroud's data, and a time limit (60 s for Python, 10 s for JavaScript). Files you attach to the chat are copied in (Python reads them from /data/).</li>
 </ul>` },
     { id: 'longvideo', icon: '🎞️', title: 'Long videos (Studio › AI video)', html: `
 <ul>
@@ -1477,7 +1482,7 @@
   const STEPS = [
     ['chat', 'Chat', 'Ask anything here. Tick <b>Use my files</b> or <b>Use libraries</b> and answers come with clickable sources. Attach files or pictures with the paperclip, or paste a screenshot.'],
     ['chat', 'Ask Moundshroud to do things', 'Just say it: <i>"make me a 10 question quiz on the French Revolution"</i>, <i>"create a budget spreadsheet"</i>, <i>"remind me to call Sam at 9"</i>. Moundshroud presses the buttons for you. Click <b>Talk</b> for a hands-free conversation.'],
-    ['lib', 'Library', 'Books to read: <b>📖 Classics</b> (thousands of novels, plays, poems and stories from Project Gutenberg, with covers), <b>♟ Chess books</b> and the <b>📖 Bible</b> reader (look up any verse or passage, or go to a random one). Books open in a reader inside the tab. The encyclopedias, dictionary and medical and how-to books are in the Browser tab.'],
+    ['lib', 'Library', 'Books to read: <b>📖 Classics</b> (thousands of novels, plays, poems and stories from Project Gutenberg, with covers), <b>♟ Chess books</b> and the <b>📖 Bible</b> reader (look up any verse or passage, or go to a random one). Books open in a reader inside the tab. With chess set to <b>Fianchetto</b> (the switch on the Chess books shelf), chess books open in Fianchetto\'s reader: click any printed move to see it on a board, and play printed games through. The encyclopedias, dictionary and medical and how-to books are in the Browser tab.'],
     ['files', 'My Files', 'Add a folder once and ask questions about your own documents. Answers cite the file and page, and PDFs open right at that page.'],
     ['notes', 'Notes', 'Quick notes that save automatically as normal files. Moundshroud can search them too.'],
     ['study', 'Study', 'Flashcards with spaced repetition, Learn, Test, Match, Write and Spell - plus AI-written <b>quizzes</b> and <b>study guides</b> from any topic, note or file.'],

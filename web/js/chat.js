@@ -27,13 +27,16 @@
       ? '<span data-t="copy">Copy</span><span data-t="listen">Listen</span><span data-t="redo">Redo</span><span data-t="note">Save to note</span><span data-t="cards">Make flashcards</span>'
       : '<span data-t="copy">Copy</span><span data-t="edit">Edit</span>') + '</div>';
   }
+  function thinkingHtml(text, open) {
+    return '<details class="think"' + (open ? ' open' : '') + '><summary>Thinking</summary><div>' + esc(text) + '</div></details>';
+  }
   function render(m, i) {
     const d = document.createElement('div'); d.className = 'm ' + (m.role === 'user' ? 'u' : 'a'); d.dataset.i = i;
     fill(d, m); return d;
   }
   function fill(d, m) {
     if (m.role === 'user') { d.innerHTML = '<div class="bd">' + esc(m.content) + '</div>' + toolsHtml('user'); return; }
-    d.innerHTML = (m.thinking ? '<details><summary>Thinking</summary><div>' + esc(m.thinking) + '</div></details>' : '') + '<div class="bd">' + (m.content ? md(m.content) : waitHtml('Thinking…')) + '</div>' + timeHtml(m) + runsHtml(m) + imgHtml(m) + madeHtml(m) + srcChips(m.sources) +
+    d.innerHTML = (m.thinking ? thinkingHtml(m.thinking, false) : '') + '<div class="bd">' + (m.content ? md(m.content) : waitHtml('Thinking…')) + '</div>' + timeHtml(m) + runsHtml(m) + imgHtml(m) + madeHtml(m) + srcChips(m.sources) +
       (m.err ? '<div class="errbar"><button class="ib" data-t="redo">↻ Try again</button><span class="small mute">Nothing was lost. Your question is still above.</span></div>' : '') + (m.local ? '' : toolsHtml('assistant'));
     /* ▶ Run on every Python and JavaScript block: it runs in the sealed-off sandbox and the output shows under it */
     if (runOn() && A.interp) d.querySelectorAll('.bd pre[data-lang]').forEach(p => { if (A.interp.LANG(p.dataset.lang)) p.insertAdjacentHTML('afterbegin', '<button class="cp runbtn" title="Run this code in the sealed-off sandbox on this PC">▶ Run</button>'); });
@@ -315,9 +318,12 @@ function readBudget(m) {
       setStatus('thinking...', 'busy'); wait('Thinking…');
       const onTok = j => {
         const mm = j.message || {};
-        if (typeof mm.thinking === 'string') am.thinking += mm.thinking;
+        const thought = typeof mm.thinking === 'string' ? mm.thinking
+          : typeof mm.reasoning === 'string' ? mm.reasoning
+          : typeof mm.reasoning_content === 'string' ? mm.reasoning_content : '';
+        if (thought) am.thinking += thought;
         if (typeof mm.content === 'string') am.content += mm.content;
-        if (!tFirst && (mm.content || mm.thinking)) tFirst = Date.now();      // how long it thought before the first word
+        if (!tFirst && (mm.content || thought)) tFirst = Date.now();      // how long it thought before the first word
         setStatus(am.content ? 'writing...' : 'thinking...', 'busy');
         if (!paintT) paintT = setTimeout(paint, 60);      // repaint at most ~16 times a second: re-parsing the whole reply on every token made long answers lag and run hot
       };
@@ -367,8 +373,8 @@ function readBudget(m) {
       const paint = () => {
         paintT = 0;
         const bd = el.querySelector('.bd'); if (bd) bd.innerHTML = am.content ? md(am.content) : waitHtml('Thinking…');
-        if (am.thinking && !el.querySelector('details')) el.insertAdjacentHTML('afterbegin', '<details' + (showTh ? ' open' : '') + '><summary>Thinking</summary><div></div></details>');
-        const dv = el.querySelector('details div'); if (dv) dv.textContent = am.thinking;
+        if (am.thinking && !el.querySelector('details.think')) el.insertAdjacentHTML('afterbegin', thinkingHtml('', showTh));
+        const th = el.querySelector('details.think div'); if (th) th.textContent = am.thinking;
         if (msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140) msgsEl.scrollTop = msgsEl.scrollHeight;
       };
       try { await runStream(); }

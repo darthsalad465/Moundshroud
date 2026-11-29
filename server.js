@@ -18,11 +18,13 @@ const convlib = require('./lib/convlib');
 const ytdl = require('./lib/ytdl');
 const cybertools = require('./lib/cybertools');
 const privacy = require('./lib/privacy');
+const deepeye = require('./lib/deepeye');
 const offline = require('./lib/offline');
 const secGuard = require('./lib/sec-guard');
 offline.installGuard();
 const markets = require('./lib/markets');
 const inventory = require('./lib/inventory');
+const toolbox = require('./lib/toolbox');
 const vault = require('./lib/vault');
 const photos = require('./lib/photos');
 const mail = require('./lib/mail');
@@ -44,11 +46,14 @@ const forge = require('./lib/forge');
 const heretic = require('./lib/heretic');
 const toolkit = require('./lib/toolkit');
 const microtools = require('./lib/microtools');
+const pcshell = require('./lib/pcshell');
 const ROOT = __dirname, DATA = process.env.MOUNDSHROUD_DATA ? path.resolve(process.env.MOUNDSHROUD_DATA) : path.join(ROOT, 'data'), WEB = path.join(ROOT, 'web'), CHEF = path.join(ROOT, 'nomad', 'cyberchef');
 const ROOT_DIR_GE = path.join(ROOT, 'engines', 'godot', 'web-editor');          // Godot's official web editor build
 fs.mkdirSync(DATA, { recursive: true });
 const PORT = +process.env.MOUNDSHROUD_PORT || +process.env.ATLAS_PORT || 47231, OLLAMA = { host: '127.0.0.1', port: 11434 };
 const LIBPORT = PORT + 9;                       // the offline library's own address (see the end of this file); the window works it out the same way
+/* GitHub (lib/github.js): a linked account and a real push from MoundHub. The token stays in data/github.json */
+const github = require('./lib/github').create({ dataDir: DATA });
 try { require('./lib/migrate').run(); } catch (e) { }                      // one-time tidy-ups left over from the rename
 /* the app's own copy of the engine (runtime\ollama) when it is here, otherwise the normal Windows install */
 const OLLAMA_EXE = ollamaBundle.exe();
@@ -73,6 +78,7 @@ function cleanup() {
   try { routines.shutdown(); } catch (e) {}  // and a routine's, if one is running
   try { remote.stop(); } catch (e) {}        // and the phone server
   try { bibleLib.close(); } catch (e) {}     // and the Bible Expert's index builder, if it is running
+  try { require('./lib/opsec-bible').stop(); } catch (e) {}   // and the OPSEC Bible's hidden Tor, if a download is running
   try { longvideo.shutdown(); } catch (e) {} // and a long video's shot (its finished shots are kept; Resume carries on)
   try { artexmod.stopAll(); } catch (e) {}   // and ARTEX with its database, if they were started
   try { juiceshop.stopAll(); } catch (e) {}  // and the Juice Shop practice target, if it was started
@@ -81,7 +87,9 @@ function cleanup() {
   try { forge.stopAll(); } catch (e) {}      // and a Model Forge training run
   try { heretic.stopAll(); } catch (e) {}    // and any Heretic setup, run or GGUF conversion
   try { toolkit.stopAll(); } catch (e) {}    // and any local AI/media toolkit job or setup
+  try { pcshell.stopAll(); } catch (e) {}    // and any Whole-PC moundshell command
   try { lmstudioSync.stopWatcher(); } catch (e) {} // and the Ollama -> LM Studio model sync watcher
+  try { require('./lib/fianchetto').stop(); } catch (e) {} // and Fianchetto mode's child server, with the Stockfish it started
 }
 try { require('./lib/chess-sf').setActive(() => Date.now() - lastPing < 90000); } catch (e) { }
 const EMBEDDED = process.env.MOUNDSHROUD_EMBEDDED === '1' || require.main !== module;
@@ -176,7 +184,7 @@ function ollamaJson(method, pth, payload) {
     req.end(text);
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.geojson': 'application/geo+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.zip': 'application/zip', '.whl': 'application/zip', '.tar': 'application/x-tar', '.mp4': 'video/mp4', '.webm': 'video/webm' };      /* .zip/.whl: the Python sandbox's standard library and packages (web/vendor/pyodide) */
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.geojson': 'application/geo+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.pdf': 'application/pdf', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.zip': 'application/zip', '.whl': 'application/zip', '.tar': 'application/x-tar', '.mp4': 'video/mp4', '.webm': 'video/webm' };      /* .zip/.whl: the Python sandbox's standard library and packages (web/vendor/pyodide) */
 const CHESSBOOKS = path.join(__dirname, 'nomad', 'chessbooks');
 const myLibraryStore = require('./lib/mylibrary');                                                                  /* libraries imported by the user, by their page source */
 const myLibrary = (() => { let store = null; return () => (store || (store = myLibraryStore.create(DATA))); })();
@@ -485,7 +493,8 @@ const mmParamCount = v => {
   if (!m) return 0;
   return (parseFloat(m[1]) || 0) * unit(m[2]);
 };
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib http://127.0.0.1:" + LIBPORT + " http://localhost:" + LIBPORT + " http://127.0.0.1:" + artexmod.PORT + " http://localhost:" + artexmod.PORT + " http://127.0.0.1:" + artexmod.PROXY_PORT + " http://localhost:" + artexmod.PROXY_PORT + " http://127.0.0.1:" + juiceshop.FRAME + " http://localhost:" + juiceshop.FRAME + " https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const FIANCHETTO_FRAMES = require('./lib/fianchetto').FRAME_SRC;   /* Fianchetto mode: Leif's chess app from its own local server, ports 47260-47269 */
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib http://127.0.0.1:" + LIBPORT + " http://localhost:" + LIBPORT + " http://127.0.0.1:" + artexmod.PORT + " http://localhost:" + artexmod.PORT + " http://127.0.0.1:" + artexmod.PROXY_PORT + " http://localhost:" + artexmod.PROXY_PORT + " http://127.0.0.1:" + juiceshop.FRAME + " http://localhost:" + juiceshop.FRAME + " " + FIANCHETTO_FRAMES + " https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 const CSP_OFFLINE = CSP.replace(' https://www.youtube-nocookie.com', '');
 const cyberDesktopAssets = require('./lib/cyber-desktop-assets');
 function allowedCaller(req) {
@@ -561,6 +570,7 @@ async function handleAppRequest(req, res) {
       }
       return serveFile(res, WEB, url.slice(5), req);
     }
+    if (req.method === 'GET' && url.startsWith('/opsec-bible/')) { let rel = ''; try { rel = decodeURIComponent(url.slice(13).split('?')[0]); } catch (e) { res.writeHead(400); return res.end('bad path'); } if (!require('./lib/opsec-bible').servable(rel)) { res.writeHead(404); return res.end(); } return serveFile(res, require('./lib/opsec-bible').base(), rel, req); }
     if (req.method === 'GET' && url.startsWith('/chessbooks/')) { let rel = ''; try { rel = decodeURIComponent(url.slice(12)); } catch (e) { res.writeHead(400); return res.end('bad path'); } return serveFile(res, CHESSBOOKS, rel, req); }
     if (req.method === 'GET' && url.startsWith('/cyberchef')) {
       let rel = url.slice('/cyberchef'.length).replace(/^\//, '');
@@ -733,6 +743,12 @@ if (url === '/api/models') {
 if (url === '/api/ollama') return json(res, 200, Object.assign(await ollamaBundle.status(), { job: ollamaBundle.state() }));
 if (url === '/api/ollama/setup' && req.method === 'POST') return ensureOllama(() => json(res, 200, { ok: true, job: ollamaBundle.setup() }));
 /* ---- every AI model on this PC, each with a use (lib/model-uses.js) ---- */
+/* Deep Eye (real): the upstream Python tool lives in tools/deep-eye and runs as a local process */
+if (url === '/api/deepeye/status' && req.method === 'GET') return json(res, 200, deepeye.status());
+if (url === '/api/deepeye/run' && req.method === 'POST') { const b = await jbody(req, 3e4).catch(() => ({})); return json(res, 200, deepeye.start(b || {})); }
+if (url === '/api/deepeye/job' && req.method === 'GET') return json(res, 200, deepeye.job(q.get('id')));
+if (url === '/api/deepeye/reports' && req.method === 'GET') return json(res, 200, deepeye.reports());
+if (url === '/api/deepeye/report' && req.method === 'GET') return json(res, 200, deepeye.report(q.get('name')));
 if (url === '/api/models/all' && req.method === 'GET') {
   try { return json(res, 200, Object.assign({ ok: true }, await modelUses.catalog({ fresh: q.get('fresh') === '1' }))); }
   catch (e) { return json(res, 200, { ok: false, error: e.message, models: [] }); }
@@ -918,6 +934,15 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/cloud/refresh-providers' && req.method === 'POST') {
       return json(res, 200, await cloud.forceRefreshProviders());
     }
+    /* Real network commands from MoundShell (app scope, internet switched on): the PC's own interfaces, DNS, routes,
+       sockets, ping/traceroute and real pages. The shape of every command is fixed here, never passed to a shell. */
+    if (url === '/api/net/real' && req.method === 'POST') {
+      const b = await jbody(req, 1e5);
+      if (!net.on()) return json(res, 200, { ok: false, off: true, error: 'Internet access is switched off in Settings (AI & power).' });
+      const line = String((b && b.line) || '').slice(0, 800);
+      const r = await require('./lib/realnet').run(line);
+      return json(res, 200, r && typeof r.output === 'string' ? { ok: true, output: r.output } : { ok: false, unsupported: true });
+    }
     if (url === '/api/net/search' && req.method === 'POST') { const b = await jbody(req, 1e5); return json(res, 200, await net.search(b.q, b.n)); }
     if (url === '/api/net/page' && req.method === 'POST') { const b = await jbody(req, 1e5); return json(res, 200, await net.page(b.url)); }
     /* ---- News: the last edition (readable offline), a refresh (only with internet access on), and the source list ---- */
@@ -1100,11 +1125,22 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/app/list') return json(res, 200, { files: appfiles.list(q.get('dir') || '') });
     /* ---- editing the app's own files from inside it: every save keeps the old version (lib/appedit.js) ---- */
     if (url === '/api/appedit/list') return json(res, 200, appedit.list(q.get('dir') || ''));
-    if (url === '/api/appedit/shell') return json(res, 200, appedit.shell({ meta: q.get('meta') === '1', brief: q.get('brief') === '1' }));
+    if (url === '/api/appedit/shell') {
+      const out = appedit.shell({ meta: q.get('meta') === '1', brief: q.get('brief') === '1' });
+      if (q.get('meta') === '1') try { out.pcShells = pcshell.detectShells(); } catch (e) { }
+      return json(res, 200, out);
+    }
     /* the mound shell reads file contents in batches, so a huge vendor library never holds up opening it */
     if (url === '/api/appedit/shellfiles' && req.method === 'POST') { const b = await jbody(req, 4e6); return json(res, 200, appedit.shell({ files: Array.isArray(b.files) ? b.files : [] })); }
     /* the mound shell writing a file it changed: only inside the app, backed up like every other save */
     if (url === '/api/appedit/shellwrite' && req.method === 'POST') { const b = await jbody(req, 8e6).catch(() => ({})); return json(res, 200, appedit.shellWrite(b)); }
+    /* ---- Whole-PC moundshell: real OS shell discovery & command execution (lib/pcshell.js) ---- */
+    if (url === '/api/pcshell/shells') return json(res, 200, pcshell.detectShells(q.get('refresh') === '1'));
+    if (url === '/api/pcshell/exec' && req.method === 'POST') { const b = await jbody(req, 2e6).catch(() => ({})); return json(res, 200, await pcshell.exec(b)); }
+    if (url === '/api/pcshell/kill' && req.method === 'POST') { const b = await jbody(req, 1e4).catch(() => ({})); return json(res, 200, pcshell.killSession(b.sessionId)); }
+    if (url === '/api/pcshell/reset' && req.method === 'POST') { const b = await jbody(req, 1e4).catch(() => ({})); return json(res, 200, pcshell.resetSession(b.sessionId, b.cwd)); }
+    if (url === '/api/pcshell/complete' && req.method === 'POST') { const b = await jbody(req, 2e4).catch(() => ({})); return json(res, 200, pcshell.completePath(b)); }
+if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ since: q.get('since'), cwd: q.get('cwd') || '' }));
     if (url === '/api/appedit/edited') return json(res, 200, { edited: appedit.edited() });
     if (url === '/api/appedit/read' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, appedit.read(String(b.path || ''))); }
     if (url === '/api/appedit/check' && req.method === 'POST') { const b = await jbody(req, 2e6); return json(res, 200, appedit.check(String(b.path || ''), b.text)); }
@@ -1116,6 +1152,12 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/appedit/stats' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await appedit.stats(String(b.dir || ''), !!b.deep, !!b.force)); }
     if (url === '/api/appedit/versions' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, { versions: appedit.versions(String(b.path || '')) }); }
     if (url === '/api/appedit/revert' && req.method === 'POST') { const b = await jbody(req, 2e4); const r = appedit.revert(String(b.path || ''), b.at); return json(res, r.error ? 400 : 200, r); }
+    /* ---- GitHub from MoundHub: link an account once, then push a repository for real (lib/github.js) ----
+       The page never sees the token: this server keeps it in data/github.json and is the only thing that calls api.github.com. */
+    if (url === '/api/github/account') return json(res, 200, github.account());
+    if (url === '/api/github/link' && req.method === 'POST') { const b = await jbody(req, 1e4).catch(() => ({})); return json(res, 200, await github.link(b.token)); }
+    if (url === '/api/github/unlink' && req.method === 'POST') return json(res, 200, github.unlink());
+    if (url === '/api/github/push' && req.method === 'POST') { const b = await jbody(req, 32e6).catch(() => ({})); return json(res, 200, await github.push(b)); }
     /* offline picture making: stable-diffusion.cpp with the SD-Turbo model, both kept in the imggen folder */
     /* ---- offline media: each engine writes a file (lib/media.js), the route sends it and removes it ---- */
     /* only the named fields of a request reach an engine: where the file is written is never the page's choice */
@@ -1588,6 +1630,9 @@ if (url === '/api/chat' && req.method === 'POST') {
     }
     /* no engine help of any kind while a real Lichess game is being played (Lichess forbids it) */
     if (lichess.live() && (url === '/api/sf/go' || url === '/api/sf/ana' || url === '/api/study/book')) return json(res, 200, { error: 'Chess engines are locked while your Lichess game is being played.', locked: true });
+    if (url.startsWith('/api/opsec-bible/') && await require('./lib/opsec-bible').handle(url, req, res, json)) return;   /* the OPSEC Bible in the Library */
+    if (url.startsWith('/api/fianchetto/') && await require('./lib/fianchetto').handle(url, req, res, json)) return;   /* Fianchetto mode: Leif's chess app as a hidden child server */
+    if (url === '/api/chessbooks/missing') { let ix = []; try { ix = JSON.parse(fs.readFileSync(path.join(CHESSBOOKS, 'index.json'), 'utf8')); } catch (e) { } return json(res, 200, ix.filter(b => b && b.id && !fs.existsSync(path.join(CHESSBOOKS, String(b.id).replace(/[\\/]/g, '')))).map(b => b.id)); }   /* shelf entries whose folder is gone (Fianchetto's Remove moves folders to _removed) */
     if (url.startsWith('/api/sf/') || url.startsWith('/api/study/')) return require('./lib/chess-sf').handle(url, q, req, res, { json, jbody });
     if (url === '/api/storage') return json(res, 200, await require('./lib/storage').report(q.get('force') === '1'));
     if (url === '/api/storage/clean' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await require('./lib/storage').clean(b.what, b.keep)); }
@@ -1655,6 +1700,11 @@ if (url === '/api/chat' && req.method === 'POST') {
       return ollamaUp(up => { const done = models => json(res, 200, Object.assign(s, { models })); if (!up) return done([]); http.get({ ...OLLAMA, path: '/api/tags' }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => { try { done((JSON.parse(b).models || []).map(m => m.name)); } catch (e) { done([]); } }); }).on('error', () => done([])); });
     }
     if (url === '/api/prep/stock/get' && req.method === 'POST') return json(res, 200, await prep.getStock((await jbody(req, 1e4)).id));
+    /* ---- the open-source toolbox (Stock up): the curated list, a download from the project's own release, its page ---- */
+    if (url === '/api/toolbox') return json(res, 200, toolbox.list());
+    if (url === '/api/toolbox/get' && req.method === 'POST') return json(res, 200, toolbox.get((await jbody(req, 1e4)).id));
+    if (url === '/api/toolbox/page' && req.method === 'POST') return json(res, 200, toolbox.openPage((await jbody(req, 1e4)).id));
+    if (url === '/api/toolbox/folder' && req.method === 'POST') return json(res, 200, toolbox.openFolder());
     if (url === '/api/prep/stock/get-all' && req.method === 'POST') {
       const inventory = require('./lib/inventory');
       const coreTools = ['stockfish', 'cyberchef', 'kiwix-tools', 'torbrowser', 'imggen', 'christiantexts', 'musicgen', 'whisper'];
@@ -1982,9 +2032,11 @@ if (url === '/api/chat' && req.method === 'POST') {
 
 function startBackground() {
   update.start();                                 // the once-a-day update question (only with internet access on)
+  try { require('./lib/opsec-bible').startTimer(); } catch (e) { }   // the OPSEC Bible's once-a-day check (only with a copy and internet access on)
   /* a minute after start, wake the offline libraries with one quiet search so their indexes are read from disk before you search */
   setTimeout(() => { try { if (kiwix.available()) websearch.search('history', { scope: 'all', n: 5 }).catch(() => { }); } catch (e) { } }, 60000);
   try { const r = privacy.edgePrefs(); if (r.note) console.log('privacy: ' + r.note); } catch (e) { }   // lock the window's own settings down, while it is closed
+  setTimeout(() => { try { store.seedDownloadsNote(); } catch (e) { } }, 1200);   // once per install: the downloads note
   setTimeout(() => { try { store.notesSync(); } catch (e) {} }, 1500);
   /* a copy of the user's progress in Documents, once a day, a little after start-up so nothing is delayed.
      Never allowed to take the app down with it: any failure is swallowed and reported on the Ready page. */

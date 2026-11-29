@@ -13,11 +13,11 @@
 
 .panel.on{animation:panelIn .34s cubic-bezier(.2,.8,.2,1)}
 #acbody>*,#plbody>*{animation:panelIn .3s cubic-bezier(.2,.8,.2,1)}
-nav button{transition:background .2s,color .2s,transform .15s}
-nav button:hover{transform:translateY(-1px)}nav button:active{transform:scale(.96)}
-nav button.on{animation:popIn .3s ease-out}
+nav:where(#nav) button{transition:background .2s,color .2s,transform .15s}
+nav:where(#nav) button:hover{transform:translateY(-1px)}nav:where(#nav) button:active{transform:scale(.96)}
+nav:where(#nav) button.on{animation:popIn .3s ease-out}
 button,.ib,.pri,.chip,select{transition:background .18s,color .18s,border-color .18s,transform .14s,box-shadow .18s,filter .18s}
-.ib:active,.pri:active,.chip:active,nav button:active{transform:scale(.95)}
+.ib:active,.pri:active,.chip:active,nav:where(#nav) button:active{transform:scale(.95)}
 .pri:hover{transform:translateY(-1px);filter:brightness(1.08)}
 .ib:hover,.chip:hover{transform:translateY(-1px)}
 .card,.hit,.tile,.stat{transition:transform .18s,border-color .18s,box-shadow .2s,background .18s}
@@ -57,7 +57,9 @@ details>summary{transition:color .2s}details[open]>.mgb,details[open]>div{animat
 
 /* efficiency: panels animate from fx.js; nothing decorative keeps running while the window is hidden or in the background */
 html[data-fx] .panel.on{animation:none}
-html.idle *,html.idle *::before,html.idle *::after{animation-play-state:paused!important}
+/* No blanket animation-play-state:paused for html.idle: freezing a one-shot entrance animation left dialogs, menus
+   and settings panels stuck at their first frame — invisible, but still over the page swallowing every click, which
+   read as buttons that do nothing. fx.js pauses the looping animations instead. */
 /* Motion off (Settings > Appearance > Motion) stops every animation. Windows' own "animation effects" switch used to do this
    too, which silently turned all motion off on many PCs; the app's setting decides now. */
 html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after{animation:none!important;transition:none!important}

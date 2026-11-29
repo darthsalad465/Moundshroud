@@ -13,6 +13,9 @@ const guide = read('web/js/guide.js');
 const readmePath = path.join(root, 'README.md');
 const begin = '<!-- BEGIN GENERATED APP REFERENCE -->';
 const end = '<!-- END GENERATED APP REFERENCE -->';
+const downloads = require(path.join(root, 'lib', 'downloads'));
+const dlBegin = '<!-- BEGIN GENERATED DOWNLOADS -->';
+const dlEnd = '<!-- END GENERATED DOWNLOADS -->';
 
 const wantedMatch = main.match(/const wanted\s*=\s*\[([\s\S]*?)\]/);
 if (!wantedMatch) throw new Error('Could not find the main navigation list in web/js/main.js');
@@ -63,6 +66,21 @@ else {
   if (at < 0) throw new Error(`Could not find README insertion point: ${anchor}`);
   readme = readme.slice(0, at) + generated + '\n\n' + readme.slice(at);
 }
+/* the downloads list: needed to run, and everything the app contains. lib/downloads.js is the only copy of it;
+   the same list is written into the Notes tab on a new install. */
+const downloadsBlock = [dlBegin, downloads.readmeSection(), dlEnd].join('\n');
+const dStart = readme.indexOf(dlBegin), dEnd = readme.indexOf(dlEnd);
+if ((dStart < 0) !== (dEnd < 0) || (dStart >= 0 && dEnd < dStart)) {
+  throw new Error('README downloads-section markers are missing or out of order');
+}
+if (dStart >= 0) readme = readme.slice(0, dStart) + downloadsBlock + readme.slice(dEnd + dlEnd.length);
+else {
+  const anchor = '## Privacy and internet access';
+  const at = readme.indexOf(anchor);
+  if (at < 0) throw new Error(`Could not find README downloads insertion point: ${anchor}`);
+  readme = readme.slice(0, at) + downloadsBlock + '\n\n' + readme.slice(at);
+}
 readme = readme.replace(/\n*$/, '\n');
 fs.writeFileSync(readmePath, readme, 'utf8');
 console.log(`README app reference updated for Moundshroud ${version} (${sections.length} sections).`);
+console.log(`README downloads updated (${downloads.REQUIRED.length} needed, ${downloads.INCLUDED.length} included).`);

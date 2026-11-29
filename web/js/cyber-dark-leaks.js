@@ -1,9 +1,10 @@
-// The archive behind GHOST COLLECTIVE, the Fake Dark Web's leak site.
-// A leak site is not one document: it is a pile of unrelated disclosures — an unreleased game build, the source of
-// a CMS, a cabinet briefing, a party's swing-seat plan, a trading model, a carrier's SS7 configuration, a police
-// surveillance toolkit, trial data, a grid's SCADA credentials. Each entry here has its own files, and every file is
-// served at its own address, so `curl`, `wget`, `browser read`, `gobuster` and `paths` work on it like any other
-// page. Everything is invented for the simulation: no real organisation, document, key or person is described.
+// The document archive behind The Incident Ledger, the Fake Dark Web's public-records service.
+// An archive is not one document: it is a pile of unrelated files — an unreleased game build, the source of a CMS,
+// a cabinet briefing, a party's swing-seat plan, a trading model, a carrier's SS7 configuration, a police toolkit,
+// trial data, a grid's SCADA diagrams. Each entry has its own files, and every file is served at its own address, so
+// `curl`, `wget`, `browser read`, `gobuster` and `paths` work on it like any other page. Everything here is invented
+// for the simulation: no real organisation, document, key or person is described, and nothing was taken from a system.
+// A fictional document archive is legal content; it is not a place to obtain anyone's data.
 const CyberDarkLeaks = (function () {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmtSize = n => n >= 1024 ? (n / 1024).toFixed(n >= 10240 ? 0 : 1) + ' KB' : n + ' B';
@@ -971,7 +972,7 @@ const CyberDarkLeaks = (function () {
     const latest = ARCHIVE.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 6);
     return '<h2>Archive</h2>' +
       '<p>' + ARCHIVE.length + ' batches across ' + Object.keys(CATS()).length + ' categories — source code, games, government, politics, defence, finance, telecom, police, health, energy, legal, media, research, education, infrastructure. ' +
-      'Every batch is browsable here and downloadable as individual files: ' + link('/archive', 'open the archive') + '.</p>' +
+      'Every batch is a fictional document set invented for this simulation, browsable file by file: ' + link('/archive', 'open the archive') + '.</p>' +
       '<table><tr><th>Date</th><th>Batch</th><th>Category</th><th>Volume</th></tr>' +
       latest.map(l => '<tr><td style="color:#7c4c53">' + esc(l.at) + '</td><td>' + link('/leak/' + l.slug, l.title) +
         '<div style="color:#7c4c53;font-size:11px">' + esc(l.org) + ' · ' + esc(l.country) + '</div></td>' +
@@ -988,8 +989,8 @@ const CyberDarkLeaks = (function () {
     list.forEach(l => { (groups[l.cat] = groups[l.cat] || []).push(l); });
     return { kind: 'page', title: 'Archive', html:
       '<h1>Archive</h1>' +
-      '<p style="color:#b5929a">' + ARCHIVE.length + ' batches, ' + Object.keys(cats).length + ' categories, ' +
-        ARCHIVE.reduce((n, l) => n + l.docs.length, 0) + ' published files. Each batch page lists its files; every file has its own address and can be read with curl.</p>' +
+      '<p style="color:#b5929a">' + ARCHIVE.length + ' fictional batches, ' + Object.keys(cats).length + ' categories, ' +
+        ARCHIVE.reduce((n, l) => n + l.docs.length, 0) + ' documents invented for practice. Each batch page lists its files; every file has its own address and can be read with curl.</p>' +
       '<form action="/archive" method="get" style="display:flex;gap:8px;margin:14px 0"><input name="q" value="' + esc(query && query.get ? query.get('q') || '' : '') + '" placeholder="search the archive — payroll, powers, firmware, trial"><button>Search</button></form>' +
       '<p style="color:#7c4c53;font-size:12px">Categories: ' + Object.keys(cats).sort().map(c => link('/archive?cat=' + encodeURIComponent(c), c + ' (' + cats[c] + ')')).join(' · ') + '</p>' +
       (q ? '<p style="color:#ff8a94">' + list.length + ' batch(es) match “' + esc(q) + '”</p>' : '') +
@@ -1010,23 +1011,13 @@ const CyberDarkLeaks = (function () {
       '<p style="color:#7c4c53;font-size:12px">' + esc(leak.org) + ' · ' + esc(leak.country) + ' · ' + esc(leak.at) + ' · ' + esc(leak.size) + ' · ' + leak.count.toLocaleString('en-US') + ' files · ' + badge(leak.status) + '</p>' +
       '<p style="color:#b5929a">' + esc(leak.summary) + '</p>' +
       '<h2>Why it matters</h2><p style="color:#b5929a">' + esc(leak.why) + '</p>' +
-      '<h2>Files in this batch</h2><table><tr><th>Path</th><th>Size</th><th>Type</th></tr>' + files + '</table>' +
-      '<p style="margin-top:10px">' + link('/download/' + leak.slug + '.torrent', 'whole batch as a .torrent') + ' · ' +
-        link('/raw/' + leak.slug + '/' + leak.docs[0].path, 'read the first file') + '</p>' +
+      '<h2>Documents in this batch</h2><table><tr><th>Path</th><th>Size</th><th>Type</th></tr>' + files + '</table>' +
+      '<p style="margin-top:10px">' + link('/raw/' + leak.slug + '/' + leak.docs[0].path, 'read the first document') + '</p>' +
       '<h2>Preview — ' + esc(leak.docs[0].path) + '</h2><pre>' + esc(preview) + '\n…</pre>' +
       '<div style="border-left:3px solid #ff5f6d;background:#12080a;padding:10px 14px;margin:16px 0;color:#d6b8bd">' +
-        'Simulated leak. The organisation, the documents, the keys and the people named are invented for this playground; ' +
-        'nothing here was taken from a real system.</div>'
+        'Fictional archive. The organisation, the documents, the keys and the people named are invented for this simulation; ' +
+        'nothing here was taken from a real system, and nothing on this page is anyone\u2019s private data.</div>'
     };
-  }
-
-  function torrentOf(leak) {
-    const name = leak.slug + '-ghost.tar.gz';
-    const announce = 'udp://tracker.ghostmirror.onion:6969/announce';
-    const pieces = '\\x' + 'ab'.repeat(20);
-    return 'd8:announce' + announce.length + ':' + announce +
-      '4:infod6:lengthi' + (leak.count * 1048576) + 'e4:name' + name.length + ':' + name +
-      '12:piece lengthi262144e6:pieces20:' + pieces + '7:privatei1eee';
   }
 
   /* ---------------------------------------------------------------- routing
@@ -1055,11 +1046,6 @@ const CyberDarkLeaks = (function () {
       const type = ext === 'json' ? 'application/json' : ext === 'csv' ? 'text/csv' :
         ext === 'md' ? 'text/markdown' : ext === 'sql' ? 'application/sql' : 'text/plain';
       return { kind: 'raw', status: 200, type, body: doc.text + '\n' };
-    }
-    if (/^\/download\/[a-z0-9-]+\.torrent$/i.test(p)) {
-      const leak = bySlug(p.split('/').pop().replace(/\.torrent$/, ''));
-      if (!leak) return { kind: 'raw', status: 404, type: 'text/plain', body: '404 unknown torrent\n' };
-      return { kind: 'raw', status: 200, type: 'application/x-bittorrent', body: torrentOf(leak) };
     }
     return null;
   }

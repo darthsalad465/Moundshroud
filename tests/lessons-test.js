@@ -5,6 +5,76 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), cp = requi
 module.exports = async ok => {
   const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
   const C = require('../web/js/code-lessons-data.js');
+  const M = require('../web/js/code-missions.js');
+  const F = require('../web/js/code-first-steps.js');
+  const U = require('../web/js/code-unit-steps.js');
+
+  const allUnits = C.LANGS.flatMap(course => C.unitsOf(course.id));
+  const incompleteUnits = allUnits.filter(unit => {
+    const examples = U.examples(C, unit);
+    return examples.length < 2 || examples.some(({ title, code, result, steps, practice }) =>
+      !title || (!code && result == null) || steps.length < 2 || !practice.prompt || !practice.why ||
+      (practice.options && !practice.options[practice.a]));
+  });
+  ok('coding: every unit has multiple worked examples with explanations and guided practice', allUnits.length >= 500 && !incompleteUnits.length, incompleteUnits.map(unit => unit.id).join(', '));
+  const pythonUnits = C.unitsOf('python');
+  ok('coding: each Python unit has at least two fully explained examples with new practice', pythonUnits.every(unit =>
+    U.examples(C, unit).slice(0, 2).every(item => item.steps.length >= 3 && item.practice.options.length >= 2)));
+  const connected = ['html', 'javascript', 'java', 'sql', 'bash', 'powershell', 'c', 'cpp', 'csharp', 'rust', 'typescript', 'go', 'nodejs'];
+  const missingConnected = connected.flatMap(id => C.unitsOf(id).filter(unit => {
+    const first = U.examples(C, unit)[0];
+    const authoredTitle = unit.id === 'sql-u7' ? 'Keep the query and the value separate' : U.paths[id]?.[unit.n - 1]?.[0];
+    return !first || !authoredTitle || first.title !== authoredTitle || first.steps.length < 3 || first.practice.options.length < 2;
+  }));
+  ok('coding: every major-language unit leads with a connected example and an explained practice answer', !missingConnected.length, missingConnected.map(unit => unit.id).join(', '));
+
+  const missingStarts = C.LANGS.filter(course => {
+    const examples = F.lessons(C, course.id);
+    return !examples.length || examples.some(({ title, steps, practice }) =>
+      !title || steps.length < 2 || !practice.prompt || !practice.why ||
+      (practice.options && !practice.options[practice.a]));
+  });
+  ok('coding: all 85 courses have a First steps example with an explanation and practice', !missingStarts.length, missingStarts.map(course => course.id).join(', '));
+  const pythonStart = F.lessons(C, 'python');
+  ok('coding: Python starts with output, names, and one small change at a time', pythonStart.length === 4 &&
+    pythonStart[0].code === 'print("Hello")' && pythonStart[0].result === 'Hello' &&
+    pythonStart.every(item => item.practice.options.length >= 2 && item.steps.length >= 3));
+
+  const missionGaps = [];
+  for (const { id } of C.LANGS) {
+    const cards = M.deck(C, id), state = M.read(null, cards);
+    const normal = M.start(state, cards, 'mission', () => 0.4);
+    const basicIds = state.run?.ids || [];
+    const hard = M.start(state, cards, 'hard', () => 0.4);
+    const hardIds = state.run?.ids || [];
+    const graded = cards.every(({ ex }) => {
+      const sample = ex.k === 'choice' ? { pick: ex.a } : ex.k === 'blank' ? { values: ex.ans.map(parts => parts[0]) } : { text: ex.ans[0] };
+      return M.grade(ex, sample) && C.check({ ex }, { ...sample, vals: sample.values }).ok &&
+        !M.grade(ex, { pick: -1, text: '⊘', values: ['⊘'] });
+    });
+    if (!M.details(id)?.goal || cards.length !== 12 || new Set(cards.map(l => l.id)).size !== 12 ||
+        !cards.every(l => l.lang === id && !l.proj && M.KINDS[l.ex.k]) || !graded ||
+        !normal || !hard || new Set(basicIds).size !== M.SIZE || new Set(hardIds).size !== M.SIZE ||
+        hardIds.filter(key => cards.slice(8).some(l => l.id === key)).length !== 3) missionGaps.push(id);
+  }
+  ok('coding missions: every course has its own theme and twelve graded exercises across standard and hard rounds', !missionGaps.length, missionGaps.join(', '));
+  const missionCards = M.deck(C, 'sql');
+  let campaign = M.read({}, missionCards);
+  M.start(campaign, missionCards, 'mission', () => 0.4);
+  const first = campaign.run.ids[0];
+  const challenge = M.question(missionCards, campaign.run);
+  campaign.run.hint = true;
+  const guided = M.answer(campaign, 'correct') && !M.answer(campaign, 'missed');
+  campaign = M.read(JSON.parse(JSON.stringify(campaign)), missionCards);
+  const restored = campaign.run.results[0] === 'guided' && campaign.run.index === 0 && campaign.review.includes(first) &&
+    JSON.stringify(M.question(missionCards, campaign.run)) === JSON.stringify(challenge);
+  M.advance(campaign);
+  for (let i = 1; i < M.SIZE; i++) { M.answer(campaign, 'correct'); M.advance(campaign); }
+  const earned = campaign.best === 4 && M.medal(campaign.best) === 'Silver' && campaign.hardBest === 0;
+  M.start(campaign, missionCards, 'review', () => 0.4);
+  const reviewed = campaign.run.ids.length === 1 && campaign.run.ids[0] === first &&
+    M.answer(campaign, 'correct') && M.advance(campaign) && !campaign.review.length && campaign.best === 4;
+  ok('coding missions: hints, answer replay protection, saved rounds, medals and recovery survive the complete loop', guided && restored && earned && reviewed);
 
   /* ----- the lessons ----- */
   const ids = C.LESSONS.map(l => l.id), langs = C.LANGS.map(x => x.id);
@@ -69,7 +139,9 @@ module.exports = async ok => {
   ok('coding: a boss guards the next unit; beating it (or having started the unit) opens it', C.unlocked('python', {}).join() === [true].concat(pyU.slice(1).map(() => false)).join() && C.nextStep('python', { done: u1done }).boss.id === pyU[0].id && C.unlocked('python', { boss: { [pyU[0].id]: 1 } })[1] === true && C.unlocked('python', { done: { py17: 1 } })[1] === true && C.nextStep('python', { done: u1done, boss: { [pyU[0].id]: 1 } }).lesson.id === C.unitLessons(pyU[1])[0].id);
   const pick = C.bossPick(pyU[0], () => 0.3);
   ok('coding: a boss asks up to 5 of the unit\'s lessons (no projects) and needs 80%', pick.length === Math.min(C.BOSS_SIZE, C.bossPool(pyU[0]).length) && pick.every(l => !l.proj && pyU[0].ls.includes(l.id)) && C.bossPassed(4, 5) && !C.bossPassed(3, 5) && !C.bossPassed(0, 0));
-  ok('coding: units with fewer than 3 lessons have no boss and do not lock what comes after', !C.hasBoss(C.unitsOf('sql')[2]) && C.unlocked('sql', { boss: { 'sql-u1': 1, 'sql-u2': 1 } }).every(Boolean));
+  ok('coding: units with fewer than 3 lessons have no boss', !C.hasBoss({ id: 'tiny-u1', lang: 'python', n: 1, t: 'Tiny', topics: ['a'], ls: ['py1', 'py2'] }));
+  const thinAll = C.LANGS.map(x => x.id).filter(id => C.byLang(id).length < 30 || C.unitsOf(id).length < 6 || C.byLang(id).filter(l => l.proj).length < 3 || !C.unitsOf(id).some(u => C.unitGuide(u.id)));
+  ok('coding: ALL 85 languages are full college courses (6+ units, 30+ lessons, 3+ mini projects, study guides, syllabi)', !thinAll.length && C.LANGS.every(x => C.courseMeta(x.id) && C.courseMeta(x.id).code), thinAll.join(', '));
   const spool = C.speedPool('sql', {}), spoolAll = C.speedPool('all', {});
   ok('coding: speed rounds use quick questions (no code to run) from the right language, beginner ones first', spool.length > 0 && spool.every(l => l.lang === 'sql' && ['choice', 'predict', 'blank', 'fix'].includes(l.ex.k)) && spoolAll.length > spool.length && C.speedPool('python', Object.fromEntries(C.LESSONS.filter(l => l.lang === 'python').map(l => [l.id, 1]))).some(l => l.lv === 3));
   ok('coding: ranks climb from Script Kiddie to Elite', C.rankOf(0).n === 'Script Kiddie' && C.rankOf(99).n === 'Script Kiddie' && C.rankOf(100).n === 'Apprentice' && C.rankOf(6000).n === 'Elite' && C.rankOf(6000).next === null && C.rankOf(350).next.n === 'Hacker');

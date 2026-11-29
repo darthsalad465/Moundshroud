@@ -62,7 +62,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px color-mix(in s
 @keyframes afxIn { from { opacity: 0; transform: translateY(calc(14px * var(--mv, 1))) } to { opacity: .28; transform: none } }
 #afx { animation: afxIn .4s ease-out; }
 @keyframes focusIn { from { transform: scale(calc(1 - .015 * var(--mv, 1))); opacity: .6 } to { transform: none; opacity: 1 } }
-html.afocus main { animation: focusIn .35s cubic-bezier(.22,.8,.28,1); }
+html.afocus :where(body, #oswin) > main { animation: focusIn .35s cubic-bezier(.22,.8,.28,1); }
 
 /* ---------- progress bars move while they work ---------- */
 @keyframes barFlow { from { background-position: 0 0 } to { background-position: 40px 0 } }

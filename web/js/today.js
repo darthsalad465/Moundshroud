@@ -22,10 +22,8 @@
   const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
   const DAYS = 864e5;
   const streakStudy = () => { try { const d = new Set(JSON.parse(ls.get('studydays', '[]'))), k = t => new Date(t).toISOString().slice(0, 10), off = new Date().getTimezoneOffset() * 6e4; let n = 0, t = Date.now() - off; if (!d.has(k(t))) t -= DAYS; while (d.has(k(t))) { n++; t -= DAYS; } return n; } catch (e) { return 0; } };
-  const TILES = [['chat', '💬', 'Chat', 'Ask anything'], ['web', '🌐', 'Browser', 'Search the offline internet'], ['lib', '📚', 'Library', 'Classics and chess books'], ['notes', '📝', 'Notes', 'Write it down'], ['study', '🎓', 'Study', 'Cards and quizzes'], ['health', '🛟', 'Prepare', 'Plans, first aid, recipes'], ['play', '🎭', 'Entertainment', 'Games and chess'], ['music', '🎼', 'Music', 'Your library'], ['radio', '📻', 'Radio', 'Live stations'], ['tv', '📺', 'TV', 'Channels and YouTube'], ['faith', '✝️', 'Spiritual', 'Bible and prayer'], ['journal', '📓', 'Journal', 'Mood and thoughts']];
-  /* the Moundshroud logo, large and bold at the top of Today: a copy of the header's own drawing (same gradients), with a heavier gold edge on the M and a glow */
-  const logo = () => { const m = document.querySelector('header svg.mark'); if (!m) return ''; const c = m.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); c.removeAttribute('style'); c.setAttribute('class', 'mark td-logo'); c.setAttribute('aria-label', 'Moundshroud'); return '<div class="td-logobox">' + c.outerHTML + '<div class="td-logoname">Moundshroud</div></div>'; };
-  const css = '.td-logobox{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}.td-logo{width:112px;height:112px;filter:drop-shadow(0 6px 18px rgba(139,124,255,.55)) drop-shadow(0 0 2px rgba(242,199,92,.6))}.td-logo .mk-mf{stroke:#ffe9a3;stroke-width:2.6;stroke-opacity:1;paint-order:stroke}.td-logo .mk-m>path:first-child{opacity:.75}.td-logoname{font-weight:900;font-size:15px;letter-spacing:.6px;background:linear-gradient(180deg,#fff6cf,#f2c75c 55%,#b17a12);-webkit-background-clip:text;background-clip:text;color:transparent}.td-wrap{max-width:1100px;margin:0 auto}.td-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.td-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.td-card h4{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}.td-tile{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}.td-tile:hover{background:var(--panel2);border-color:var(--acc)}.td-tile span{font-size:24px}.td-big{font-size:28px;font-weight:700;line-height:1.1}.td-row{display:flex;gap:8px;align-items:center;padding:4px 0}' +
+  const TILES = [['chat', '💬', 'Chat', 'Ask anything'], ['web', '🌐', 'Browser', 'Search the offline internet'], ['lib', '📚', 'Library', 'Classics and chess books'], ['notes', '📝', 'Notes', 'Write it down'], ['study', '🎓', 'Study', 'Cards and quizzes'], ['cyber', '🛡', 'Cyber', 'Security tools and labs'], ['health', '🛟', 'Prepare', 'Plans, first aid, recipes'], ['play', '🎭', 'Entertainment', 'Games and chess'], ['music', '🎼', 'Music', 'Your library'], ['radio', '📻', 'Radio', 'Live stations'], ['tv', '📺', 'TV', 'Channels and YouTube'], ['faith', '✝️', 'Spiritual', 'Bible and prayer'], ['journal', '📓', 'Journal', 'Mood and thoughts']];
+  const css = '.td-wrap{max-width:1100px;margin:0 auto}.td-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}.td-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}.td-card h4{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}.td-tile{display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer}.td-tile:hover{background:var(--panel2);border-color:var(--acc)}.td-tile span{font-size:24px}.td-big{font-size:28px;font-weight:700;line-height:1.1}.td-row{display:flex;gap:8px;align-items:center;padding:4px 0}' +
     '.td-mu-now{display:flex;gap:6px;align-items:center;min-width:0}.td-mu-np{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}.td-mu-res{margin-top:10px}.td-mu-cols{display:flex;gap:16px;flex-wrap:wrap}.td-mu-col{flex:1;min-width:220px;max-height:300px;overflow:auto}.td-mu-col:first-child{flex:2}.td-mu-h{margin-bottom:4px}.td-mu-h span{opacity:.7}' +
     '.td-mu-row{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer}.td-mu-row:hover{background:var(--panel2)}.td-mu-row.on b{color:var(--acc)}.td-mu-ic{width:20px;text-align:center;flex:none}.td-mu-tx{display:flex;flex-direction:column;min-width:0}.td-mu-tx b,.td-mu-tx span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}';
   if (!document.getElementById('tdcss')) { const s = document.createElement('style'); s.id = 'tdcss'; s.textContent = css; document.head.appendChild(s); }
@@ -156,28 +154,50 @@
   }
   let timer = 0;
   async function render() {
-    const now = new Date(), F = window.FAITH, s = F ? F.season(now) : null, fe = F ? F.today(now).filter(x => x.n !== 'Sunday' || true) : [];
-    root.innerHTML = '<div class="scroll pad" style="flex:1"><div class="td-wrap"><div class="row" style="align-items:center;gap:16px;flex-wrap:wrap">' + logo() + '<div><div class="small mute" id="tdd">' + esc2(now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })) + '</div><div style="font-size:30px;font-weight:800;margin-top:2px">' + greet() + '.</div></div><span class="sp"></span><div class="row" style="gap:8px;min-width:280px;flex:1;max-width:520px"><input id="tdq" type="text" placeholder="Ask anything..." style="flex:1;padding:10px 14px;border-radius:999px"><button class="pri" id="tdgo">Ask</button><button class="ib" id="tdall" title="Search your own notes, chats, files, study cards, reminders and more, and answer from them">🧠 Ask my stuff</button></div></div>' +
-      '<div id="tdalert"></div>' +
-      '<div class="td-grid" style="margin-top:14px">' +
-      '<div class="td-card" id="tdsp" style="grid-column:1/-1">' + (s ? '<h4>✝️ Spiritual</h4><div class="td-big" style="color:' + s.col + '">' + esc2(s.n) + '</div><div class="small mute">Vestment colour ' + esc2(s.c) + (fe.length ? ' · ' + esc2(fe.map(x => x.n).join(', ')) : '') + '</div><div class="small mute" style="margin-top:8px">Loading the verse of the day...</div>' : '<h4>✝️ Spiritual</h4>') + '</div>' +
-      '<p class="small mute" id="tddisc" style="grid-column:1/-1;margin:-2px 4px 0">⚠️ Remember AI can make mistakes</p>' +
-      '<div class="td-card" id="tdmu" style="grid-column:1/-1"><h4>🎼 Music</h4></div>' +
-      '<div class="td-card" id="tdday"><h4>📅 Your day</h4><div class="mute small">Loading...</div></div>' +
-      '<div class="td-card" id="tdhist"><h4>🕰️ This day in history</h4></div>' +
-      '<div class="td-card" id="tdrem"><h4>Reminders</h4><div class="mute small">Loading...</div></div>' +
-      '<div class="td-card" id="tdstudy"><h4>Study</h4><div class="mute small">Loading...</div></div>' +
-      '<div class="td-card" id="tdjr"><h4>Journal</h4></div><div class="td-card" id="tdlang"><h4>Language</h4></div>' +
-      '<div class="td-card" id="tdresume"><h4>Pick up where you left off</h4></div>' +
-      '<div class="td-card" id="tdcom" style="display:none"><h4>Community</h4></div>' +
-      '<div class="td-card" id="tdrt" style="display:none"><h4>⏱ Agent routines</h4></div>' +
-      '<div class="td-card" id="tdtip"><h4>Tip</h4></div>' +
-      '</div><h4 style="margin:18px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)">Go to</h4><div class="td-grid" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">' + TILES.map(t => '<div class="td-tile" data-go="' + t[0] + '"><span>' + ((A.icon && A.icon(t[0])) || t[1]) + '</span><div><b>' + t[2] + '</b><div class="small mute">' + t[3] + '</div></div></div>').join('') + '</div></div></div>';
+    const now = new Date();
+    const date = esc2(now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }));
+    const tiles = TILES.map(([id, emoji, title, description]) =>
+      '<button type="button" class="td-tile" data-go="' + id + '"><span class="td-tile-icon" aria-hidden="true">' +
+      ((A.icon && A.icon(id)) || emoji) + '</span><span class="td-tile-label"><b>' + title + '</b><span class="small mute">' +
+      description + '</span></span></button>').join('');
+    root.innerHTML = `<div class="scroll pad td-scroll"><div class="td-wrap">
+      <div class="td-welcome">
+        <div><div class="td-date" id="tdd">${date}</div><h1>${greet()}.</h1></div>
+        <form class="td-ask"><label class="sr-only" for="tdq">Ask Moundshroud</label>
+          <input id="tdq" type="text" placeholder="Ask anything…" autocomplete="off">
+          <button class="pri" id="tdgo" type="submit">Ask</button>
+          <button class="ib" id="tdall" type="button" title="Ask using your notes, chats, files, study cards and reminders">Ask my stuff</button>
+          <small class="mute" id="tddisc">AI can make mistakes.</small>
+        </form>
+      </div>
+      <div id="tdalert"></div>
+      <h2 class="td-heading">Quick access</h2><div class="td-launch">${tiles}</div>
+      <h2 class="td-heading">Your workspace</h2>
+      <div class="td-grid td-priority">
+        <div class="td-card" id="tdday"><h4>Your day</h4><div class="mute small">Loading…</div></div>
+        <div class="td-card" id="tdrem"><h4>Reminders</h4><div class="mute small">Loading…</div></div>
+        <div class="td-card" id="tdresume"><h4>Pick up where you left off</h4></div>
+      </div>
+      <div class="td-grid td-detail">
+        <div class="td-card td-wide" id="tdsp"><h4>Spiritual</h4><div class="mute small">Loading the verse of the day…</div></div>
+        <div class="td-card td-wide" id="tdmu"><h4>Music</h4></div>
+        <div class="td-card" id="tdstudy"><h4>Study</h4><div class="mute small">Loading…</div></div>
+        <div class="td-card" id="tdjr"><h4>Journal</h4></div>
+        <div class="td-card" id="tdlang"><h4>Language</h4></div>
+        <div class="td-card" id="tdhist"><h4>This day in history</h4></div>
+        <div class="td-card" id="tdcom" style="display:none"><h4>Community</h4></div>
+        <div class="td-card" id="tdrt" style="display:none"><h4>Agent routines</h4></div>
+        <div class="td-card" id="tdtip"><h4>Tip</h4></div>
+      </div></div></div>`;
     const $ = id => root.querySelector('#' + id);
-    const ask = () => { const v = $('tdq').value.trim(); A.showTab('chat'); if (v) A.chat.ask(v); };
+    const ask = async () => {
+      const prompt = $('tdq').value.trim();
+      await A.showTab('chat');
+      if (prompt && A.cur === 'chat') A.chat?.ask(prompt);
+    };
     spirit($('tdsp')); musicCard($('tdmu')); dayCard($('tdday')); histCard($('tdhist')); routineCard($('tdrt'));
     $('tdall').onclick = () => { if (A.askAll) A.askAll.open($('tdq').value.trim()); };
-    $('tdgo').onclick = ask; $('tdq').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') ask(); };
+    $('tdq').form.onsubmit = e => { e.preventDefault(); ask(); };
     root.onclick = e => {
       const g = e.target.closest('[data-go]'); if (g) { const id = g.dataset.go; if (id === 'journal') A.tools.go('journal'); else A.showTab(id); return; }
       const a = e.target.closest('[data-act]'); if (!a) return; const k = a.dataset.act;

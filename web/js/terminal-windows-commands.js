@@ -94,10 +94,11 @@
     const host = (api.host || 'DEV-BOX').toUpperCase();
     const user = api.user || 'moundshroud';
     const pwd = () => clean(api.pwd ? api.pwd() : 'C:\\Users\\' + user);
-    /* force: commands the bash kit also defines (ping, date, …) must speak Windows in a Windows shell */
+    /* force: commands the bash kit also defines (ping, date, …) must speak Windows in a Windows shell.
+       overrideWin: callers like buildCustomFileRoom (where bash/shared commands were installed first) want
+       the Windows implementations to replace generic bash ones, whereas makePowershell/makeCmd keep their own. */
     const add = (name, fn, force) => { if (force || !C[name]) C[name] = fn; };
-    /* a Windows box answers these its own way even when a bash kit filled them in first */
-    const addWin = (name, fn) => { C[name] = fn; };
+    const addWin = (name, fn) => { if (api.overrideWin || !C[name]) C[name] = fn; };
     const read = p => {
       const r = api.read(p);
       return r && typeof r === 'object' ? r : (typeof r === 'string' ? { text: r } : { err: String(p) + ': not found' });
@@ -112,9 +113,38 @@
     };
     const write = (p, t, append) => { if (api.write) api.write(p, t, append); };
     const remove = p => { if (api.remove) api.remove(p); };
-    const exists = p => !!listAt(p) || !!textOf(p);
+    const exists = p => !!listAt(p) || textOf(p) != null;
     const resolveTarget = p => p || '.';
     const pick = (a, fallback) => (a.find(x => !String(x).startsWith('-') && !String(x).startsWith('/')) || fallback);
+    const paramVal = (a, names) => {
+      const arr = a || [];
+      for (let i = 0; i < arr.length; i++) {
+        if (names.some(re => re.test(arr[i])) && arr[i + 1] != null) return String(arr[i + 1]);
+      }
+      return null;
+    };
+    const posArgs = (a, valFlags) => {
+      const arr = a || [], out = [];
+      for (let i = 0; i < arr.length; i++) {
+        if (String(arr[i]).startsWith('-') || (!ps && String(arr[i]).startsWith('/'))) {
+          if (valFlags && valFlags.some(re => re.test(arr[i])) && arr[i + 1] != null) i++;
+          continue;
+        }
+        out.push(arr[i]);
+      }
+      return out;
+    };
+    const objMode = !!api.objectMode;
+    const asOut = rows => (objMode ? rows : table(rows));
+    const dirStack = [];
+    const customEnv = {};
+    const psVars = Object.assign({
+      HOME: 'C:\\Users\\' + user,
+      PSVersionTable: 'PSVersion 7.4.2',
+      ErrorActionPreference: 'Continue'
+    }, api.psVars || {});
+    let execPolicy = 'RemoteSigned';
+    const customAliases = {};
 
     /* ---------------- core cmd shell */
     add('pwd', pwd);
@@ -235,7 +265,6 @@
       const size = text.length;
       const title = '--- ' + clean(path) + ' (' + (size < 1024 ? size + ' bytes' : Math.round(size / 1024) + ' KB') + ') ---';
       const placeholder = /^\s*\(([^()]{2,90})\)\s*$/.exec(text);
-      if (placeholder) return title + '\n[ ' + placeholder[1] + ' ]\nThe file opens; this sandbox stores a description rather than the original bytes.';
       if (/^\s*%PDF-/.test(text)) return title + '\n(PDF document, ' + size + ' bytes — its text layer is read with pdftotext on a Linux host)';
       if (/[\u0000-\u0008\u000e-\u001f]/.test(text)) {
         const rows = [];
@@ -247,7 +276,7 @@
         }
         return title + '\n' + rows.join('\n');
       }
-      if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'ico'].includes(ext)) {
+      if (['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'ico', 'tif', 'tiff', 'svg', 'heic'].includes(ext)) {
         const hostName = typeof host !== 'undefined' && host ? host : 'DEV-BOX';
         const shown = typeof A !== 'undefined' && A.imageView
           ? A.imageView({ path: clean(path), host: hostName, user: '', text: placeholder ? placeholder[1] : '', ext, os: 'windows' })
@@ -255,6 +284,7 @@
         return title + '\n[ ' + ext.toUpperCase() + ' image — 1920x1080, 8-bit sRGB ]\n' +
           (shown ? 'The picture is open in the viewer — click it, or press Esc, to close.' : 'The console shows the description; the viewer draws the picture.');
       }
+      if (placeholder) return title + '\n[ ' + placeholder[1] + ' ]\nThe file opens; this sandbox stores a description rather than the original bytes.';
       if (['zip', 'docx', 'xlsx', 'pptx', '7z', 'rar', 'gz', 'tar'].includes(ext))
         return title + '\n[ ' + ext.toUpperCase() + ' archive ]\nExpand with: Expand-Archive (PowerShell) or tar -xf (Linux).';
       return title + '\n' + text;
@@ -263,7 +293,13 @@
       const f = pick(a, '');
       if (!f) return name + ': no file given';
       const shown = viewFile(f);
-      return shown == null ? name + ' : Cannot find path \'' + clean(f) + '\' because it does not exist.' : shown;
+      if (shown != null) return shown;
+      const dir = listAt(f);
+      if (dir && !dir.err) {
+        const rows = dir.names.slice().sort().map(n => (dir.dirs.has(n) ? '<DIR>          ' : '               ') + n);
+        return ['    Directory: ' + clean(f), ''].concat(rows.length ? rows : ['(this folder is empty)']).join('\n');
+      }
+      return name + ' : Cannot find path \'' + clean(f) + '\' because it does not exist.';
     };
     for (const name of ['invoke-item', 'ii', 'open', 'notepad', 'notepad.exe', 'write', 'wordpad']) addWin(name, winOpener(name));
     addWin('start', a => {
@@ -315,9 +351,9 @@
     add('which', a => C.where(a));
 
     /* ---------------- environment */
-    const env = () => ({
+    const env = () => Object.assign({
       ALLUSERSPROFILE: 'C:\\ProgramData', APPDATA: 'C:\\Users\\' + user + '\\AppData\\Roaming',
-      COMPUTERNAME: host, ComSpec: 'C:\\Windows\\system32\\cmd.exe', HOMEDRIVE: 'C:',
+      CD: pwd(), COMPUTERNAME: host, ComSpec: 'C:\\Windows\\system32\\cmd.exe', HOMEDRIVE: 'C:',
       HOMEPATH: '\\Users\\' + user, LOCALAPPDATA: 'C:\\Users\\' + user + '\\AppData\\Local',
       LOGONSERVER: '\\\\' + host, NUMBER_OF_PROCESSORS: '8', OS: 'Windows_NT',
       Path: 'C:\\Windows\\system32;C:\\Windows;C:\\Windows\\System32\\Wbem;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\',
@@ -327,43 +363,92 @@
       PUBLIC: 'C:\\Users\\Public', SystemDrive: 'C:', SystemRoot: 'C:\\Windows', TEMP: 'C:\\Users\\' + user + '\\AppData\\Local\\Temp',
       TMP: 'C:\\Users\\' + user + '\\AppData\\Local\\Temp', USERDOMAIN: host, USERNAME: user,
       USERPROFILE: 'C:\\Users\\' + user, windir: 'C:\\Windows'
-    });
-    add('set', a => {
-      if (!a.length) return Object.keys(env()).sort().map(k => k + '=' + env()[k]).join('\n');
+    }, customEnv);
+    addWin('set', a => {
+      const e = env();
+      if (!a.length) return Object.keys(e).sort().map(k => k + '=' + e[k]).join('\n');
       const joined = a.join(' ');
-      if (!joined.includes('=')) return Object.keys(env()).filter(k => k.toLowerCase().startsWith(joined.toLowerCase())).map(k => k + '=' + env()[k]).join('\n');
-      return '';
+      const eq = joined.indexOf('=');
+      if (eq > 0) {
+        const key = joined.slice(0, eq).replace(/^\/[ap]\s+/i, '').trim();
+        const val = joined.slice(eq + 1).trim();
+        if (key) { if (val === '') delete customEnv[key]; else customEnv[key] = val; }
+        return '';
+      }
+      const hits = Object.keys(e).filter(k => k.toLowerCase().startsWith(joined.toLowerCase())).map(k => k + '=' + e[k]);
+      return hits.length ? hits.join('\n') : 'Environment variable ' + joined + ' not defined';
     });
-    add('setx', a => {
+    addWin('setx', a => {
       const joined = a.join(' ');
-      return /^[^=]+=/.test(joined) ? 'SUCCESS: Specified value was saved.' : 'ERROR: Invalid syntax. Default option is not allowed more than \'2\' time(s).';
+      if (/^[^=\s]+=/.test(joined)) {
+        const i = joined.indexOf('=');
+        customEnv[joined.slice(0, i).trim()] = joined.slice(i + 1).trim();
+        return 'SUCCESS: Specified value was saved.';
+      }
+      if (a.length >= 2) {
+        customEnv[a[0]] = a.slice(1).join(' ');
+        return 'SUCCESS: Specified value was saved.';
+      }
+      return 'ERROR: Invalid syntax. Default option is not allowed more than \'2\' time(s).';
     });
-    add('echo', a => {
+    addWin('echo', a => {
       const raw = a.join(' ');
-      return raw.replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (m, k) => { const e = env(); return e[k] !== undefined ? e[k] : e[k.toUpperCase()] !== undefined ? e[k.toUpperCase()] : m; });
+      if (!raw) return 'ECHO is on.';
+      return raw.replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (m, k) => {
+        const e = env();
+        if (e[k] !== undefined) return e[k];
+        const hit = Object.keys(e).find(x => x.toLowerCase() === k.toLowerCase());
+        return hit !== undefined ? e[hit] : m;
+      });
     });
-    add('path', () => 'PATH=' + env().Path);
-    add('doskey', () => 'DOSKEY: command history active (use the up and down arrows)');
+    addWin('path', () => 'PATH=' + env().Path);
+    addWin('doskey', () => {
+      const hist = api.history ? api.history() : [];
+      return hist.length ? hist.join('\n') : 'DOSKEY: command history active (use the up and down arrows)';
+    });
     add('clip', (a, stdin) => stdin ? '(copied ' + String(stdin).length + ' chars to the sandbox clipboard)' : '(pipe text into clip)');
     add('assoc', () => '.bat=batfile\n.cmd=cmdfile\n.exe=exefile\n.ps1=Microsoft.PowerShellScript.1\n.txt=txtfile\n.zip=CompressedFolder');
     add('ftype', () => 'txtfile=%SystemRoot%\\system32\\NOTEPAD.EXE %1\nbatfile="%1" %*\ncmdfile="%1" %*');
-    add('pushd', a => { if (api.pushd) return api.pushd(a); return C.cd ? C.cd(a) : ''; });
-    add('popd', () => api.popd ? api.popd() : '');
+    addWin('pushd', a => {
+      if (api.pushd) return api.pushd(a);
+      dirStack.push(pwd());
+      return a && a.length && C.cd ? C.cd(a) : pwd();
+    });
+    addWin('popd', () => {
+      if (api.popd) return api.popd();
+      if (!dirStack.length) return '';
+      const prev = dirStack.pop();
+      return C.cd ? C.cd([prev]) : '';
+    });
     add('start', a => '(started ' + (words(a).join(' ') || 'cmd.exe') + ' in the sandbox)');
     add('pause', () => 'Press any key to continue . . .');
-    add('timeout', () => 'Waiting for 0 seconds, press a key to continue ...');
+    addWin('timeout', () => 'Waiting for 0 seconds, press a key to continue ...');
+    add('rem', () => '');
+    add('call', a => (a && a.length && api.execLine ? api.execLine(a.join(' ')) : ''));
+    add('fsutil', () => 'NTFS Volume Serial Number : 0x7c2a91f4\nTotal # of bytes          : 42,949,672,960');
+    add('format', () => 'Access denied: formatting is disabled in this shell.');
+    add('winget', a => 'Windows Package Manager v1.7 (simulated) — ' + (a.join(' ') || 'list'));
+    add('cmd', () => C.ver());
     add('exit', () => '');
     add('logoff', () => 'The sandbox session stays open — use Reset to restore the disk.');
     add('shutdown', () => 'The sandbox host is virtual and does not power off. Use Reset to restore the disk.');
 
     /* ---------------- processes, services, tasks */
-    const procRows = () => [
-      { ImageName: 'System Idle Process', PID: 0, SessionName: 'Services', MemUsage: '8 K' },
-      { ImageName: 'System', PID: 4, SessionName: 'Services', MemUsage: '2,144 K' },
-      { ImageName: 'explorer.exe', PID: 412, SessionName: 'Console', MemUsage: '86,144 K' },
-      { ImageName: 'powershell.exe', PID: 1204, SessionName: 'Console', MemUsage: '60,700 K' },
-      { ImageName: 'chrome.exe', PID: 2210, SessionName: 'Console', MemUsage: '500,120 K' },
-      { ImageName: 'sshd.exe', PID: 3110, SessionName: 'Services', MemUsage: '12,288 K' }
+    const procList = [
+      { ImageName: 'System Idle Process', PID: 0, SessionName: 'Services', MemUsage: '8 K', CPU: 0.0, WS: 8192 },
+      { ImageName: 'System', PID: 4, SessionName: 'Services', MemUsage: '2,144 K', CPU: 0.3, WS: 2195456 },
+      { ImageName: 'explorer.exe', PID: 412, SessionName: 'Console', MemUsage: '86,144 K', CPU: 1.2, WS: 88210432 },
+      { ImageName: 'powershell.exe', PID: 1204, SessionName: 'Console', MemUsage: '60,700 K', CPU: 0.4, WS: 62154752 },
+      { ImageName: 'chrome.exe', PID: 2210, SessionName: 'Console', MemUsage: '500,120 K', CPU: 8.1, WS: 512000000 },
+      { ImageName: 'sshd.exe', PID: 3110, SessionName: 'Services', MemUsage: '12,288 K', CPU: 0.1, WS: 12288000 }
+    ];
+    const procRows = () => procList;
+    const serviceList = [
+      { Status: 'Running', Name: 'Dhcp', DisplayName: 'DHCP Client' },
+      { Status: 'Running', Name: 'Dnscache', DisplayName: 'DNS Client' },
+      { Status: 'Stopped', Name: 'Spooler', DisplayName: 'Print Spooler' },
+      { Status: 'Running', Name: 'WinDefend', DisplayName: 'Microsoft Defender Antivirus Service' },
+      { Status: 'Running', Name: 'W32Time', DisplayName: 'Windows Time' }
     ];
     add('tasklist', a => {
       const filter = /\/fi/i.test(a.join(' ')) ? (a[a.findIndex(x => /^\/fi$/i.test(x)) + 1] || '') : '';
@@ -422,8 +507,9 @@
       'ntfs         NTFS                   File System   2026-01-14 12:00:00', 'tcpip        TCP/IP Protocol Driver Kernel        2026-01-14 12:00:00',
       'volsnap      Volume Shadow Copy     Kernel        2026-01-14 12:00:00'].join('\n'));
     add('wevtutil', () => 'Log name:      Security\nNumber of events: 4,182\nOldest event:  2026-02-05T06:00:00Z\nNewest event:  2026-02-12T06:14:09Z');
-    add('certutil', a => {
-      if ((a[0] || '').toLowerCase() === '-hashfile') {
+    addWin('certutil', a => {
+      const sub = (a[0] || '').toLowerCase();
+      if (sub === '-hashfile') {
         const f = a[1] || 'notes.txt', t = textOf(f);
         if (t == null) return 'CertUtil: -hashfile command FAILED: 0x80070002 (WIN32: 2 ERROR_FILE_NOT_FOUND)';
         let h = 0x811c9dc5, hex = '';
@@ -431,7 +517,22 @@
         while (hex.length < 64) { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0; hex += h.toString(16).padStart(8, '0'); }
         return (a[2] || 'SHA256') + ' hash of ' + f + ':\n' + hex.slice(0, 64) + '\nCertUtil: -hashfile command completed successfully.';
       }
-      return 'CertUtil: -hashfile <file> [MD5|SHA1|SHA256] — the certificate store is read-only here.';
+      if (sub === '-encode' && a[1] && a[2]) {
+        const t = textOf(a[1]);
+        if (t == null) return 'CertUtil: -encode command FAILED: 0x80070002 (WIN32: 2 ERROR_FILE_NOT_FOUND)';
+        const b64 = typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(t))) : Buffer.from(t, 'utf8').toString('base64');
+        write(a[2], '-----BEGIN CERTIFICATE-----\n' + b64 + '\n-----END CERTIFICATE-----', false);
+        return 'Input Length = ' + t.length + '\nOutput Length = ' + b64.length + '\nCertUtil: -encode command completed successfully.';
+      }
+      if (sub === '-decode' && a[1] && a[2]) {
+        const t = textOf(a[1]);
+        if (t == null) return 'CertUtil: -decode command FAILED: 0x80070002 (WIN32: 2 ERROR_FILE_NOT_FOUND)';
+        const body = t.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+        const dec = typeof atob === 'function' ? decodeURIComponent(escape(atob(body))) : Buffer.from(body, 'base64').toString('utf8');
+        write(a[2], dec, false);
+        return 'Input Length = ' + t.length + '\nOutput Length = ' + dec.length + '\nCertUtil: -decode command completed successfully.';
+      }
+      return 'CertUtil: -hashfile <file> [MD5|SHA1|SHA256] | -encode <in> <out> | -decode <in> <out> | -dump <file>';
     });
     add('chkdsk', () => 'The type of the file system is NTFS.\nVolume label is OS.\n\n  31457280 KB total disk space.\n  10485760 KB in 8 files.\n  20971520 KB available on disk.\n\nWindows has scanned the file system and found no problems.\nNo further action is required.');
     add('sfc', () => 'Beginning system scan.  This process will take some time.\n\nBeginning verification phase of system scan.\nVerification 100% complete.\n\nWindows Resource Protection did not find any integrity violations.');
@@ -565,6 +666,12 @@
       return nowText();
     });
     add('get-random', a => {
+      const minP = paramVal(a, [/^-min(?:imum)?$/i]), maxP = paramVal(a, [/^-max(?:imum)?$/i]);
+      if (minP != null || maxP != null) {
+        const lo = minP != null ? Number(minP) : 0;
+        const hi = maxP != null ? Number(maxP) : 2147483647;
+        return String(lo + Math.floor(Math.random() * Math.max(1, hi - lo)));
+      }
       const nums = a.filter(x => /^-?\d+$/.test(x)).map(Number);
       const max = nums.length ? Math.max(...nums) : 2147483647;
       const min = nums.length > 1 ? Math.min(...nums) : 0;
@@ -574,299 +681,477 @@
     add('get-uptime', () => 'Days              : 3\nHours             : 4\nMinutes           : 12\nSeconds           : 8\nTotalDays         : 3.1751\nTotalHours        : 76.2\nTotalMinutes      : 4572.1');
     add('get-culture', () => 'LCID             Name             DisplayName\n----             ----             -----------\n1033             en-US            English (United States)');
     add('get-timezone', () => 'Id                         : GMT Standard Time\nDisplayName                : (UTC+00:00) Dublin, Edinburgh, Lisbon, London\nBaseUtcOffset              : 00:00:00\nSupportsDaylightSavingTime : True');
-    add('get-executionpolicy', () => 'RemoteSigned');
-    add('set-executionpolicy', () => '');
-    add('get-psdrive', () => table([{ Name: 'C', Used: '30.00', Free: '10.00', Root: 'C:\\' }, { Name: 'D', Used: '0.00', Free: '50.00', Root: 'D:\\' }]));
-    add('get-volume', () => table([{ DriveLetter: 'C', FileSystemLabel: 'OS', FileSystem: 'NTFS', HealthStatus: 'Healthy', Size: '40 GB', SizeRemaining: '10 GB' }]));
-    add('get-disk', () => table([{ Number: 0, FriendlyName: 'QEMU HARDDISK', SerialNumber: 'QM00001', HealthStatus: 'Healthy', OperationalStatus: 'Online', Size: '40 GB' }]));
-    add('get-partition', () => table([{ PartitionNumber: 1, DriveLetter: 'C', Type: 'GPT:Basic Data', Size: '40 GB', Offset: '1 MB' }]));
-    add('get-physicaldisk', () => table([{ FriendlyName: 'QEMU HARDDISK', MediaType: 'SSD', HealthStatus: 'Healthy', Size: '40 GB' }]));
-    add('get-printer', () => table([{ Name: 'Microsoft Print to PDF', DriverName: 'Microsoft Print To PDF', PortName: 'PORTPROMPT:', Shared: 'False' }, { Name: 'OneNote (Desktop)', DriverName: 'Send to Microsoft OneNote 16 Driver', PortName: 'nul:', Shared: 'False' }]));
-    add('get-smbshare', () => table([{ Name: 'C$', Path: 'C:\\', Description: 'Default share' }, { Name: 'ADMIN$', Path: 'C:\\Windows', Description: 'Remote Admin' }, { Name: 'IPC$', Path: '', Description: 'Remote IPC' }]));
-    add('get-smbsession', () => table([{ ClientComputerName: '10.0.0.9', ClientUserName: host + '\\' + user, NumOpens: 2 }]));
-    add('get-windowsfeature', () => table([{ DisplayName: 'Web Server (IIS)', Name: 'Web-Server', InstallState: 'Available' }, { DisplayName: 'DNS Server', Name: 'DNS', InstallState: 'Available' }, { DisplayName: 'Hyper-V', Name: 'Hyper-V', InstallState: 'Available' }]));
+    add('get-executionpolicy', () => execPolicy);
+    add('set-executionpolicy', a => { execPolicy = pick(a, 'RemoteSigned') || 'RemoteSigned'; return ''; });
+    add('get-psdrive', () => asOut([{ Name: 'C', Used: '30.00', Free: '10.00', Root: 'C:\\' }, { Name: 'D', Used: '0.00', Free: '50.00', Root: 'D:\\' }]));
+    add('get-volume', () => asOut([{ DriveLetter: 'C', FileSystemLabel: 'OS', FileSystem: 'NTFS', HealthStatus: 'Healthy', Size: '40 GB', SizeRemaining: '10 GB' }]));
+    add('get-disk', () => asOut([{ Number: 0, FriendlyName: 'QEMU HARDDISK', SerialNumber: 'QM00001', HealthStatus: 'Healthy', OperationalStatus: 'Online', Size: '40 GB' }]));
+    add('get-partition', () => asOut([{ PartitionNumber: 1, DriveLetter: 'C', Type: 'GPT:Basic Data', Size: '40 GB', Offset: '1 MB' }]));
+    add('get-physicaldisk', () => asOut([{ FriendlyName: 'QEMU HARDDISK', MediaType: 'SSD', HealthStatus: 'Healthy', Size: '40 GB' }]));
+    add('get-printer', () => asOut([{ Name: 'Microsoft Print to PDF', DriverName: 'Microsoft Print To PDF', PortName: 'PORTPROMPT:', Shared: 'False' }, { Name: 'OneNote (Desktop)', DriverName: 'Send to Microsoft OneNote 16 Driver', PortName: 'nul:', Shared: 'False' }]));
+    add('get-smbshare', () => asOut([{ Name: 'C$', Path: 'C:\\', Description: 'Default share' }, { Name: 'ADMIN$', Path: 'C:\\Windows', Description: 'Remote Admin' }, { Name: 'IPC$', Path: '', Description: 'Remote IPC' }]));
+    add('get-smbsession', () => asOut([{ ClientComputerName: '10.0.0.9', ClientUserName: host + '\\' + user, NumOpens: 2 }]));
+    add('get-windowsfeature', () => asOut([{ DisplayName: 'Web Server (IIS)', Name: 'Web-Server', InstallState: 'Available' }, { DisplayName: 'DNS Server', Name: 'DNS', InstallState: 'Available' }, { DisplayName: 'Hyper-V', Name: 'Hyper-V', InstallState: 'Available' }]));
     add('get-command', a => {
       const pattern = (pick(a, '') || '').toLowerCase();
       const re = pattern.includes('*') ? new RegExp('^' + pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$') : null;
       const names = Object.keys(C).sort().filter(x => re ? re.test(x) : x.includes(pattern));
       if (!names.length) return 'Get-Command : The term \'' + pattern + '\' is not recognized as the name of a cmdlet, function, script file, or operable program.';
-      return table(names.map(n => ({ CommandType: 'Cmdlet', Name: n, Version: '7.4.0.0', Source: 'Microsoft.PowerShell.Management' })));
+      return asOut(names.map(n => ({ CommandType: 'Cmdlet', Name: n, Version: '7.4.0.0', Source: 'Microsoft.PowerShell.Management' })));
     });
     add('get-help', a => {
       const n = pick(a, 'Get-Help');
-      return ['NAME', '    ' + n, '', 'SYNOPSIS', '    Simulated help for ' + n + ' inside this offline training machine.', '',
+      return ['NAME', '    ' + n, '', 'SYNOPSIS', '    Help for ' + n + ' in this PowerShell session.', '',
         'SYNTAX', '    ' + n + ' [[-Path] <string[]>] [-Force] [-Recurse]', '', 'DESCRIPTION',
-        '    Everything here runs against the sandbox disk only. Nothing on the real computer is read or changed.', '',
+        '    Use `help ' + n + '` to open the full interactive reference page.', '',
         'RELATED LINKS', '    Get-Command', '    Get-Member', '', 'REMARKS', '    Use help <name> or Get-Help <name> -Examples'].join('\n');
     });
     add('man', a => C['get-help'](a));
     add('get-member', (a, stdin) => {
+      if (Array.isArray(stdin) && stdin.length && stdin[0] && typeof stdin[0] === 'object') {
+        return asOut(Object.keys(stdin[0]).map(c => ({ Name: c, MemberType: 'NoteProperty', Definition: typeof stdin[0][c] + ' ' + c })));
+      }
       const t = stdin == null ? '' : String(stdin);
       if (/^\s*$/.test(t)) return 'TypeName: System.String';
       const first = t.split('\n').find(Boolean) || '';
       const cols = first.trim().split(/\s{2,}/);
-      return table(cols.filter(Boolean).map(c => ({ Name: c, MemberType: 'NoteProperty' })));
+      return asOut(cols.filter(Boolean).map(c => ({ Name: c, MemberType: 'NoteProperty' })));
     });
-    add('get-module', () => table([{ ModuleType: 'Manifest', Version: '7.0.0.0', Name: 'Microsoft.PowerShell.Management' }, { ModuleType: 'Manifest', Version: '7.0.0.0', Name: 'Microsoft.PowerShell.Utility' }, { ModuleType: 'Script', Version: '2.0.0.0', Name: 'NetTCPIP' }]));
-    add('get-history', () => (api.history ? api.history() : []).map((cmd, i) => ({ Id: i + 1, CommandLine: cmd })));
+    add('get-module', () => asOut([{ ModuleType: 'Manifest', Version: '7.0.0.0', Name: 'Microsoft.PowerShell.Management' }, { ModuleType: 'Manifest', Version: '7.0.0.0', Name: 'Microsoft.PowerShell.Utility' }, { ModuleType: 'Script', Version: '2.0.0.0', Name: 'NetTCPIP' }]));
+    add('get-history', () => {
+      const rows = (api.history ? api.history() : []).map((cmd, i) => ({ Id: i + 1, CommandLine: cmd }));
+      return asOut(rows);
+    });
     add('clear-history', () => '');
     add('get-variable', a => {
-      const n = pick(a, '').replace(/^\$/, '').toLowerCase();
-      const vars = [{ Name: 'HOME', Value: 'C:\\Users\\' + user }, { Name: 'PWD', Value: pwd() }, { Name: 'PSVersionTable', Value: 'PSVersion 7.4.2' }, { Name: 'ErrorActionPreference', Value: 'Continue' }];
-      return table(vars.filter(v => !n || v.Name.toLowerCase() === n));
+      const n = (paramVal(a, [/^-name$/i]) || pick(a, '')).replace(/^\$/, '').toLowerCase();
+      const all = Object.assign({ PWD: pwd() }, psVars);
+      const rows = Object.keys(all).sort().filter(k => !n || k.toLowerCase() === n).map(k => ({ Name: k, Value: all[k] }));
+      return asOut(rows);
     });
-    add('set-variable', () => '');
-    add('remove-variable', () => '');
+    add('set-variable', a => {
+      const name = (paramVal(a, [/^-name$/i]) || posArgs(a, [/^-name$/i, /^-value$/i])[0] || '').replace(/^\$/, '');
+      const val = paramVal(a, [/^-value$/i]);
+      const rest = posArgs(a, [/^-name$/i, /^-value$/i]);
+      if (name) psVars[name] = val != null ? val : rest.slice(1).join(' ');
+      return '';
+    });
+    add('remove-variable', a => {
+      const name = (paramVal(a, [/^-name$/i]) || pick(a, '')).replace(/^\$/, '');
+      if (name) {
+        const key = Object.keys(psVars).find(k => k.toLowerCase() === name.toLowerCase());
+        if (key) delete psVars[key];
+      }
+      return '';
+    });
     add('get-alias', a => {
-      const n = pick(a, '').toLowerCase();
-      const rows = Object.keys(C).sort().filter(k => !n || k.includes(n)).slice(0, 60).map(k => ({ Name: k, Definition: k }));
-      return table(rows);
+      const n = (paramVal(a, [/^-name$/i]) || pick(a, '')).toLowerCase();
+      const map = Object.assign({}, PS_ALIASES, customAliases);
+      const rows = Object.keys(map).sort().filter(k => !n || k.includes(n)).map(k => ({ CommandType: 'Alias', Name: k, Definition: map[k] }));
+      return asOut(rows);
     });
-    add('set-alias', () => '');
+    add('set-alias', a => {
+      const name = (paramVal(a, [/^-name$/i]) || posArgs(a, [/^-name$/i, /^-value$/i])[0] || '').toLowerCase();
+      const def = (paramVal(a, [/^-value$/i]) || posArgs(a, [/^-name$/i, /^-value$/i])[1] || '').toLowerCase();
+      if (name && def) {
+        customAliases[name] = def;
+        if (C[def]) C[name] = (args, stdin) => C[def](args, stdin);
+      }
+      return '';
+    });
     add('get-item', a => {
-      const p = pick(a, pwd());
+      const p = paramVal(a, [/^-path$/i, /^-literalpath$/i]) || pick(a, pwd());
       const l = listAt(p); const t = textOf(p);
       if (!l && t == null) return "Get-Item : Cannot find path '" + clean(p) + "' because it does not exist.";
-      return table([{ Mode: l ? 'd-----' : '-a----', LastWriteTime: STAMP, Length: l ? '' : String(t).length, Name: clean(p) }]);
+      return asOut([{ Mode: l ? 'd-----' : '-a----', LastWriteTime: STAMP, Length: l ? '' : String(t).length, Name: clean(p) }]);
     });
     add('get-itemproperty', a => C['get-item'](a));
     add('set-itemproperty', () => '');
-    add('get-content', a => {
-      const files = words(a); if (!files.length) return 'Get-Content : supply a path';
-      return files.map(p => { const t = textOf(p); return t == null ? "Get-Content : Cannot find path '" + clean(p) + "' because it does not exist." : t; }).join('\n');
+    addWin('get-content', a => {
+      const pathP = paramVal(a, [/^-path$/i, /^-literalpath$/i]);
+      const headP = paramVal(a, [/^-totalcount$/i, /^-head$/i, /^-first$/i]);
+      const tailP = paramVal(a, [/^-tail$/i, /^-last$/i]);
+      const files = pathP ? [pathP] : posArgs(a, [/^-path$/i, /^-literalpath$/i, /^-totalcount$/i, /^-head$/i, /^-first$/i, /^-tail$/i, /^-last$/i, /^-encoding$/i]);
+      if (!files.length) return 'Get-Content : supply a path';
+      const outs = [];
+      for (const p of files) {
+        const t = textOf(p);
+        if (t == null) return "Get-Content : Cannot find path '" + clean(p) + "' because it does not exist.";
+        let ls = String(t).split('\n');
+        if (headP != null) ls = ls.slice(0, Math.max(0, parseInt(headP, 10) || 0));
+        else if (tailP != null) ls = ls.slice(-(Math.max(0, parseInt(tailP, 10) || 0)));
+        outs.push(ls.join('\n'));
+      }
+      return outs.join('\n');
     });
-    add('set-content', a => { const f = words(a); if (!f[0]) return 'Set-Content : supply a path'; write(f[0], f.slice(1).join(' '), false); return ''; });
-    add('add-content', a => { const f = words(a); if (!f[0]) return 'Add-Content : supply a path'; write(f[0], f.slice(1).join(' '), true); return ''; });
-    add('clear-content', a => { const p = pick(a); if (!p) return 'Clear-Content : supply a path'; write(p, '', false); return ''; });
-    add('new-item', a => {
-      const p = pick(a, '');
+    addWin('set-content', (a, stdin) => {
+      const pathP = paramVal(a, [/^-path$/i, /^-literalpath$/i]);
+      const valP = paramVal(a, [/^-value$/i]);
+      const pos = posArgs(a, [/^-path$/i, /^-literalpath$/i, /^-value$/i, /^-encoding$/i]);
+      const target = pathP || pos[0];
+      if (!target) return 'Set-Content : supply a path';
+      const body = valP != null ? valP : (pos.length > (pathP ? 0 : 1) ? pos.slice(pathP ? 0 : 1).join(' ') : (stdin != null ? stringify(stdin) : ''));
+      write(target, body, false);
+      return '';
+    });
+    addWin('add-content', (a, stdin) => {
+      const pathP = paramVal(a, [/^-path$/i, /^-literalpath$/i]);
+      const valP = paramVal(a, [/^-value$/i]);
+      const pos = posArgs(a, [/^-path$/i, /^-literalpath$/i, /^-value$/i, /^-encoding$/i]);
+      const target = pathP || pos[0];
+      if (!target) return 'Add-Content : supply a path';
+      const body = valP != null ? valP : (pos.length > (pathP ? 0 : 1) ? pos.slice(pathP ? 0 : 1).join(' ') : (stdin != null ? stringify(stdin) : ''));
+      write(target, body, true);
+      return '';
+    });
+    addWin('clear-content', a => {
+      const p = paramVal(a, [/^-path$/i, /^-literalpath$/i]) || pick(a);
+      if (!p) return 'Clear-Content : supply a path';
+      write(p, '', false);
+      return '';
+    });
+    addWin('new-item', a => {
+      const pathP = paramVal(a, [/^-path$/i]);
+      const nameP = paramVal(a, [/^-name$/i]);
+      const typeP = paramVal(a, [/^-itemtype$/i, /^-type$/i]) || '';
+      const valP = paramVal(a, [/^-value$/i]);
+      const pos = posArgs(a, [/^-path$/i, /^-name$/i, /^-itemtype$/i, /^-type$/i, /^-value$/i]);
+      let p = pathP && nameP ? joinWin(pathP, nameP) : (pathP || nameP || pos[0] || '');
       if (!p) return 'New-Item : supply a path';
-      const dir = a.some(x => /-itemtype/i.test(x) && /directory/i.test(a[a.indexOf(x) + 1] || '')) || /directory/i.test(a.join(' '));
-      if (dir && api.mkdir) api.mkdir(p); else write(p, '', false);
-      return '\n    Directory: ' + pwd() + '\n\nMode   LastWriteTime        Length Name\n----   -------------        ------ ----\n' + (dir ? 'd-----' : '-a----') + ' ' + STAMP + ' ' + padL(dir ? '' : '0', 8) + ' ' + clean(p).split('\\').pop();
+      const dir = /dir/i.test(typeP);
+      if (dir && api.mkdir) api.mkdir(p); else write(p, valP != null ? valP : '', false);
+      return '\n    Directory: ' + pwd() + '\n\nMode   LastWriteTime        Length Name\n----   -------------        ------ ----\n' + (dir ? 'd-----' : '-a----') + ' ' + STAMP + ' ' + padL(dir ? '' : String((valP || '').length), 8) + ' ' + clean(p).split('\\').pop();
     });
-    add('remove-item', a => { const p = pick(a); if (!p) return 'Remove-Item : supply a path'; if (!exists(p)) return "Remove-Item : Cannot find path '" + clean(p) + "' because it does not exist."; remove(p); return ''; });
-    add('copy-item', a => {
-      const f = words(a); const t = textOf(f[0] || '');
-      if (t == null) return "Copy-Item : Cannot find path '" + clean(f[0] || '') + "' because it does not exist.";
-      write(f[1], t, false); return '';
+    add('new-item-dir', a => C['new-item'](['-ItemType', 'Directory'].concat(a)));
+    addWin('remove-item', a => {
+      const p = paramVal(a, [/^-path$/i, /^-literalpath$/i]) || pick(a);
+      if (!p) return 'Remove-Item : supply a path';
+      if (!exists(p)) return "Remove-Item : Cannot find path '" + clean(p) + "' because it does not exist.";
+      remove(p);
+      return '';
     });
-    add('move-item', a => {
-      const f = words(a); const t = textOf(f[0] || '');
-      if (t == null) return "Move-Item : Cannot find path '" + clean(f[0] || '') + "' because it does not exist.";
-      write(f[1], t, false); remove(f[0]); return '';
+    addWin('copy-item', a => {
+      const src = paramVal(a, [/^-path$/i]) || posArgs(a, [/^-path$/i, /^-destination$/i])[0] || '';
+      const dst = paramVal(a, [/^-destination$/i]) || posArgs(a, [/^-path$/i, /^-destination$/i])[1] || '';
+      const t = textOf(src);
+      if (t == null) return "Copy-Item : Cannot find path '" + clean(src) + "' because it does not exist.";
+      if (!dst) return 'Copy-Item : supply a destination path';
+      write(dst, t, false);
+      return '';
     });
-    add('rename-item', a => C['move-item'](a));
-    add('test-path', a => { const p = pick(a); return p && exists(p) ? 'True' : 'False'; });
-    add('resolve-path', a => {
-      const p = pick(a, '.');
+    addWin('move-item', a => {
+      const src = paramVal(a, [/^-path$/i]) || posArgs(a, [/^-path$/i, /^-destination$/i])[0] || '';
+      const dst = paramVal(a, [/^-destination$/i]) || posArgs(a, [/^-path$/i, /^-destination$/i])[1] || '';
+      const t = textOf(src);
+      if (t == null) return "Move-Item : Cannot find path '" + clean(src) + "' because it does not exist.";
+      if (!dst) return 'Move-Item : supply a destination path';
+      write(dst, t, false); remove(src);
+      return '';
+    });
+    addWin('rename-item', a => {
+      const src = paramVal(a, [/^-path$/i]) || posArgs(a, [/^-path$/i, /^-newname$/i])[0] || '';
+      const dst = paramVal(a, [/^-newname$/i]) || posArgs(a, [/^-path$/i, /^-newname$/i])[1] || '';
+      return C['move-item']([src, dst]);
+    });
+    addWin('test-path', a => { const p = paramVal(a, [/^-path$/i, /^-literalpath$/i]) || pick(a); return p && exists(p) ? 'True' : 'False'; });
+    addWin('resolve-path', a => {
+      const p = paramVal(a, [/^-path$/i]) || pick(a, '.');
       if (!exists(p)) return 'Resolve-Path : Cannot find path \'' + clean(p) + '\' because it does not exist.';
       return 'Path\n----\n' + clean(p);
     });
-    add('split-path', a => {
-      const p = clean(pick(a, pwd()));
-      if (a.some(x => /-leaf/i.test(x))) return p.split('\\').pop();
-      if (a.some(x => /-leafbase/i.test(x))) return (p.split('\\').pop() || '').replace(/\.[^.]+$/, '');
-      if (a.some(x => /-extension/i.test(x))) return ((p.match(/\.[^.]+$/) || [''])[0]);
+    addWin('split-path', a => {
+      const p = clean(paramVal(a, [/^-path$/i]) || pick(a, pwd()));
+      if (a.some(x => /^-leaf$/i.test(x))) return p.split('\\').pop();
+      if (a.some(x => /^-leafbase$/i.test(x))) return (p.split('\\').pop() || '').replace(/\.[^.]+$/, '');
+      if (a.some(x => /^-extension$/i.test(x))) return ((p.match(/\.[^.]+$/) || [''])[0]);
       return p.split('\\').slice(0, -1).join('\\') || 'C:\\';
     });
-    add('join-path', a => clean(words(a).join('\\')).replace(/\\{2,}/g, '\\'));
-    add('get-filehash', a => {
-      const p = pick(a, '');
+    addWin('join-path', a => clean(posArgs(a, []).join('\\')).replace(/\\{2,}/g, '\\'));
+    addWin('get-filehash', a => {
+      const alg = (paramVal(a, [/^-algorithm$/i]) || 'SHA256').toUpperCase();
+      const p = paramVal(a, [/^-path$/i, /^-literalpath$/i]) || posArgs(a, [/^-path$/i, /^-literalpath$/i, /^-algorithm$/i])[0] || '';
       const t = textOf(p);
       if (t == null) return 'Get-FileHash : Cannot find path \'' + clean(p) + '\' because it does not exist.';
       let h = 0x811c9dc5, hex = '';
       for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193) >>> 0;
-      while (hex.length < 64) { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0; hex += h.toString(16).padStart(8, '0'); }
-      return table([{ Algorithm: 'SHA256', Hash: hex.slice(0, 64).toUpperCase(), Path: clean(p) }]);
+      const len = alg === 'MD5' ? 32 : alg === 'SHA1' ? 40 : 64;
+      while (hex.length < len) { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0; hex += h.toString(16).padStart(8, '0'); }
+      return asOut([{ Algorithm: alg, Hash: hex.slice(0, len).toUpperCase(), Path: clean(p) }]);
     });
-    add('compress-archive', a => { const f = words(a); write(f[1] || 'archive.zip', 'PK\u0003\u0004 (compressed archive)', false); return 'Compressed ' + (f[0] || '.') + ' to ' + (f[1] || 'archive.zip'); });
-    add('expand-archive', a => 'Expanded ' + (pick(a, 'archive.zip')) + ' to ' + pwd());
-    add('get-process', a => {
-      const n = pick(a, '').toLowerCase();
-      const rows = procRows().filter(p => !n || p.ImageName.toLowerCase().includes(n)).map(p => ({ Id: p.PID, ProcessName: p.ImageName.replace(/\.exe$/, ''), CPU: '1.2', WS: p.MemUsage }));
-      return rows.length ? table(rows) : 'Get-Process : Cannot find a process with the name "' + n + '". Verify the process name and call the cmdlet again.';
+    add('compress-archive', a => { const f = posArgs(a, [/^-path$/i, /^-destinationpath$/i]); const src = paramVal(a, [/^-path$/i]) || f[0] || '.'; const dst = paramVal(a, [/^-destinationpath$/i]) || f[1] || 'archive.zip'; write(dst, 'PK\u0003\u0004 (compressed archive)', false); return 'Compressed ' + src + ' to ' + dst; });
+    add('expand-archive', a => 'Expanded ' + (paramVal(a, [/^-path$/i]) || pick(a, 'archive.zip')) + ' to ' + (paramVal(a, [/^-destinationpath$/i]) || pwd()));
+    addWin('get-process', a => {
+      const n = (paramVal(a, [/^-name$/i]) || pick(a, '')).toLowerCase();
+      const rows = procRows().filter(p => !n || p.ImageName.toLowerCase().includes(n)).map(p => ({ Id: p.PID, ProcessName: p.ImageName.replace(/\.exe$/i, ''), CPU: p.CPU != null ? p.CPU : 1.2, WS: p.WS != null ? p.WS : p.MemUsage }));
+      return rows.length ? asOut(rows) : 'Get-Process : Cannot find a process with the name "' + n + '". Verify the process name and call the cmdlet again.';
     });
-    add('start-process', a => '(started ' + (pick(a, 'notepad') || 'notepad') + ')');
-    add('stop-process', a => { const id = pick(a, ''); return id ? '' : 'Stop-Process : supply a process id or name'; });
-    add('get-service', a => {
-      const n = pick(a, '').toLowerCase();
-      const rows = [{ Status: 'Running', Name: 'Dhcp', DisplayName: 'DHCP Client' }, { Status: 'Running', Name: 'Dnscache', DisplayName: 'DNS Client' },
-        { Status: 'Stopped', Name: 'Spooler', DisplayName: 'Print Spooler' }, { Status: 'Running', Name: 'WinDefend', DisplayName: 'Microsoft Defender Antivirus Service' },
-        { Status: 'Running', Name: 'W32Time', DisplayName: 'Windows Time' }].filter(s => !n || s.Name.toLowerCase().includes(n));
-      return rows.length ? table(rows) : "Get-Service : Cannot find any service with service name '" + n + "'.";
+    addWin('stop-process', a => {
+      const idStr = paramVal(a, [/^-id$/i]) || a.find(x => /^\d+$/.test(x)) || '';
+      const nameStr = (paramVal(a, [/^-name$/i]) || (!idStr ? pick(a, '') : '')).toLowerCase();
+      if (!idStr && !nameStr) return 'Stop-Process : supply a process id or name';
+      const pid = idStr ? parseInt(idStr, 10) : 0;
+      const idx = pid ? procList.findIndex(p => p.PID === pid) : procList.findIndex(p => p.ImageName.replace(/\.exe$/i, '').toLowerCase() === nameStr);
+      if (idx < 0) return 'Stop-Process : Cannot find a process with the identifier "' + (idStr || nameStr) + '".';
+      procList.splice(idx, 1);
+      return '';
     });
-    add('start-service', a => '');
-    add('stop-service', a => '');
-    add('restart-service', a => '');
-    add('get-eventlog', () => table([{ Index: 4104, TimeGenerated: '12/02/2026 06:14:09', EntryType: 'FailureAudit', Source: 'Security', Message: 'An account failed to log on (4625)' }, { Index: 4103, TimeGenerated: '12/02/2026 06:01:02', EntryType: 'Information', Source: 'Service Control Manager', Message: 'The WinDefend service entered the running state.' }]));
+    addWin('get-service', a => {
+      const n = (paramVal(a, [/^-name$/i]) || pick(a, '')).toLowerCase();
+      const rows = serviceList.filter(s => !n || s.Name.toLowerCase().includes(n)).map(s => Object.assign({}, s));
+      return rows.length ? asOut(rows) : "Get-Service : Cannot find any service with service name '" + n + "'.";
+    });
+    addWin('start-service', a => {
+      const n = (paramVal(a, [/^-name$/i]) || pick(a, '')).toLowerCase();
+      const s = serviceList.find(x => x.Name.toLowerCase() === n);
+      if (!s) return "Start-Service : Cannot find any service with service name '" + n + "'.";
+      s.Status = 'Running'; return '';
+    });
+    addWin('stop-service', a => {
+      const n = (paramVal(a, [/^-name$/i]) || pick(a, '')).toLowerCase();
+      const s = serviceList.find(x => x.Name.toLowerCase() === n);
+      if (!s) return "Stop-Service : Cannot find any service with service name '" + n + "'.";
+      s.Status = 'Stopped'; return '';
+    });
+    addWin('restart-service', a => {
+      const n = (paramVal(a, [/^-name$/i]) || pick(a, '')).toLowerCase();
+      const s = serviceList.find(x => x.Name.toLowerCase() === n);
+      if (!s) return "Restart-Service : Cannot find any service with service name '" + n + "'.";
+      s.Status = 'Running'; return '';
+    });
+    add('get-eventlog', a => {
+      const maxE = parseInt(paramVal(a, [/^-newest$/i, /^-maxevents$/i]) || '10', 10) || 10;
+      const rows = [
+        { Index: 4104, TimeGenerated: '12/02/2026 06:14:09', EntryType: 'FailureAudit', Source: 'Security', Message: 'An account failed to log on (4625)' },
+        { Index: 4103, TimeGenerated: '12/02/2026 06:01:02', EntryType: 'Information', Source: 'Service Control Manager', Message: 'The WinDefend service entered the running state.' }
+      ].slice(0, maxE);
+      return asOut(rows);
+    });
     add('get-winevent', a => C['get-eventlog'](a));
-    add('get-scheduledtask', () => table([{ TaskPath: '\\', TaskName: 'NightlyBackup', State: 'Ready' }, { TaskPath: '\\Microsoft\\Windows\\Defender', TaskName: 'Windows Defender Scheduled Scan', State: 'Ready' }]));
-    add('get-localuser', () => table([{ Name: 'Administrator', Enabled: 'False', Description: 'Built-in account for administering the computer/domain' }, { Name: user, Enabled: 'True', Description: 'Local developer account' }, { Name: 'Guest', Enabled: 'False', Description: 'Built-in account for guest access' }]));
-    add('get-localgroup', () => table([{ Name: 'Administrators', Description: 'Administrators have complete and unrestricted access' }, { Name: 'Users', Description: 'Users are prevented from making accidental or intentional system-wide changes' }, { Name: 'Remote Desktop Users', Description: 'Members are allowed to log on through Remote Desktop Services' }]));
+    add('get-scheduledtask', () => asOut([{ TaskPath: '\\', TaskName: 'NightlyBackup', State: 'Ready' }, { TaskPath: '\\Microsoft\\Windows\\Defender', TaskName: 'Windows Defender Scheduled Scan', State: 'Ready' }]));
+    add('get-localuser', () => asOut([{ Name: 'Administrator', Enabled: 'False', Description: 'Built-in account for administering the computer/domain' }, { Name: user, Enabled: 'True', Description: 'Local developer account' }, { Name: 'Guest', Enabled: 'False', Description: 'Built-in account for guest access' }]));
+    add('get-localgroup', () => asOut([{ Name: 'Administrators', Description: 'Administrators have complete and unrestricted access' }, { Name: 'Users', Description: 'Users are prevented from making accidental or intentional system-wide changes' }, { Name: 'Remote Desktop Users', Description: 'Members are allowed to log on through Remote Desktop Services' }]));
     add('get-acl', a => 'Path   : ' + clean(pick(a, pwd())) + '\nOwner  : ' + host + '\\' + user + '\nGroup  : ' + host + '\\None\n\nAccess : NT AUTHORITY\\SYSTEM Allow  FullControl\n         BUILTIN\\Administrators Allow  FullControl\n         ' + host + '\\' + user + ' Allow  FullControl');
-    add('get-hotfix', () => table([{ Source: host, Description: 'Security Update', HotFixID: 'KB5034765', InstalledOn: '2026-02-10' }, { Source: host, Description: 'Update', HotFixID: 'KB5027397', InstalledOn: '2026-01-22' }]));
-    add('get-ciminstance', a => table([{ CSName: host, Caption: 'Microsoft Windows 11 Pro', Version: '10.0.22631', Class: pick(a, 'Win32_OperatingSystem') }]));
+    add('get-hotfix', () => asOut([{ Source: host, Description: 'Security Update', HotFixID: 'KB5034765', InstalledOn: '2026-02-10' }, { Source: host, Description: 'Update', HotFixID: 'KB5027397', InstalledOn: '2026-01-22' }]));
+    add('get-ciminstance', a => asOut([{ CSName: host, Caption: 'Microsoft Windows 11 Pro', Version: '10.0.22631', Class: pick(a, 'Win32_OperatingSystem') }]));
     add('get-wmiobject', a => C['get-ciminstance'](a));
     add('get-computerinfo', () => ['WindowsProductName     : Windows 11 Pro', 'WindowsVersion         : 10.0.22631', 'OsName                 : Microsoft Windows 11 Pro',
       'CsName                 : ' + host, 'CsNumberOfLogicalProcessors : 8', 'CsTotalPhysicalMemory  : 17179869184',
       'OsArchitecture         : 64-bit', 'CsSystemType           : x64-based PC', 'WindowsDirectory       : C:\\Windows'].join('\n'));
-    add('get-netipaddress', () => table([{ InterfaceAlias: 'Ethernet0', IPAddress: '10.0.0.5', PrefixLength: 24, AddressFamily: 'IPv4' }, { InterfaceAlias: 'Loopback Pseudo-Interface 1', IPAddress: '127.0.0.1', PrefixLength: 8, AddressFamily: 'IPv4' }]));
+    add('get-netipaddress', () => asOut([{ InterfaceAlias: 'Ethernet0', IPAddress: '10.0.0.5', PrefixLength: 24, AddressFamily: 'IPv4' }, { InterfaceAlias: 'Loopback Pseudo-Interface 1', IPAddress: '127.0.0.1', PrefixLength: 8, AddressFamily: 'IPv4' }]));
     add('get-netipconfiguration', () => 'InterfaceAlias       : Ethernet0\nInterfaceIndex       : 4\nInterfaceDescription : Intel(R) 82574L Gigabit Network Connection\nIPv4Address          : 10.0.0.5\nIPv4DefaultGateway   : 10.0.0.9\nDNSServer            : 10.0.0.9');
-    add('get-nettcpconnection', () => table([{ LocalAddress: '0.0.0.0', LocalPort: 22, RemoteAddress: '0.0.0.0', RemotePort: 0, State: 'Listen', OwningProcess: 3110 }, { LocalAddress: '10.0.0.5', LocalPort: 49822, RemoteAddress: '20.42.65.90', RemotePort: 443, State: 'Established', OwningProcess: 2210 }, { LocalAddress: '10.0.0.5', LocalPort: 49918, RemoteAddress: '40.114.12.7', RemotePort: 443, State: 'Established', OwningProcess: 412 }]));
-    add('get-netadapter', () => table([{ Name: 'Ethernet0', InterfaceDescription: 'Intel(R) 82574L Gigabit Network Connection', Status: 'Up', MacAddress: '52-54-00-12-34-56', LinkSpeed: '1 Gbps' }]));
-    add('get-netroute', () => table([{ DestinationPrefix: '0.0.0.0/0', NextHop: '10.0.0.9', InterfaceAlias: 'Ethernet0', RouteMetric: 25 }, { DestinationPrefix: '10.0.0.0/24', NextHop: '0.0.0.0', InterfaceAlias: 'Ethernet0', RouteMetric: 281 }]));
-    add('get-netfirewallrule', () => table([{ DisplayName: 'OpenSSH SSH Server (sshd)', Enabled: 'True', Direction: 'Inbound', Action: 'Allow' }, { DisplayName: 'Windows Remote Management (HTTP-In)', Enabled: 'False', Direction: 'Inbound', Action: 'Allow' }]));
-    add('get-dnsclientserveraddress', () => table([{ InterfaceAlias: 'Ethernet0', AddressFamily: 'IPv4', ServerAddresses: '{10.0.0.9}' }]));
-    add('resolve-dnsname', a => table([{ Name: pick(a, 'api.internal'), Type: 'A', TTL: 300, IPAddress: '10.0.0.5' }]));
+    add('get-nettcpconnection', () => asOut([{ LocalAddress: '0.0.0.0', LocalPort: 22, RemoteAddress: '0.0.0.0', RemotePort: 0, State: 'Listen', OwningProcess: 3110 }, { LocalAddress: '10.0.0.5', LocalPort: 49822, RemoteAddress: '20.42.65.90', RemotePort: 443, State: 'Established', OwningProcess: 2210 }, { LocalAddress: '10.0.0.5', LocalPort: 49918, RemoteAddress: '40.114.12.7', RemotePort: 443, State: 'Established', OwningProcess: 412 }]));
+    add('get-netadapter', () => asOut([{ Name: 'Ethernet0', InterfaceDescription: 'Intel(R) 82574L Gigabit Network Connection', Status: 'Up', MacAddress: '52-54-00-12-34-56', LinkSpeed: '1 Gbps' }]));
+    add('get-netroute', () => asOut([{ DestinationPrefix: '0.0.0.0/0', NextHop: '10.0.0.9', InterfaceAlias: 'Ethernet0', RouteMetric: 25 }, { DestinationPrefix: '10.0.0.0/24', NextHop: '0.0.0.0', InterfaceAlias: 'Ethernet0', RouteMetric: 281 }]));
+    add('get-netfirewallrule', () => asOut([{ DisplayName: 'OpenSSH SSH Server (sshd)', Enabled: 'True', Direction: 'Inbound', Action: 'Allow' }, { DisplayName: 'Windows Remote Management (HTTP-In)', Enabled: 'False', Direction: 'Inbound', Action: 'Allow' }]));
+    add('get-dnsclientserveraddress', () => asOut([{ InterfaceAlias: 'Ethernet0', AddressFamily: 'IPv4', ServerAddresses: '{10.0.0.9}' }]));
+    add('resolve-dnsname', a => asOut([{ Name: pick(a, 'api.internal'), Type: 'A', TTL: 300, IPAddress: '10.0.0.5' }]));
     add('nslookup', a => 'Server:  dns.internal\nAddress:  10.0.0.9\n\nName:    ' + pick(a, 'api.internal') + '\nAddress:  10.0.0.5');
     add('test-connection', a => {
       const target = pick(a, '10.0.0.5'); const address = /^\d+\.\d+\.\d+\.\d+$/.test(target) ? target : '10.0.0.5';
-      const n = (() => { const i = a.indexOf('-Count'); return i >= 0 ? Math.max(1, Math.min(9, parseInt(a[i + 1], 10) || 4)) : 4; })();
-      return table(Array.from({ length: n }, (_, i) => ({ Source: host, Destination: target, IPV4Address: address, Bytes: 32, Time: '1ms' })));
+      const n = Math.max(1, Math.min(9, parseInt(paramVal(a, [/^-count$/i]) || '4', 10) || 4));
+      return asOut(Array.from({ length: n }, () => ({ Source: host, Destination: target, IPV4Address: address, Bytes: 32, Time: '1ms' })));
     });
     add('test-netconnection', a => {
       const target = pick(a, 'api.internal');
-      const pi = a.indexOf('-Port'); const port = pi >= 0 ? a[pi + 1] : '443';
+      const port = paramVal(a, [/^-port$/i]) || '443';
       return 'ComputerName           : ' + target + '\nRemoteAddress          : 10.0.0.5\nRemotePort             : ' + port +
         '\nInterfaceAlias         : Ethernet0\nSourceAddress          : 10.0.0.5\nPingSucceeded          : True\nTcpTestSucceeded       : True';
     });
     add('invoke-webrequest', a => {
-      const u = pick(a, 'https://api.internal/health');
+      const u = paramVal(a, [/^-uri$/i]) || pick(a, 'https://api.internal/health');
       return ['StatusCode        : 200', 'StatusDescription : OK', 'Content           : {"status":"ok","service":"api"}',
         'RawContent        : HTTP/1.1 200 OK\r\nContent-Type: application/json', 'Headers           : {[Content-Type, application/json]}',
         'RawContentLength  : 31', '', 'Uri               : ' + (/^https?:/i.test(u) ? u : 'https://' + u)].join('\n');
     });
-    add('invoke-restmethod', () => '{\n  "status": "ok",\n  "service": "api",\n  "version": "1.4.2"\n}');
+    add('invoke-restmethod', () => objMode ? [{ status: 'ok', service: 'api', version: '1.4.2' }] : '{\n  "status": "ok",\n  "service": "api",\n  "version": "1.4.2"\n}');
     add('curl', a => C['invoke-webrequest'](a));
     addWin('wget', a => C['invoke-webrequest'](a));
 
     /* ---------------- pipelines that work on objects *or* plain text */
-    const asRows = (v, cols) => Array.isArray(v) ? v.filter(x => x && typeof x === 'object')
-      : String(v == null ? '' : v).split('\n').filter(Boolean).map(line => {
-        const parts = line.trim().split(/\s{2,}|\t/);
-        const o = {}; cols.forEach((c, i) => { o[c] = parts[i] == null ? '' : parts[i]; }); return o;
-      });
-    add('format-table', v => Array.isArray(v) ? table(v) : String(v == null ? '' : v));
-    add('ft', v => C['format-table'](v));
-    add('format-list', v => Array.isArray(v) ? v.map(o => Object.entries(o).map(([k, val]) => k.padEnd(20) + ': ' + val).join('\n')).join('\n\n') : String(v == null ? '' : v));
-    add('fl', v => C['format-list'](v));
-    add('format-wide', v => Array.isArray(v) ? v.map(o => Object.values(o)[0]).join('  ') : String(v == null ? '' : v));
-    add('out-string', v => Array.isArray(v) ? table(v) : String(v == null ? '' : v));
-    add('out-null', () => '');
-    add('out-file', (a, v) => { const f = pick(a); if (f) write(f, Array.isArray(v) ? table(v) : String(v == null ? '' : v), a.some(x => /-append/i.test(x))); return ''; });
-    add('tee-object', (a, v) => { const f = pick(a); if (f) write(f, Array.isArray(v) ? table(v) : String(v == null ? '' : v), a.some(x => /-append/i.test(x))); return v; });
-    add('measure-object', (a, v) => {
+    const propOf = (obj, name) => {
+      if (!obj || typeof obj !== 'object') return undefined;
+      if (name in obj) return obj[name];
+      const k = Object.keys(obj).find(x => x.toLowerCase() === String(name || '').toLowerCase());
+      return k !== undefined ? obj[k] : undefined;
+    };
+    addWin('format-table', (a, v) => Array.isArray(v) ? table(v) : stringify(v));
+    addWin('ft', (a, v) => C['format-table'](a, v));
+    addWin('format-list', (a, v) => Array.isArray(v) ? v.map(o => Object.entries(o).map(([k, val]) => k.padEnd(20) + ': ' + val).join('\n')).join('\n\n') : stringify(v));
+    addWin('fl', (a, v) => C['format-list'](a, v));
+    addWin('format-wide', (a, v) => Array.isArray(v) ? v.map(o => Object.values(o)[0]).join('  ') : stringify(v));
+    addWin('out-string', (a, v) => Array.isArray(v) ? table(v) : stringify(v));
+    addWin('out-null', () => '');
+    addWin('out-file', (a, v) => { const f = paramVal(a, [/^-filepath$/i, /^-path$/i]) || pick(a); if (f) write(f, stringify(v), a.some(x => /-append/i.test(x))); return ''; });
+    addWin('tee-object', (a, v) => { const f = paramVal(a, [/^-filepath$/i, /^-path$/i]) || pick(a); if (f) write(f, stringify(v), a.some(x => /-append/i.test(x))); return v; });
+    addWin('measure-object', (a, v) => {
       const n = Array.isArray(v) ? v.length : (v == null || v === '' ? 0 : String(v).split('\n').length);
-      return table([{ Count: n, Average: '', Sum: '', Maximum: '', Minimum: '' }]);
+      return asOut([{ Count: n, Average: '', Sum: '', Maximum: '', Minimum: '' }]);
     });
-    add('measure', (a, v) => C['measure-object'](a, v));
-    add('select-object', (a, v) => {
-      let out = Array.isArray(v) ? v.slice() : String(v == null ? '' : v).split('\n');
+    addWin('measure', (a, v) => C['measure-object'](a, v));
+    addWin('select-object', (a, v) => {
+      const isArr = Array.isArray(v);
+      let out = isArr ? v.slice() : String(v == null ? '' : v).split('\n');
       const fi = a.findIndex(x => /^-first$/i.test(x)), li = a.findIndex(x => /^-last$/i.test(x)), si = a.findIndex(x => /^-skip$/i.test(x));
-      if (a.some(x => /^-unique$/i.test(x))) out = out.filter((x, i, arr) => arr.indexOf(x) === i);
+      const ei = a.findIndex(x => /^-expandproperty$/i.test(x));
+      if (a.some(x => /^-unique$/i.test(x))) {
+        out = isArr
+          ? out.filter((x, i, arr) => arr.findIndex(y => JSON.stringify(y) === JSON.stringify(x)) === i)
+          : out.filter((x, i, arr) => arr.indexOf(x) === i);
+      }
       if (si >= 0) out = out.slice(parseInt(a[si + 1], 10) || 0);
       if (fi >= 0) out = out.slice(0, parseInt(a[fi + 1], 10) || 1);
       if (li >= 0) out = out.slice(-(parseInt(a[li + 1], 10) || 1));
-      const props = a.filter((x, i) => !x.startsWith('-') && i !== fi + 1 && i !== li + 1 && i !== si + 1).join(',').split(',').map(s => s.trim()).filter(Boolean);
-      if (props.length && Array.isArray(out) && out[0] && typeof out[0] === 'object') out = out.map(o => { const r = {}; for (const p of props) r[p] = o[p]; return r; });
-      return Array.isArray(out) ? out.join('\n') : out;
+      if (ei >= 0 && isArr) {
+        const ep = a[ei + 1] || '';
+        return out.map(o => String(propOf(o, ep) ?? '')).join('\n');
+      }
+      const skipIdx = new Set([fi, fi + 1, li, li + 1, si, si + 1, ei, ei + 1].filter(n => n >= 0));
+      const props = a.filter((x, i) => !x.startsWith('-') && !skipIdx.has(i)).join(',').split(',').map(s => s.trim()).filter(Boolean);
+      if (props.length && isArr && out[0] && typeof out[0] === 'object') {
+        out = out.map(o => { const r = {}; for (const p of props) r[p] = propOf(o, p) ?? ''; return r; });
+      }
+      return isArr ? (objMode ? out : table(out)) : out.join('\n');
     });
-    add('select', (a, v) => C['select-object'](a, v));
-    add('sort-object', (a, v) => {
+    addWin('select', (a, v) => C['select-object'](a, v));
+    addWin('sort-object', (a, v) => {
       const desc = a.some(x => /^-desc/i.test(x));
       const prop = pick(a, '') || 'Name';
-      let out = Array.isArray(v) ? v.slice() : String(v == null ? '' : v).split('\n');
+      const isArr = Array.isArray(v);
+      let out = isArr ? v.slice() : String(v == null ? '' : v).split('\n');
       out.sort((x, y) => {
-        const nx = Array.isArray(v) ? x[prop] : x, ny = Array.isArray(v) ? y[prop] : y;
-        const r = typeof nx === 'number' && typeof ny === 'number' ? nx - ny : String(nx).localeCompare(String(ny), undefined, { numeric: true });
+        const nx = isArr ? propOf(x, prop) : x, ny = isArr ? propOf(y, prop) : y;
+        const r = typeof nx === 'number' && typeof ny === 'number' ? nx - ny : String(nx ?? '').localeCompare(String(ny ?? ''), undefined, { numeric: true });
         return desc ? -r : r;
       });
-      return out.join('\n');
+      return isArr ? (objMode ? out : table(out)) : out.join('\n');
     });
-    add('sort', (a, v) => C['sort-object'](a, v));
-    add('where-object', (a, v) => {
+    addWin('where-object', (a, v) => {
       const expr = a.join(' ').replace(/^\{|\}$/g, '').trim();
-      const m = expr.match(/\$_\.(\w+)\s+(-eq|-ne|-gt|-lt|-ge|-le|-like|-notlike|-match|-notmatch|-contains)\s+['"]?(.*?)['"]?$/i);
+      /* supports BOTH `{ $_.Status -eq "Running" }` AND simplified `Status -eq Running` */
+      const m = expr.match(/(?:(?:\$_|\$PSItem)\.)?(\w+)\s+(-eq|-ne|-gt|-lt|-ge|-le|-like|-notlike|-match|-notmatch|-contains)\s+['"]?(.*?)['"]?$/i);
       const lit = (m ? m[3] : (expr.match(/['"]([^'"]+)['"]/) || [])[1] || '').replace(/\*/g, '.*');
-      if (!lit) return v;
+      if (!m && !lit) return v;
       const re = new RegExp('^' + lit.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\\\.\\\*/g, '.*') + '$', 'i');
       if (Array.isArray(v)) {
         if (!m) return v;
-        return v.filter(o => {
-          const raw = o[m[1]]; const s = String(raw == null ? '' : raw);
-          const op = m[2].toLowerCase();
-          if (op === '-eq') return s.toLowerCase() === m[3].toLowerCase();
-          if (op === '-ne') return s.toLowerCase() !== m[3].toLowerCase();
-          if (op === '-gt') return Number(s) > Number(m[3]);
-          if (op === '-lt') return Number(s) < Number(m[3]);
-          if (op === '-ge') return Number(s) >= Number(m[3]);
-          if (op === '-le') return Number(s) <= Number(m[3]);
-          if (op === '-notlike') return !re.test(s);
-          if (op === '-notmatch') return !new RegExp(m[3], 'i').test(s);
-          return re.test(s);
+        const prop = m[1], op = m[2].toLowerCase(), rhs = m[3];
+        const filtered = v.filter(o => {
+          const raw = propOf(o, prop); const s = String(raw == null ? '' : raw);
+          if (op === '-eq') return s.toLowerCase() === rhs.toLowerCase();
+          if (op === '-ne') return s.toLowerCase() !== rhs.toLowerCase();
+          if (op === '-gt') return Number(s) > Number(rhs);
+          if (op === '-lt') return Number(s) < Number(rhs);
+          if (op === '-ge') return Number(s) >= Number(rhs);
+          if (op === '-le') return Number(s) <= Number(rhs);
+          if (op === '-like') return new RegExp('^' + rhs.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i').test(s);
+          if (op === '-notlike') return !new RegExp('^' + rhs.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i').test(s);
+          if (op === '-notmatch') return !new RegExp(rhs, 'i').test(s);
+          return new RegExp(rhs, 'i').test(s);
         });
+        return objMode ? filtered : table(filtered);
       }
-      const needle = lit.replace(/\.\*/g, '');
-      return String(v == null ? '' : v).split('\n').filter(line => /\$_\s*-notmatch|-notmatch\s*\$/.test(expr) ? !new RegExp(needle, 'i').test(line) : (m && m[2] === '-notmatch' ? !new RegExp(needle, 'i').test(line) : new RegExp(needle, 'i').test(line))).join('\n');
+      const needle = (m ? m[3] : lit).replace(/\.\*/g, '');
+      return String(v == null ? '' : v).split('\n').filter(line => /\$_\s*-notmatch|-notmatch\s*\$/.test(expr) ? !new RegExp(needle, 'i').test(line) : (m && m[2].toLowerCase() === '-notmatch' ? !new RegExp(needle, 'i').test(line) : new RegExp(needle, 'i').test(line))).join('\n');
     });
-    add('where', (a, v) => C['where-object'](a, v));
-    add('?', (a, v) => C['where-object'](a, v));
-    add('foreach-object', (a, v) => {
+    addWin('where', (a, v) => {
+      if (v != null && ps) return C['where-object'](a, v);
+      const p = pick(a, '*');
+      const re = new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$', 'i');
+      const rows = entries(Object.assign({}, api, { pwd }), pwd(), true, true, null) || [];
+      const found = rows.filter(r => !r.dir && re.test(r.name)).map(r => r.path);
+      return found.length ? found.join('\r\n') : 'C:\\Windows\\System32\\' + p.replace(/\.exe$/i, '') + '.exe';
+    });
+    addWin('?', (a, v) => C['where-object'](a, v));
+    addWin('foreach-object', (a, v) => {
       const expr = a.join(' ').replace(/^\{|\}$/g, '').trim();
       const prop = (expr.match(/(?:\$_|\$PSItem)\.(\w+)/) || [])[1];
-      if (Array.isArray(v)) return prop ? v.map(o => String(o[prop] ?? '')).join('\n') : table(v);
+      if (Array.isArray(v)) return prop ? v.map(o => String(propOf(o, prop) ?? '')).join('\n') : table(v);
       return stringify(v);
     });
-    add('%', (a, v) => C['foreach-object'](a, v));
-    add('group-object', (a, v) => {
-      if (!Array.isArray(v)) return v;
+    addWin('%', (a, v) => C['foreach-object'](a, v));
+    addWin('group-object', (a, v) => {
       const prop = pick(a, 'Name');
+      if (!Array.isArray(v)) {
+        const lines = String(v == null ? '' : v).split('\n').filter(Boolean);
+        const m = new Map();
+        for (const l of lines) m.set(l, (m.get(l) || 0) + 1);
+        return asOut(Array.from(m.entries()).map(([Name, Count]) => ({ Count, Name })));
+      }
       const m = new Map();
-      for (const o of v) { const k = String(o[prop] ?? ''); m.set(k, (m.get(k) || 0) + 1); }
-      return table(Array.from(m.entries()).map(([Name, Count]) => ({ Count, Name })));
+      for (const o of v) { const k = String(propOf(o, prop) ?? ''); m.set(k, (m.get(k) || 0) + 1); }
+      return asOut(Array.from(m.entries()).map(([Name, Count]) => ({ Count, Name })));
     });
     add('compare-object', (a, v) => {
       if (!Array.isArray(v)) return v;
       return 'Compare-Object : provide two sets with -ReferenceObject and -DifferenceObject.';
     });
-    add('select-string', (a, v) => {
-      const pi = a.findIndex(x => /^-pattern$/i.test(x));
-      const fi = a.findIndex(x => /^-path$/i.test(x));
-      const pat = pi >= 0 ? (a[pi + 1] || '') : pick(a, '');
-      const file = fi >= 0 ? a[fi + 1] : a.filter((x, i) => !x.startsWith('-') && i !== pi + 1 && x !== pat)[0];
+    addWin('select-string', (a, v) => {
+      const patP = paramVal(a, [/^-pattern$/i]);
+      const pathP = paramVal(a, [/^-path$/i]);
+      const caseSens = a.some(x => /^-casesensitive$/i.test(x));
+      const simple = a.some(x => /^-simplematch$/i.test(x));
+      const pos = posArgs(a, [/^-pattern$/i, /^-path$/i]);
+      const pat = patP != null ? patP : (pos[0] || '');
+      const file = pathP != null ? pathP : (patP != null ? pos[0] : pos[1]);
       const body = file ? textOf(file) : (v == null ? null : stringify(v));
       if (body == null) return 'Select-String : Cannot find path \'' + clean(file || '') + '\' because it does not exist.';
-      const re = new RegExp(pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'), 'i');
+      const flags = caseSens ? '' : 'i';
+      let re;
+      try { re = simple ? new RegExp(pat.replace(/[.+^${}()|[\]\\*]/g, '\\$&'), flags) : new RegExp(pat, flags); }
+      catch (e) { re = new RegExp(pat.replace(/[.+^${}()|[\]\\*]/g, '\\$&'), flags); }
       const hits = String(body).split('\n').map((l, i) => re.test(l) ? (file ? clean(file) + ':' : '') + (i + 1) + ':' + l : null).filter(Boolean);
       return hits.length ? hits.join('\n') : '';
     });
-    add('sls', (a, v) => C['select-string'](a, v));
-    add('convertto-json', v => JSON.stringify(Array.isArray(v) ? v : stringify(v), null, 2));
-    add('convertfrom-json', v => { try { return JSON.stringify(JSON.parse(stringify(v)), null, 2); } catch (e) { return 'ConvertFrom-Json : Invalid JSON primitive.'; } });
-    add('convertto-csv', v => {
+    addWin('sls', (a, v) => C['select-string'](a, v));
+    addWin('convertto-json', (a, v) => {
+      const target = v != null ? v : (a && a.length ? a.join(' ') : '');
+      return JSON.stringify(target, null, 2);
+    });
+    addWin('convertfrom-json', (a, v) => {
+      const raw = v != null ? stringify(v) : (a || []).join(' ');
+      try { const parsed = JSON.parse(raw); return objMode && Array.isArray(parsed) ? parsed : JSON.stringify(parsed, null, 2); }
+      catch (e) { return 'ConvertFrom-Json : Invalid JSON primitive.'; }
+    });
+    addWin('convertto-csv', (a, v) => {
       if (!Array.isArray(v) || !v.length) return stringify(v);
       const cols = Object.keys(v[0]);
       return ['"' + cols.join('","') + '"'].concat(v.map(o => '"' + cols.map(c => String(o[c] ?? '').replace(/"/g, '""')).join('","') + '"')).join('\n');
     });
-    add('convertto-html', v => ['<!DOCTYPE html>', '<html><head><title>HTML TABLE</title></head><body><table>',
+    addWin('convertto-html', (a, v) => ['<!DOCTYPE html>', '<html><head><title>HTML TABLE</title></head><body><table>',
       '<tr>' + (Array.isArray(v) && v[0] ? Object.keys(v[0]).map(c => '<th>' + c + '</th>').join('') : '<th>Value</th>') + '</tr>',
       '</table></body></html>'].join('\n'));
     add('convertto-securestring', () => '01000000d08c9ddf0115d1118c7a00c04fc297eb01000000' + Math.random().toString(16).slice(2, 18));
     add('convertfrom-securestring', () => '(the secure string cannot be read back without its key — simulated)');
-    add('write-output', a => a.join(' '));
-    add('write-host', a => a.filter(x => !/^-foregroundcolor|-backgroundcolor|-nonewline/i.test(x)).join(' '));
+    addWin('write-output', a => a.join(' '));
+    addWin('write-host', a => posArgs(a, [/^-foregroundcolor$/i, /^-backgroundcolor$/i]).join(' '));
     add('write-error', a => 'Write-Error: ' + a.join(' '));
     add('write-warning', a => 'WARNING: ' + a.join(' '));
     add('write-verbose', a => 'VERBOSE: ' + a.join(' '));
-    add('read-host', a => '(no console input in the sandbox)' );
+    add('read-host', () => '(no console input in the sandbox)');
     add('start-sleep', () => '');
     add('sleep', () => '');
     add('clear-host', () => '');
-    add('get-childitem', a => {
-      const p = pick(a, '');
-      if (/^env:/i.test(p)) return table(Object.keys(env()).sort().map(k => ({ Name: 'env:' + k, Value: env()[k] })));
-      if (/^(hk(lm|cu)|cert|wsman):/i.test(p)) return table([{ Name: p, Value: '(read-only store — simulated)' }]);
+    addWin('get-childitem', a => {
+      const p = paramVal(a, [/^-path$/i, /^-literalpath$/i]) || pick(a, '');
+      if (/^env:/i.test(p)) return asOut(Object.keys(env()).sort().map(k => ({ Name: k, Value: env()[k] })));
+      if (/^(hk(lm|cu)|cert|wsman):/i.test(p)) return asOut([{ Name: p, Value: '(read-only store — simulated)' }]);
+      if (objMode && ps) {
+        const flags = (a || []).filter(x => /^[-/]/.test(x)).join(' ').toLowerCase();
+        const showHidden = /\/a|(?:^|\s)(?:-force|-hidden|-a)\b/.test(flags);
+        const recurse = /\/s|(?:^|\s)-r(?:ecurse)?\b/.test(flags);
+        const bare = /(?:^|\s)-name(?:\s|$)/.test(flags);
+        const filter = paramVal(a, [/^-filter$/i]);
+        const target = paramVal(a, [/^-path$/i, /^-literalpath$/i]) || posArgs(a, [/^-filter$/i, /^-path$/i, /^-literalpath$/i])[0] || pwd();
+        const rows = entries(Object.assign({}, api, { pwd }), target, recurse, showHidden, filter);
+        if (!rows) return "Get-ChildItem : Cannot find path '" + target + "' because it does not exist.";
+        if (bare) return rows.map(r => recurse ? r.path : r.rel).join('\n');
+        return rows.map(r => ({
+          Mode: r.dir ? 'd-----' : '-a----',
+          LastWriteTime: STAMP,
+          Length: r.dir ? '' : sizeOf(api, r.path),
+          Name: r.rel
+        }));
+      }
       return listing(Object.assign({}, api, { pwd }), a, shell);
     });
     add('get-childitem-recursive', a => C['get-childitem'](a.concat(['-Recurse'])));
@@ -974,6 +1259,183 @@
       }
     }
 
+    /* ------------------------------------------------------------ the remaining Windows commands
+       A real cmd.exe / PowerShell stack answers these too. Each sandbox uses the same behaviour, so a name one
+       terminal knows never dead-ends in another. */
+    add('set-location', a => C.cd(a));
+    addWin('push-location', a => C.pushd(a));
+    addWin('pop-location', () => C.popd());
+    add('chdir', a => C.cd(a));
+    add('invoke-expression', a => {
+      const src = (a || []).join(' ').replace(/^['"]|['"]$/g, '').trim();
+      if (!src) return '';
+      if (api.execLine) return api.execLine(src);
+      const parts = src.split(/\s+/);
+      const fn = C[parts[0].toLowerCase()];
+      if (fn) return stringify(fn(parts.slice(1)));
+      return src;
+    });
+    add('set-date', () => 'Thursday, 12 February 2026 06:20:00');
+    add('get-psversion', () => '7.4.2');
+    add('powershell', () => 'Windows PowerShell 7.4.2 (simulated) — you are already in a PowerShell session');
+    add('get-mpcomputerstatus', () => asOut([{ AMServiceEnabled: 'True', AntivirusEnabled: 'True', RealTimeProtectionEnabled: 'True', AntispywareEnabled: 'True', BehaviorMonitorEnabled: 'True', AntivirusSignatureVersion: '1.403.2210.0', QuickScanEndTime: '12/02/2026 03:00:14' }]));
+    const jobs = [];
+    add('start-job', a => {
+      const id = jobs.length + 1;
+      jobs.push({ id, state: 'Completed', command: (a || []).join(' ') || 'Get-Date' });
+      return asOut([{ Id: id, Name: 'Job' + id, State: 'Completed', HasMoreData: 'True' }]);
+    });
+    add('get-job', () => jobs.length ? asOut(jobs.map(j => ({ Id: j.id, Name: 'Job' + j.id, State: j.state, Command: j.command }))) : '');
+    add('receive-job', a => {
+      const id = parseInt(pick(a, ''), 10);
+      const job = jobs.find(j => j.id === id) || jobs[jobs.length - 1];
+      return job ? 'Thursday, 12 February 2026 06:20:00' : 'Receive-Job : there is no job with that id';
+    });
+    add('stop-job', a => { const job = jobs.find(j => j.id === parseInt(pick(a, ''), 10)); if (job) job.state = 'Stopped'; return ''; });
+    add('remove-job', a => { const i = jobs.findIndex(j => j.id === parseInt(pick(a, ''), 10)); if (i >= 0) jobs.splice(i, 1); return ''; });
+    add('get-package', () => asOut([{ Name: 'Microsoft.PowerShell.7.4.2', Version: '7.4.2', ProviderName: 'winget' }, { Name: 'Git.Git', Version: '2.43.0', ProviderName: 'winget' }]));
+    add('install-package', a => 'Installing ' + (pick(a, 'the package') || 'the package') + ' (simulated — nothing is downloaded)');
+    addWin('out-host', (a, v) => stringify(v));
+    addWin('out-gridview', (a, v) => stringify(v));
+    add('new-object', a => 'System.Object (the sandbox cannot create live .NET objects; ' + pick(a, 'System.Object') + ' was requested)');
+    add('add-type', () => '');
+    add('get-typedata', () => asOut([{ TypeName: 'System.IO.FileInfo', Members: 'Length, Name, LastWriteTime' }, { TypeName: 'System.Diagnostics.Process', Members: 'Id, ProcessName, CPU' }]));
+    add('get-verb', () => asOut(['Add', 'Clear', 'Close', 'Copy', 'Get', 'Import', 'Invoke', 'Move', 'New', 'Remove', 'Rename', 'Restart', 'Set', 'Start', 'Stop', 'Test'].map(v => ({ Verb: v, Group: 'Common', Description: v }))));
+    add('subst', a => (pick(a, 'Z:') || 'Z:') + ' => ' + pwd());
+    add('nbtstat', () => 'Ethernet0:\nNode IpAddress: [10.0.0.5] Scope Id: []\n\n           NetBIOS Remote Machine Name Table\n\n       Name               Type         Status\n    ---------------------------------------------\n    ' + host + '        <00>  UNIQUE      Registered\n    WORKGROUP      <00>  GROUP       Registered');
+    add('diskpart', () => 'Microsoft DiskPart version 10.0.22631\n\n  Disk ###  Status  Size   Free  Dyn Gpt\n  --------  ------  -----  ----  --- ---\n  Disk 0    Online   40 GB  10 GB      *\n\n  Volume ###  Ltr  Label  Fs     Type        Size   Status\n  ----------  ---  -----  -----  ----------  -----  ---------\n  Volume 0     C   OS     NTFS   Partition   40 GB  Healthy');
+    add('print', () => 'print : the sandbox has no print queue — use Out-Printer in a real session');
+    add('label', () => 'Volume in drive C is OS\nVolume Serial Number is 7C2A-91F4');
+    add('mode', a => (a || []).some(x => /^com/i.test(x)) ? 'Status for device COM1:\n--------------------\n    Baud:            9600\n    Parity:          None' : 'Status for device CON:\n--------------------\n    Lines:           300\n    Columns:         120\n    Keyboard rate:   31');
+    add('exit-sandbox', () => '');
+    add('quit', () => '');
+
+    /* Full standard PowerShell alias table — every short name documented in the Help popup works */
+    const PS_ALIASES = {
+      ac: 'add-content', clc: 'clear-content', ni: 'new-item', ri: 'remove-item',
+      cpi: 'copy-item', mi: 'move-item', rni: 'rename-item', gi: 'get-item', gp: 'get-itemproperty',
+      rvpa: 'resolve-path', gps: 'get-process', spps: 'stop-process', saps: 'start-process',
+      gsv: 'get-service', sasv: 'start-service', spsv: 'stop-service', gcm: 'get-command',
+      foreach: 'foreach-object', group: 'group-object', gm: 'get-member',
+      gv: 'get-variable', sv: 'set-variable', rv: 'remove-variable',
+      gal: 'get-alias', sal: 'set-alias', h: 'get-history', gwmi: 'get-ciminstance',
+      iwr: 'invoke-webrequest', irm: 'invoke-restmethod', tnc: 'test-netconnection',
+      iex: 'invoke-expression', gc: 'get-content', gci: 'get-childitem', gl: 'get-location',
+      sl: 'set-location', sls: 'select-string', ft: 'format-table', fl: 'format-list',
+      fw: 'format-wide', measure: 'measure-object', select: 'select-object',
+      sort: 'sort-object', tee: 'tee-object', write: 'write-output', ii: 'invoke-item'
+    };
+    if (ps) {
+      for (const [shortName, target] of Object.entries(PS_ALIASES)) {
+        if (C[target] && shortName !== 'sort' && (api.overrideWin || !C[shortName])) {
+          C[shortName] = (args, stdin) => C[target](args, stdin);
+        }
+      }
+      /* In PowerShell, `sc` is Set-Content unless called with Service Control Manager verbs (query/qc/start/stop/config) */
+      if (api.overrideWin) {
+        const origSc = C.sc;
+        C.sc = (a, stdin) => {
+          if (a && a[0] && /^(?:query|qc|start|stop|config|failure|description|sdshow)$/i.test(a[0])) return origSc ? origSc(a, stdin) : '';
+          return C['set-content'](a, stdin);
+        };
+        C.ps = (a, stdin) => C['get-process'](a, stdin);
+        C.kill = (a, stdin) => C['stop-process'](a, stdin);
+        C.history = (a, stdin) => C['get-history'](a, stdin);
+      }
+    } else {
+      for (const [shortName, target] of Object.entries(PS_ALIASES)) {
+        if (C[target] && !C[shortName]) C[shortName] = (args, stdin) => C[target](args, stdin);
+      }
+    }
+
+    /* Smart Windows `find` & `findstr` & `sort` so CMD syntax NEVER collides with Linux handlers */
+    if (api.overrideWin) {
+    const unixFind = C.find;
+    C.find = (a, stdin) => {
+      const arr = a || [];
+      const looksUnix = arr.some(x => /^-(?:name|iname|type|maxdepth|mindepth|size|empty|exec|path|perm|delete|print|printf|ls|not)$/i.test(x)) ||
+        (arr[0] && (arr[0] === '.' || arr[0] === '/' || arr[0].startsWith('./')));
+      if (looksUnix && unixFind) return unixFind(arr, stdin);
+      const ci = arr.some(x => /^\/i$/i.test(x));
+      const cnt = arr.some(x => /^\/c$/i.test(x));
+      const num = arr.some(x => /^\/n$/i.test(x));
+      const inv = arr.some(x => /^\/v$/i.test(x));
+      const pos = arr.filter(x => !String(x).startsWith('/'));
+      const pat = String(pos[0] || '').replace(/^"|"$/g, '');
+      const files = pos.slice(1);
+      const scanOne = (label, body) => {
+        const ls = String(body).split('\n');
+        const hits = [];
+        ls.forEach((l, i) => {
+          const matched = ci ? l.toLowerCase().includes(pat.toLowerCase()) : l.includes(pat);
+          if (matched !== inv) hits.push(num ? '[' + (i + 1) + ']' + l : l);
+        });
+        if (cnt) return (label ? '---------- ' + label.toUpperCase() + ': ' : '') + hits.length;
+        return (label ? '---------- ' + label.toUpperCase() + '\n' : '') + hits.join('\n');
+      };
+      if (!files.length) {
+        if (stdin == null) return 'FIND: Parameter format not correct';
+        return scanOne('', stringify(stdin));
+      }
+      return files.map(f => {
+        const t = textOf(f);
+        return t == null ? 'File not found - ' + f : scanOne(f, t);
+      }).join('\n');
+    };
+
+    C.findstr = (a, stdin) => {
+      const arr = a || [];
+      const ci = arr.some(x => /^\/i$/i.test(x)) || !arr.some(x => /^\/c:/i.test(x));
+      const num = arr.some(x => /^\/n$/i.test(x));
+      const inv = arr.some(x => /^\/v$/i.test(x));
+      const rec = arr.some(x => /^\/s$/i.test(x));
+      const cFlag = arr.find(x => /^\/c:/i.test(x));
+      const pos = arr.filter(x => !String(x).startsWith('/'));
+      const pat = cFlag ? cFlag.slice(3).replace(/^"|"$/g, '') : String(pos[0] || '').replace(/^"|"$/g, '');
+      const files = cFlag ? pos : pos.slice(1);
+      let re;
+      try { re = new RegExp(pat, ci ? 'i' : ''); } catch (e) { re = new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), ci ? 'i' : ''); }
+      const scanText = (label, txt) => {
+        const out = [];
+        String(txt).split('\n').forEach((l, i) => {
+          if (re.test(l) !== inv) out.push((label ? label + ':' : '') + (num ? (i + 1) + ':' : '') + l);
+        });
+        return out;
+      };
+      if (!files.length) {
+        if (stdin == null) return 'FINDSTR: Bad command line';
+        return scanText('', stringify(stdin)).join('\n');
+      }
+      const all = [];
+      for (const f of files) {
+        if (rec || f.includes('*')) {
+          const rows = entries(Object.assign({}, api, { pwd }), pwd(), rec, false, f.includes('*') ? f : null) || [];
+          for (const r of rows) {
+            if (r.dir) continue;
+            const t = textOf(r.path);
+            if (t != null) all.push(...scanText(r.rel, t));
+          }
+        } else {
+          const t = textOf(f);
+          if (t == null) return 'FINDSTR: Cannot open ' + f;
+          all.push(...scanText(files.length > 1 ? f : '', t));
+        }
+      }
+      return all.join('\n');
+    };
+
+    const prevSort = C.sort;
+    C.sort = (a, stdin) => {
+      if (ps && Array.isArray(stdin)) return C['sort-object'](a, stdin);
+      if (ps && a && a.some(x => /^-desc/i.test(x))) return C['sort-object'](a, stdin);
+      if (a && a.some(x => /^\/r$/i.test(x))) {
+        const rest = a.filter(x => !/^\/r$/i.test(x));
+        if (prevSort) return prevSort(['-r'].concat(rest), stdin);
+      }
+      return prevSort ? prevSort(a, stdin) : C['sort-object'](a, stdin);
+    };
+    }
+
     return C;
   }
 
@@ -982,5 +1444,5 @@
     return v == null ? '' : String(v);
   }
 
-  window.TerminalWindowsCommands = { install, listing };
+  window.TerminalWindowsCommands = { install, listing, table };
 })();

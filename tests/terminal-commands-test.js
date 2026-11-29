@@ -39,7 +39,7 @@ async function run(ok) {
   const getJobOutput = (shell, request, number) => {
     const lines = String(shell.run(request.hint)).trim().split('\n');
     const variant = (number - 1) % 5;
-    if (['bash', 'powershell', 'cmd'].includes(shell.id)) {
+    if (['bash', 'powershell', 'cmd', 'zsh'].includes(shell.id)) {
       const numbers = lines.filter(Boolean).map(line => Number(line.split(',').at(-1)));
       return String([numbers[0], numbers.reduce((total, n) => total + n, 0), Math.max(...numbers), Math.min(...numbers), numbers.length][variant]);
     }
@@ -72,7 +72,7 @@ async function run(ok) {
     if (!shell.run('job submit anything').includes('already') || shell.jobs().completed !== 15) jobErrors.push(shell.id + ' completion');
     shell.run('job leave');
   }
-  ok('sandbox jobs: 150 assignments run through the normal command handlers across all ten terminals', !jobErrors.length, jobErrors.join(' | '));
+  ok('sandbox jobs: 165 assignments run through the normal command handlers across all eleven terminals', !jobErrors.length, jobErrors.join(' | '));
 
   const practiceBash = byId('bash');
   practiceBash.run('printf %s free-play > keep.txt');
@@ -87,11 +87,11 @@ async function run(ok) {
   ok('sandbox jobs: reset restores only the job, and leaving resumes free play', initialReadings === restoredReadings &&
     currentBrief.includes('Job 15') && hiddenNormalFile.includes('No such file') && practiceBash.run('cat keep.txt') === 'free-play');
 
-  const eggCommands = ['fortune', 'Get-MoonPhase', 'dir /moon', 'import moth', 'require("moon-dust")',
+  const eggCommands = ['fortune', 'Get-MoonPhase', 'dir /moon', 'brew install moon', 'import moth', 'require("moon-dust")',
     'curio SELECT * FROM lost_socks;', 'git stash list --attic', 'docker stats --aquarium', 'ping moon.test', 'curio hex moonstone'];
   ok('sandbox curios: every shell has hidden interactions, and repeated discoveries do not increase the total',
     TP.shells.filter(shell => !shell.range).every((shell, i) => shell.run(eggCommands[i]).includes('✦ Discovered:') && !shell.run(eggCommands[i]).includes('✦ Discovered:')) &&
-    practiceBash.run('curios').includes('10/70 discovered') &&
+    practiceBash.run('curios').includes('11/74 discovered') &&
     !byId('crypto').run('hex moonstone').includes('moonstone falls'));
   ok('sandbox curios: app and Sleepy Hollow eggs answer in every shell',
     byId('python').run('moundshroud').includes('offline assistant') && byId('sql').run('headless horseman').includes('Sleepy Hollow') &&
@@ -109,7 +109,36 @@ async function run(ok) {
       }
     }
   }
-  ok('playground: every documented example across all 10 shells runs cleanly', badExamples.length === 0, badExamples.join(' | '));
+  ok('playground: every documented example across all 11 shells runs cleanly', badExamples.length === 0, badExamples.join(' | '));
+
+  // Zsh / macOS deep command verification
+  const zsh = byId('zsh');
+  zsh.run('reset');
+  ok('zsh: macOS home, prompt, sw_vers, brew, pbcopy/pbpaste, mdfind/mdls, defaults, launchctl, diskutil, sysctl, setopt, print, whence, shasum, md5',
+    zsh.prompt().includes('% ') &&
+    zsh.run('pwd') === '/Users/moundshroud' &&
+    zsh.run('sw_vers -productName') === 'macOS' &&
+    zsh.run('uname') === 'Darwin' &&
+    zsh.run('arch') === 'arm64' &&
+    zsh.run('zsh --version').includes('zsh 5.9') &&
+    zsh.run('brew list').includes('jq') &&
+    zsh.run('brew install ripgrep').includes('installed') &&
+    zsh.run('echo "hello mac" | pbcopy; pbpaste') === 'hello mac' &&
+    zsh.run('mdfind todo').includes('notes.txt') &&
+    zsh.run('mdls notes.txt').includes('kMDItemFSName') &&
+    (zsh.run('defaults write com.apple.finder AppleShowAllFiles YES'), zsh.run('defaults read com.apple.finder AppleShowAllFiles') === 'YES') &&
+    zsh.run('launchctl list').includes('com.apple.launchd') &&
+    zsh.run('diskutil list').includes('Macintosh HD') &&
+    zsh.run('sysctl -n hw.ncpu') === '10' &&
+    zsh.run('scutil --get ComputerName') === 'MacBook-Pro' &&
+    zsh.run('pmset -g batt').includes('InternalBattery') &&
+    zsh.run('setopt').includes('extendedglob') &&
+    zsh.run('print -l one two') === 'one\ntwo' &&
+    zsh.run('whence -w setopt') === 'setopt: builtin' &&
+    zsh.run('printf %s abc | shasum -a 256').startsWith('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad') &&
+    zsh.run('md5 -q -s abc') === '900150983cd24fb0d6963f7d28e17f72' &&
+    zsh.run('csrutil status').includes('enabled'));
+  zsh.run('reset');
 
   // Bash / Linux deep command verification
   const bash = byId('bash');
@@ -587,7 +616,7 @@ async function run(ok) {
   ok('curios: Labyrinth and Puzzle Studio add discoveries to the same journal without affecting progress',
     curiosityLab.run('knock twice').out.includes('✦ Discovered:') && curiosityLab.depth() === oldDepth &&
     curiosityPuzzle.run('fold paper').out.includes('✦ Discovered:') && !curiosityPuzzle.isSolved() &&
-    practiceBash.run('curios').includes('17/70 discovered') && curiosityPuzzle.run('curio hint').out.length > 0);
+    practiceBash.run('curios').includes('18/74 discovered') && curiosityPuzzle.run('curio hint').out.length > 0);
   const filterPuzzle = PUZ.generate({ shell: 'bash', difficulty: 'insane', category: 'pipeline', seed: 5555 });
   const filterSession = PUZ.createSession(filterPuzzle);
   const filterRoom = { run: command => filterSession.run(command).out };
@@ -607,7 +636,7 @@ async function run(ok) {
       return p && p.answer && p.brief && typeof p.run === 'function';
     })
   );
-  ok('puzzle studio: generates valid playable puzzles across all 4 difficulties × all 10 shells (40 combos)', allCombosOk);
+  ok('puzzle studio: generates valid playable puzzles across all 4 difficulties × all 11 shells (44 combos)', allCombosOk);
 
   const pipePz = PUZ.generate({ shell: 'bash', difficulty: 'hard', category: 'pipeline', seed: 5555 });
   const pipeSes = PUZ.createSession(pipePz);
@@ -915,9 +944,11 @@ async function run(ok) {
   const cmdManual = indexes.find(index => index.shell.id === 'cmd');
   const gitManual = indexes.find(index => index.shell.id === 'git');
   const networkManual = indexes.find(index => index.shell.id === 'network');
-  ok('manual: indexes all ten shells and resolves command aliases, paths and flags',
-    indexes.length === 10 && indexes.every(index => index.chapters.length && index.pages.length > 10) &&
+  const zshManual = indexes.find(index => index.shell.id === 'zsh');
+  ok('manual: indexes all eleven shells and resolves command aliases, paths and flags',
+    indexes.length === 11 && indexes.every(index => index.chapters.length && index.pages.length > 10) &&
     manual.pageFor(bashManual, '/manual/text-pipeline-wrangling/grep.man -in').flags.join(',') === '-i,-n' &&
+    manual.pageFor(zshManual, 'brew').page.key === 'brew' &&
     manual.pageFor(cmdManual, 'findstr /I').page.key === 'findstr' &&
     manual.pageFor(gitManual, 'log --oneline').page.key === 'git log' &&
     manual.pageFor(bashManual, 'll').page.key === 'ls' &&
@@ -1139,7 +1170,7 @@ async function run(ok) {
       manualEnter('exit');
       // The note is a real file in shells with a disk: go to where it lives (home, or the room root), then list it the
       // way that shell lists files (tree.com needs /F to show files). Shells without a disk keep their own note listing.
-      const windows = id === 'powershell' || id === 'cmd', disk = windows || id === 'bash';
+      const windows = id === 'powershell' || id === 'cmd', disk = windows || id === 'bash' || id === 'zsh';
       if (disk) enter(mode === 'sandbox' ? (id === 'cmd' ? 'cd C:\\Users\\moundshroud' : 'cd ~') : (windows ? 'cd \\' : 'cd /'));
       // A plain listing never shows the hidden note; the shell's own "show hidden" listing does.
       const plain = windows ? 'tree /f' : 'tree';
@@ -1163,10 +1194,10 @@ async function run(ok) {
       enter('/exit');
     }
   }
-  ok('manual: opens and exits in all 30 shell and mode combinations', manualOpens === 30, manualOpens);
-  ok('mcode: opens and exits in all 30 shell and mode combinations', opens === 30, opens);
+  ok('manual: opens and exits in all 33 shell and mode combinations', manualOpens === 33, manualOpens);
+  ok('mcode: opens and exits in all 33 shell and mode combinations', opens === 33, opens);
   ok('mcode: hidden listings find mcode.txt only in eligible workspaces across all shells and modes', !noteMisses.length, noteMisses);
-  ok('mcode: pasting the payload into an echo and Base64 pipeline works in every Sandbox shell', pipeDecodes === 10, pipeMisses);
+  ok('mcode: pasting the payload into an echo and Base64 pipeline works in every Sandbox shell', pipeDecodes === 11, pipeMisses);
   const layouts = ['easy', 'medium', 'hard', 'insane'].map((difficulty, rank) => {
     const challenge = TP.mcodeNote('test:' + difficulty, 'first', difficulty);
     const filename = [...['.archive', '.index', '.spare'].slice(0, Math.max(1, rank)), 'mcode.txt'].join('/');
@@ -1522,7 +1553,7 @@ async function run(ok) {
   const reopened = TP.shells.find(shell => shell.id === 'bash');
   ok('playground reload: the selected assignment, completion count, and curio journal are restored',
     reopened.run('job').includes(TP.jobs.makeJob('bash', savedProgress.number, savedProgress.seed).ticket) &&
-    reopened.jobs().completed === savedProgress.completed && reopened.run('curios').includes('17/70 discovered'));
+    reopened.jobs().completed === savedProgress.completed && reopened.run('curios').includes('18/74 discovered'));
 }
 
 module.exports = run;

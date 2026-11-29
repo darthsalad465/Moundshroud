@@ -111,9 +111,10 @@
     if (!all.length) return null;
     const wantLines = level === 'hard' ? 4 : level === 'medium' ? 3 : 2;
     const roomy = all.filter(s => s.code.split('\n').length >= wantLines);
-    const pool = roomy.length ? roomy : all;
-    for (let attempt = 0; attempt < 24; attempt++) {
-      const source = pick(pool);
+    const pool = roomy.slice(), shorter = all.filter(source => !roomy.includes(source));
+    while (pool.length || shorter.length) {
+      const remaining = pool.length ? pool : shorter;
+      const [source] = remaining.splice(rnd(0, remaining.length - 1), 1);
       const lines = source.code.replace(/\r\n?/g, '\n').split('\n');
       const candidates = [];
       /* prefer a real line of code; very small esoteric programs (HQ9+, BCT, Hexagony) may be only a few characters */

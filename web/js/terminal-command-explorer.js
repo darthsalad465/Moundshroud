@@ -10,6 +10,7 @@
     ['bash', 'Bash / Linux', '🐧', 'makeBash'],
     ['powershell', 'PowerShell', '🪟', 'makePowershell'],
     ['cmd', 'Command Prompt', '⌨️', 'makeCmd'],
+    ['zsh', 'Zsh / macOS', '🍎', 'makeZsh'],
     ['python', 'Python', '🐍', 'makePython'],
     ['node', 'Node.js', '🟩', 'makeNode'],
     ['sql', 'SQL', '🗄️', 'makeSql'],
@@ -228,7 +229,35 @@
       const text = input.value; input.value = '';
       run(text);
     });
+    const tceTC = window.TerminalComplete ? window.TerminalComplete.attach(input, () => {
+      const inst = instances.get(state.id);
+      return {
+        shell: state.id,
+        commands: () => {
+          const set = new Set();
+          try {
+            for (const p of pagesOf(state.id)) {
+              const first = String(p.key || p.name || '').split(/\s+/)[0];
+              if (/^[\w./-]+$/.test(first)) set.add(first);
+            }
+            const ws = inst && (inst.workspace ? inst.workspace() : inst);
+            if (ws && ws.cmds) for (const k of Object.keys(ws.cmds)) set.add(k);
+          } catch (e) { }
+          return [...set];
+        },
+        tree: () => {
+          try {
+            const ws = inst && (inst.workspace ? inst.workspace() : inst);
+            const s = ws && ws.snapshot ? ws.snapshot() : null;
+            const t = s && (s.fs || s.tree);
+            if (t && Array.isArray(s.cwd)) return { tree: t, cwd: s.cwd, home: s.home || [] };
+          } catch (e) { }
+          return null;
+        }
+      };
+    }) : null;
     input.addEventListener('keydown', event => {
+      if (tceTC && tceTC.handleKey(event)) return;
       if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       const hist = state.history.get(state.id) || [];
       if (!hist.length) return;

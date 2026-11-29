@@ -27,16 +27,16 @@
   const B_WORDS = ['Bazaar', 'Harbour', 'Exchange', 'Depot', 'Foundry', 'Ledger', 'Archive', 'Market', 'Bunker', 'Terminal', 'Yard', 'Circuit', 'Vault', 'Works', 'Commons', 'Relay', 'Annex', 'Signal'];
   const HANDLES = ['nullroute', 'kestrel', 'v0id', 'bitrot', 'palehorse', 'coldsolder', 'mothwing', 'glasshouses', 'tangent', 'quillon', 'lanternjaw', 'seventeen', 'postmortem', 'halfwatt', 'drywell', 'grimoire', 'saltmarsh', 'nocturne'];
   const CATS = [
-    { id: 'docs', label: 'Documents & papers', items: ['Laminated identity kit', 'Residence permit, blank stock', 'Driving licence overlay set', 'Notarised diploma (unsigned)', 'Stamped tax envelope'] },
-    { id: 'creds', label: 'Accounts & access', items: ['Streaming login bundle', 'Corporate VPN code', 'Loyalty points, 40k', 'Aged mailbox with recovery', 'Support portal session'] },
-    { id: 'tools', label: 'Software & tools', items: ['Disk unlocker, portable', 'Keylogger, source included', 'AV-evasion build script', 'Router firmware, patched', 'SIM read/write utility'] },
-    { id: 'data', label: 'Datasets', items: ['Retail customer extract, 90k rows', 'Vehicle registry slice', 'Call detail records, one week', 'Salary spreadsheet', 'Hospital appointment log'] },
-    { id: 'goods', label: 'Counterfeit goods', items: ['Handbag, mirror quality', 'Banknote template, note grade', 'Designer watch, boxed', 'Tax stamp sheet', 'Serial plates, matching pair'] },
-    { id: 'chem', label: 'Botanicals & pharma', items: ['Silver fern, 5 g sample', 'Amber vial, 10 ml', 'Blister strip of ten', 'Loose-leaf blend #4', 'Pressed tablets, 20 pack'] }
+    { id: 'books', label: 'Books & zines', items: ['Second-hand paperback bundle', 'Small-press poetry zine', 'Field guide, 1978 edition', 'Bookbinding starter kit', 'Ex-libris stamp set'] },
+    { id: 'hardware', label: 'Privacy hardware', items: ['Faraday pouch, two pack', 'Encrypted USB, 32 GB', 'Webcam shutter set', 'Hardware wallet, sealed', 'Screen filter, 14 inch'] },
+    { id: 'tools', label: 'Software & tools', items: ['Static site generator', 'Offline map pack', 'Password manager licence', 'Encrypted backup utility', 'Relay setup guide'] },
+    { id: 'data', label: 'Public datasets', items: ['Open transit timetable', 'Public weather archive', 'Census summary tables', 'Open map extract', 'Public budget dataset'] },
+    { id: 'goods', label: 'Collectibles', items: ['Enamel pin set', 'Vintage transit map', 'Letterpress poster', 'Postcard lot, 1930s', 'Ceramic mug, ash glaze'] },
+    { id: 'chem', label: 'Tea & herbs', items: ['Silver fern tea, 5 g sample', 'Chamomile blend, 40 g', 'Loose-leaf blend #4', 'Coffee sample set', 'Herbal bath sachets'] }
   ];
-  const BOARDS = ['Introductions', 'Vendor reviews', 'Escrow disputes', 'Opsec & hygiene', 'Market talk', 'Seized services', 'Off-topic', 'Feature requests', 'Scam reports', 'Tutorials'];
-  const TOPICS = ['Anyone still running a mirror of the old index?', 'Payout times are drifting again', 'How do you rotate a drop address?', 'This vendor asked for FE — walk away', 'Long-term storage of keys, in practice', 'Which mirrors are currently signed?', 'Heads up: a clone of this board exists', 'Removed a session, now nothing loads'];
-  const HEADLINES = ['Mirror list re-signed after a week of silence', 'Two vendors quietly retired, bonds returned', 'Index drops listings that stopped answering', 'A clone copied this page down to the typo', 'Moderators lock a thread over a disputed payout', 'Backup domain returns after a seizure notice'];
+  const BOARDS = ['Introductions', 'Tool reviews', 'Escrow help', 'Opsec & hygiene', 'Market talk', 'Offline services', 'Off-topic', 'Feature requests', 'Scam watch', 'Tutorials'];
+  const TOPICS = ['Anyone still running a mirror of the old index?', 'How do you rotate a drop address?', 'Long-term storage of keys, in practice', 'Which mirrors are currently signed?', 'Heads up: a clone of this board exists', 'Removed a session, now nothing loads', 'Offline backup routines that actually get tested', 'A short list of open-source replacements'];
+  const HEADLINES = ['Mirror list re-signed after a week of silence', 'Index drops listings that stopped answering', 'A clone copied this page down to the typo', 'Moderators lock a thread over a disputed review', 'Backup domain returns after an outage', 'Two volunteer maintainers step down'];
   const ZINES = ['The Dead Drop', 'Onion Weekly', 'No Fixed Address', 'The Quiet Wire', 'Salt & Static', 'Ragged Signal'];
   const RADIO = ['Kestrel FM', 'Hollowwave', 'Nocturne Radio', 'Blackout Sessions', 'Saltmarsh Sound'];
   const TOOLS = ['OnionKit', 'TorKnow', 'Greybox Tools', 'Static Mirror', 'Ledgerless'];
@@ -54,17 +54,17 @@
   ];
   const TIERS = ['premium', 'premium', 'clean', 'clean', 'clean', 'shoddy', 'shoddy', 'broken'];
   const KINDS = [
-    { id: 'market', label: 'Marketplace', icon: '🛒', market: true, tagline: 'Escrow only. Vendor bonds are posted before a listing goes up.' },
+    { id: 'market', label: 'Marketplace', icon: '🛒', market: true, tagline: 'Escrow only. Seller bonds are posted before a listing goes up.' },
     { id: 'forum', label: 'Forum', icon: '💬', market: false, tagline: 'A board that has outlived three of its own mirrors.' },
-    { id: 'paste', label: 'Paste & leaks', icon: '📄', market: false, tagline: 'Pastes expire. Copies do not.' },
+    { id: 'paste', label: 'Paste & notes', icon: '📄', market: false, tagline: 'Notes, configs and public documents, with an expiry date.' },
     { id: 'news', label: 'Zine', icon: '📰', market: false, tagline: 'Written by people who will not name themselves.' },
     { id: 'radio', label: 'Stream', icon: '📻', market: false, tagline: 'Audio at 64 kbps, chat at whatever patience you have.' },
     { id: 'tools', label: 'Software mirror', icon: '🧰', market: false, tagline: 'Mirrors of tools that keep getting taken down elsewhere.' },
     { id: 'service', label: 'Service desk', icon: '🗂', market: true, tagline: 'Fixed-scope work, quoted per job, paid into escrow.' },
-    { id: 'archive', label: 'Archive', icon: '🗄', market: false, tagline: 'An index of things someone thought should not be indexed.' },
-    { id: 'search', label: 'Search engine', icon: '🔎', market: false, tagline: 'An index of the network, kept by somebody with a crawler and no legal advice.' },
+    { id: 'archive', label: 'Archive', icon: '🗄', market: false, tagline: 'An index of public documents, kept in one place.' },
+    { id: 'search', label: 'Search engine', icon: '🔎', market: false, tagline: 'An index of the network, kept by a volunteer with a crawler.' },
     { id: 'mail', label: 'Mail', icon: '✉️', market: false, tagline: 'An account without a phone number, and a recovery process that is a sentence.' },
-    { id: 'hosting', label: 'Hosting', icon: '🗄', market: true, tagline: 'Space that does not answer to a registrar, paid by the megabyte.' },
+    { id: 'hosting', label: 'Hosting', icon: '🗄', market: true, tagline: 'Static-site space, kept cheap and paid by the megabyte.' },
     { id: 'vpn', label: 'VPN', icon: '🛡', market: false, tagline: 'A tunnel out of the network, run by people who publish an audit once.' },
     { id: 'library', label: 'Library', icon: '📚', market: false, tagline: 'Books and papers, scanned badly, stored twice, complete anyway.' }
   ];
@@ -198,13 +198,13 @@
       const items = site.items;
       return '<div class="hero"><h1>' + esc(site.brand) + '</h1><p>' + esc(site.tagline || d.kind.tagline) + ' ' + (t === 'shoddy' ? 'Best prices on the whole network!! No FE ever!!' : 'Every vendor posts a bond before a single listing goes live, and escrow releases only when the buyer finalises.') + '</p>' +
         '<div class="btnrow"><a class="pri" href="/catalog">Browse ' + items.length + ' listings</a><a href="/rules">Rules</a><a href="/pgp.txt">Operator key</a></div>' +
-        (t === 'premium' ? '<div class="stat"><div><b>' + (site.h % 900 + 120) + '</b>vendors</div><div><b>' + (site.h % 40 + 6) + 'k</b>orders</div><div><b>' + (3 + site.h % 8) + ' min</b>median payout</div><div><b>0.4%</b>dispute rate</div></div>' : '') +
+        (t === 'premium' ? '<div class="stat"><div><b>' + (site.h % 900 + 120) + '</b>sellers</div><div><b>' + (site.h % 40 + 6) + 'k</b>orders</div><div><b>' + (3 + site.h % 8) + ' min</b>median dispatch</div><div><b>0.4%</b>dispute rate</div></div>' : '') +
         '</div>' +
         '<h2>Featured listings</h2>' + listingCards(site, items.slice(0, 6)) +
         (t === 'shoddy' ? '<marquee behavior="alternate" scrollamount="6">★ ★ ★ 100% LEGIT ★ ★ ★ TELL YOUR FRIENDS ★ ★ ★</marquee>' : '') +
         '<h2>Recent feedback</h2><table><tr><th>Buyer</th><th>Vendor</th><th>Rating</th><th>Comment</th></tr>' +
         /* this used to read `a + [..][0,0] === undefined ? '' : b`, and the ternary swallowed the whole page above it */
-        ['arrived in four days, decoy invoice was a nice touch', 'escrow held until I confirmed, no complaints', 'stealth was fine, weight was short by a gram', 'vendor answered in twenty minutes at 3am', 'second order, same packaging, still fine'].map((c, i) =>
+        ['arrived in four days, packaging was careful', 'escrow held until I confirmed, no complaints', 'the item matched the photos exactly', 'seller answered in twenty minutes at 3am', 'second order, same quality, still fine'].map((c, i) =>
           '<tr><td>' + esc(at(HANDLES, b[i + 2])) + '</td><td>' + esc(at(HANDLES, b[i + 5])) + '</td><td>★ ' + (4 + (b[i] % 10) / 10).toFixed(1) + '</td><td class="small">' + esc(c) + '</td></tr>').join('') + '</table>';
     }
     if (k === 'forum') {
@@ -217,7 +217,7 @@
       return '<div class="hero"><h1>' + esc(d.brand) + '</h1><p>' + esc(d.kind.tagline) + '</p></div>' +
         '<form action="/" method="get" style="display:flex;gap:8px;margin:14px 0"><input name="q" value="' + esc(String(query.get('q') || '')) + '" placeholder="search pastes"><button>Search</button></form>' +
         '<h2>Recent pastes</h2><table><tr><th>Title</th><th>Syntax</th><th>Size</th><th>Expires</th><th>Posted</th></tr>' +
-        ['accounts.sql', 'handover.txt', 'invoice-scan-index.csv', 'notes from a meeting', 'access.log', 'keys.asc', 'customers-90k.tsv', 'README', 'dump.b64', 'changelog.md'].map((name, i) =>
+        ['release-notes.md', 'handover.txt', 'invoice-scan-index.csv', 'notes from a meeting', 'server.log', 'keys.asc', 'budget-2025.csv', 'README', 'config-sample.yml', 'changelog.md'].map((name, i) =>
           '<tr><td><a href="/paste/' + (i + 1) + '">' + esc(name) + '</a></td><td class="muted">' + at(['text', 'sql', 'csv', 'json', 'pgp'], b[i]) + '</td><td class="muted">' + (1 + b[i] % 900) + ' KB</td><td class="muted">' + at(['1 day', '3 days', 'never', '12 hours'], b[i + 2]) + '</td><td class="muted">' + ago(b, i) + '</td></tr>').join('') + '</table>';
     }
     if (k === 'news') {
@@ -241,12 +241,12 @@
     if (k === 'search') {
       const term = String(query.get('q') || '').trim();
       const hits = [
-        ['Nightfall Market', '/result/1', 'escrow, vendor bonds, signed mirrors'],
+        ['Nightfall Market', '/result/1', 'escrow, seller bonds, signed mirrors'],
         ['The Hidden Wiki', '/result/2', 'the directory of directories'],
         ['WikiLeaks mirror', '/result/3', 'cablegate and the war logs'],
-        ['Torch archive', '/result/4', 'an index of an index, 2019 edition'],
-        ['Onion Forum', '/result/5', 'a board that has outlived three mirrors'],
-        ['Deep Leaks', '/result/6', 'documents with the names left in']
+        ['Open index archive', '/result/4', 'an index of an index, 2019 edition'],
+        ['Grey Area Forum', '/result/5', 'a board that has outlived three mirrors'],
+        ['Public records mirror', '/result/6', 'published filings and open data']
       ];
       return '<div class="hero"><h1>' + esc(d.brand) + '</h1><p>' + esc(d.kind.tagline) + '</p>' +
         '<form action="/" method="get" style="display:flex;gap:8px;margin-top:14px"><input name="q" value="' + esc(term) + '" placeholder="search the network"><button>Search</button></form>' +
@@ -291,7 +291,7 @@
     return '<div class="hero"><h1>' + esc(site.brand) + '</h1><p>' + esc(site.tagline || d.kind.tagline) + '</p>' +
       '<form action="/" method="get" style="display:flex;gap:8px;margin-top:12px"><input name="q" value="' + esc(String(query.get('q') || '')) + '" placeholder="search the archive"><button>Search</button></form></div>' +
       '<h2>Collections</h2><table><tr><th>Collection</th><th>Records</th><th>Updated</th></tr>' +
-      ['corporate filings', 'leaked mailboxes', 'camera indexes', 'registries', 'forum backups', 'invoices'].map((name, i) =>
+      ['corporate filings', 'public reports', 'maps & surveys', 'open registries', 'newsletters', 'invoices'].map((name, i) =>
         '<tr><td><a href="/collection/' + i + '">' + esc(name) + '</a></td><td class="muted">' + (1000 * (1 + b[i] % 90)) + '</td><td class="muted">' + ago(b, i) + '</td></tr>').join('') + '</table>';
   }
 
@@ -303,17 +303,17 @@
     }
     if (path === '/about') return frame(site, '<h1>About</h1><p class="muted">' + esc(d.brand) + ' has been up since ' + (2019 + b[3] % 6) + ', on ' + (1 + b[4] % 4) + ' mirrors, run by ' + (1 + b[5] % 3) + ' people who do not use their own handles in public.</p><p>We do not take advertising. We do not log. We will not answer a request from anyone who cannot sign with a key we already hold.</p>', { title: 'About' });
     if (path === '/rules') return frame(site, '<h1>Rules</h1><ol>' +
-      ['Escrow only. Finalise-early offers are removed, not argued about.', 'No listings of anything aimed at a child. That is the line and it does not move.', 'Vendor bonds are posted before a listing appears, and returned only after a clean month.', 'One account per vendor. A clone is banned on sight and named on the board.', 'Disputes are read by the moderators, in order, with the escrow record open.'].map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>', { title: 'Rules' });
+      ['Escrow only. Finalise-early offers are removed, not argued about.', 'Nothing illegal is listed, sold or requested here. That line does not move.', 'Seller bonds are posted before a listing appears, and returned only after a clean month.', 'One account per seller. A clone is banned on sight and named on the board.', 'Disputes are read by the moderators, in order, with the escrow record open.'].map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>', { title: 'Rules' });
     if (path === '/contact') return frame(site, '<h1>Contact</h1><p class="muted">Encrypt to the key at /pgp.txt. Unsigned mail is deleted unread.</p><form action="/contact" method="post"><label>From</label><input name="from" placeholder="your handle or key id"><label>Message</label><textarea name="body" rows="6" placeholder="signed message"></textarea><p><button>Send</button></p></form>', { title: 'Contact' });
     const item = /^\/item\/(\d+)$/.exec(path);
     if (item) {
       const i = Math.max(0, Math.min(site.items.length - 1, Number(item[1]) - 1));
       const it = site.items[i] || site.items[0];
-      return frame(site, '<h1>' + esc(it.name) + '</h1><p class="muted small">' + esc(it.cat) + ' · vendor ' + esc(it.vendor) + ' · ships ' + esc(it.ships) + '</p>' +
-        '<p class="muted">' + esc(d.kind.tagline) + ' Escrow holds the payment until you finalise; a missing delivery is refunded after 21 days.</p>' +
+      return frame(site, '<h1>' + esc(it.name) + '</h1><p class="muted small">' + esc(it.cat) + ' · seller ' + esc(it.vendor) + ' · ships ' + esc(it.ships) + '</p>' +
+        '<p class="muted">' + esc(d.kind.tagline) + ' Escrow holds the payment until you confirm delivery; a missing parcel is refunded after 21 days.</p>' +
         '<p><b style="font-size:20px">' + esc(it.coin.toFixed(3)) + ' XMR</b> <span class="muted">(' + money(it.price) + ')</span> · stock ' + (3 + b[2] % 40) + '</p>' +
         '<form action="/cart" method="post"><input type="hidden" name="id" value="' + (i + 1) + '"><p><button>Add to cart</button></p></form>' +
-        '<h2>Vendor</h2><table><tr><th>Bond</th><th>Joined</th><th>Sales</th><th>Rating</th><th>PGP</th></tr><tr><td>' + (2 + b[3] % 12) + '.' + (b[3] % 9) + ' XMR</td><td>' + (2021 + b[4] % 4) + '</td><td>' + (200 + b[5] % 8000) + '</td><td>★ ' + it.rating.toFixed(1) + '</td><td class="small">' + esc(hex(b, 4).toUpperCase()) + '…</td></tr></table>', { title: it.name });
+        '<h2>Seller</h2><table><tr><th>Bond</th><th>Joined</th><th>Sales</th><th>Rating</th><th>PGP</th></tr><tr><td>' + (2 + b[3] % 12) + '.' + (b[3] % 9) + ' XMR</td><td>' + (2021 + b[4] % 4) + '</td><td>' + (200 + b[5] % 8000) + '</td><td>★ ' + it.rating.toFixed(1) + '</td><td class="small">' + esc(hex(b, 4).toUpperCase()) + '…</td></tr></table>', { title: it.name });
     }
     const thread = /^\/thread\/(\d+)$/.exec(path);
     if (thread) {
@@ -323,8 +323,8 @@
         '<div class="card"><div class="small muted">' + esc(at(HANDLES, b[k + i])) + ' · ' + ago(b, k + i) + (k === 0 ? ' · original poster' : '') + '</div>' +
         '<p>' + esc([
           'Same question every few months. The answer has not changed: use a mirror that is signed, and check the signature.',
-          'Mine took nine days and the payout was held for two more. Not a scam, just slow.',
-          'If a vendor asks you to finalise early, that is the whole scam. Report it on the board.',
+          'Mine took nine days and the confirmation was held for two more. Slow, not a scam.',
+          'If a seller asks you to finalise early, that is the whole scam. Report it on the board.',
           'Works fine here. Rotate addresses between orders and stop reusing handles.'
         ][k]) + '</p></div>').join(''), { title: topic });
     }

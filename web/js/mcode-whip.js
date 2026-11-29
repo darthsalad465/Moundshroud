@@ -1,7 +1,10 @@
 // mcode /whip cursor: the mouse pointer becomes a whip (a Verlet rope hanging from a handle) that cracks with sound when its tip moves fast enough; a crack over the target box calls back.
 (() => {
-  const SEGMENTS = 20, LINK = 8.5, GRAVITY = 0.42, DAMPING = 0.986, ITERATIONS = 14;
-  const CRACK_SPEED = 2300, COOLDOWN = 260;      // tip speed in px/s that makes the popper break the sound barrier
+  /* One design drawn 1.8× bigger: the links, gravity, the crack speed, the grip and the flash all scale together, so the
+     whip hangs and cracks the way it did, only larger. */
+  const SCALE = 1.8;
+  const SEGMENTS = 20, LINK = 8.5 * SCALE, GRAVITY = 0.42 * SCALE, DAMPING = 0.986, ITERATIONS = 14;
+  const CRACK_SPEED = 2300 * SCALE, COOLDOWN = 260;   // tip speed in px/s that makes the popper break the sound barrier
   let canvas = null, ctx = null, style = null, timers = { raf: 0, timeout: 0 };
   let points = [], mouse = null, lastMouse = null, mouseVel = { x: 0, y: 0 }, flashes = [];
   let onCrack = null, target = null, lastCrack = 0, running = false, lastFrame = 0;
@@ -86,7 +89,12 @@
     const tip = points[points.length - 1];
     const tipSpeed = Math.hypot(tip.x - tip.px, tip.y - tip.py) * 60;
     const now = performance.now();
-    if (tipSpeed > CRACK_SPEED && now - lastCrack > COOLDOWN) {
+    /* The boom is the popper running on after the hand, not the hand dragging the rope about: while the pointer is still
+       being thrown the tip only keeps pace with it, and nothing cracks. The crack comes when the wave reaches the end and the
+       popper carries on by itself — the hand has stopped or slowed and the tip is still flying. */
+    if (now - (mouse.t || 0) > 60) mouseVel = { x: 0, y: 0 };      // the hand is being held still
+    const handSpeed = Math.hypot(mouseVel.x, mouseVel.y);
+    if (tipSpeed > CRACK_SPEED && handSpeed < CRACK_SPEED * 0.5 && now - lastCrack > COOLDOWN) {
       lastCrack = now;
       crackSound();
       flashes.push({ x: tip.x, y: tip.y, born: now });
@@ -106,17 +114,17 @@
     ctx.clearRect(view.left, view.top, view.width, view.height);
     if (!mouse || !points.length) return;
     // Handle: a leather grip ending at the pointer.
-    const hx = mouse.x + 12, hy = mouse.y + 26;
+    const hx = mouse.x + 12 * SCALE, hy = mouse.y + 26 * SCALE;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 7;
+    ctx.strokeStyle = '#3b2412'; ctx.lineWidth = 7 * SCALE;
     ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
-    ctx.strokeStyle = '#a0703c'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#a0703c'; ctx.lineWidth = 3 * SCALE;
     ctx.beginPath(); ctx.moveTo(hx - 1, hy - 2); ctx.lineTo(mouse.x + 1, mouse.y + 2); ctx.stroke();
     // Thong: thick near the handle, thin at the popper.
     for (let i = 0; i < SEGMENTS; i++) {
       const a = points[i], b = points[i + 1];
       ctx.strokeStyle = i < SEGMENTS - 2 ? '#7a4a22' : '#e9d8b4';
-      ctx.lineWidth = Math.max(1, 4.2 - i * 0.18);
+      ctx.lineWidth = Math.max(1.6, (4.2 - i * 0.18) * SCALE);
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
     }
     const now = performance.now();
@@ -124,8 +132,8 @@
     for (const f of flashes) {
       const t = (now - f.born) / 220;
       ctx.strokeStyle = 'rgba(255,214,120,' + (1 - t) + ')';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(f.x, f.y, 6 + t * 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 2 * SCALE;
+      ctx.beginPath(); ctx.arc(f.x, f.y, (6 + t * 26) * SCALE, 0, Math.PI * 2); ctx.stroke();
     }
   }
 

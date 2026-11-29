@@ -346,7 +346,7 @@
     byKey.app.chapters.push(chapter('code-start', '💻', 'The Code playground in one page', [
       '<p>The Code playground runs programs offline, in a sandbox on this page. There are ' + langs.length + ' languages in the menu, and each one either runs here or says exactly why it cannot.</p>',
       '<ul>',
-      '<li><b>Runs in the app:</b> Python (Pyodide, with numpy, pandas and matplotlib), JavaScript, HTML and CSS, SQL, Scratch and Binary &amp; Hex.</li>',
+      '<li><b>Runs in the app:</b> Python (Pyodide, with numpy, pandas, matplotlib and scipy), JavaScript, HTML and CSS, SQL, Scratch and Binary &amp; Hex.</li>',
       '<li><b>Built-in interpreters:</b> Scheme, Prolog, Forth, BASIC and a cabinet of esoteric languages, all written for this app.</li>',
       '<li><b>Native languages:</b> C, C++, Rust, Java, C#, Go and the rest are refused in this build, because running them would mean running them on your PC.</li>',
       '</ul>',
@@ -369,7 +369,7 @@
     byKey.app.chapters.push(chapter('code-questions', '💬', 'Questions about the code playground', [
       '<h4>“Why did my program print nothing?”</h4><p>Either it printed nothing, or it stopped before reaching the print. Read the error under the output; a program that only defines functions produces no output at all.</p>',
       '<h4>“Why does it stop after 60 seconds?”</h4><p>Python runs have a 60-second limit and JavaScript 20 seconds, so an endless loop always ends. Python animations stop at their frame limit and show the frames they drew.</p>',
-      '<h4>“Can I install a library?”</h4><p>Python ships numpy, pandas, matplotlib, pillow, pygame and turtle offline. Other packages would have to be downloaded, and the sandbox has no network, so an import of anything else says it could not be loaded.</p>',
+      '<h4>“Can I install a library?”</h4><p>Python ships numpy, pandas, matplotlib, scipy, pillow, pygame and turtle offline. Other packages would have to be downloaded, and the sandbox has no network, so an import of anything else says it could not be loaded.</p>',
       '<h4>“Can my program open a file on this PC?”</h4><p>No. Python sees <code>/data</code> (the files attached to the run) and the sandbox’s own folder; JavaScript sees nothing of your disk. Use the Input box or paste the text in.</p>',
       '<h4>“Can it use the internet?”</h4><p>No. The worker has no network, no WebSocket and no way to load another script. That is the promise that makes it safe to run a stranger’s code here.</p>',
       '<h4>“Why does <code>input()</code> not work?”</h4><p>There is no keyboard inside the sandbox. Put the values in the code, or use the terminal’s Python shell, which can be given input.</p>',

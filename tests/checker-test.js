@@ -16,7 +16,7 @@ const run = (args, o = {}) => new Promise(res => {
   const finish = (code, why) => { if (done) return; done = true; clearTimeout(guard); clearTimeout(settle); res({ code, out, ms: Date.now() - t0, pid: p.pid, why }); };
   let settle = null;
   p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
-  const guard = setTimeout(() => { try { p.kill(); } catch (e) { } settle = setTimeout(() => finish(null, 'no exit'), 3000); }, o.limit || 60000);
+  const guard = setTimeout(() => { try { p.kill(); } catch (e) { } settle = setTimeout(() => finish(null, 'no exit'), 3000); }, o.limit || 90000);
   p.on('close', code => finish(code));
   p.on('error', e => finish(null, e.message));
   if (o.onStart) o.onStart(p);
@@ -113,7 +113,7 @@ module.exports = async ok => {
     }
   }
 
-  /* real pages in Edge, side by side: each run has its own Edge, port and temp profile */
+  /* Keep only a small number of Edge profiles open at once. Their startup and shutdown both compete for disk and process queries. */
   const spaced = fs.mkdtempSync(path.join(os.tmpdir(), 'ms check page ')), sub = path.join(spaced, 'my game');
   fs.mkdirSync(sub); fs.copyFileSync(path.join(PAGES, 'good.html'), path.join(sub, 'my page.html'));
   /* the kill test gets a temp folder of its own, so other runs' profiles cannot blur what it left behind */
@@ -155,18 +155,23 @@ module.exports = async ok => {
 
   let good, dead, throws, dialog, spaces, served, animDead, animGood, spy, killed, loop, nav;
   try {
-    let navRuns;
-    [good, dead, throws, dialog, spaces, served, animDead, animGood, spy, killed, navRuns] = await Promise.all([
-      run(['good.html']), run(['dead-button.html']), run(['throws.html']), null,
-      run([path.join('my game', 'my page.html')], { cwd: spaced }), run(['good.html', '--serve', '.']),
-      run(['animated-dead.html']), run(['animated-good.html']), spyRun(), null,
-      Promise.all(['nav-missing', 'nav-external', 'nav-same-page-reload', 'nav-other-local-page', 'link-missing', 'blank', 'keyboard-canvas', 'anim-doc-listener'].map(n => run([n + '.html']).then(r => [n, r])))
-    ]);
-    nav = Object.fromEntries(navRuns);
-    /* the timed runs go after the crowd: the dialog run (under 15 s) beside the kill run, then the 3 s loop run alone */
-    [dialog, killed] = await Promise.all([run(['dialog.html']), killRun()]);
-    /* the loop run has a 3 s budget that includes starting Edge, so it runs alone */
-    loop = await run(['loop.html', '--timeout', '3000']);
+    const pages = ['nav-missing', 'nav-external', 'nav-same-page-reload', 'nav-other-local-page', 'link-missing', 'blank', 'keyboard-canvas', 'anim-doc-listener'];
+    const jobs = [
+      () => run(['good.html']), () => run(['dead-button.html']), () => run(['throws.html']),
+      () => run([path.join('my game', 'my page.html')], { cwd: spaced }), () => run(['good.html', '--serve', '.']),
+      () => run(['animated-dead.html']), () => run(['animated-good.html']),
+      ...pages.map(name => () => run([name + '.html']).then(result => [name, result]))
+    ];
+    const results = [];
+    for (const job of jobs) results.push(await job());
+    const navigation = results.splice(7);
+    [good, dead, throws, spaces, served, animDead, animGood] = results;
+    nav = Object.fromEntries(navigation);
+    spy = await spyRun();
+    dialog = await run(['dialog.html']);
+    killed = await killRun();
+    /* Allow Edge to start. The checker still gives the click its short per-control deadline. */
+    loop = await run(['loop.html', '--timeout', '15000']);
   } finally { fs.rmSync(spaced, { recursive: true, force: true }); }
   reportRefusals(await refusals);
 
@@ -177,7 +182,9 @@ module.exports = async ok => {
   ok('checker: a button with no handler fails and is named', dead.code === 1 && /FAIL\s+button "New Game": no click handler/.test(dead.out) && /VERDICT: FAIL/.test(dead.out) && !/VERDICT: PASS/.test(dead.out), dead.code + ' ' + short(dead.out));
   ok('checker: a thrown error is reported with its message', throws.code === 1 && /startGame is not defined/.test(throws.out) && /line \d+/.test(throws.out), throws.code + ' ' + short(throws.out));
   ok('checker: confirm and alert dialogs do not hang it', dialog.code === 0 && dialog.ms < 15000, dialog.code + ' in ' + dialog.ms + ' ms ' + short(dialog.out));
-  ok('checker: an endless loop ends at the timeout', loop.code === 1 && loop.ms < 12000 && /VERDICT: FAIL/.test(loop.out), loop.code + ' in ' + loop.ms + ' ms ' + short(loop.out));
+  ok('checker: an endless loop hits the click deadline after the page loads', loop.code === 1 &&
+    /FAIL\s+button "Spin": did not finish within/.test(loop.out) && /VERDICT: FAIL/.test(loop.out),
+    loop.code + ' in ' + loop.ms + ' ms ' + short(loop.out));
   ok('checker: a path with spaces works', spaces.code === 0 && /VERDICT: PASS/.test(spaces.out), spaces.code + ' ' + short(spaces.out));
   ok('checker: --serve hosts the folder on 127.0.0.1', served.code === 0 && /http:\/\/127\.0\.0\.1:\d+\/good\.html/.test(served.out), served.code + ' ' + short(served.out));
   ok('checker: an animated page with a dead New Game fails', animDead.code === 1 && /FAIL\s+button "New Game": no click handler/.test(animDead.out) && /animated yes/.test(animDead.out) && !/VERDICT: PASS/.test(animDead.out), animDead.code + ' ' + short(animDead.out));
@@ -204,9 +211,15 @@ module.exports = async ok => {
 
   /* Edge can still be closing a moment after its page check reported: give it a few seconds before calling it left behind */
   let stray = [], leftProfiles = [];
+  const profilePrefix = path.join(os.tmpdir(), PREFIX);
+  const isNewProfile = command => {
+    const start = command.toLowerCase().indexOf(profilePrefix.toLowerCase());
+    const name = start < 0 ? '' : command.slice(start + profilePrefix.length).match(/^[a-z0-9]{6}(?![a-z0-9])/i)?.[0];
+    return !!name && !profilesBefore.has(PREFIX + name);
+  };
   for (let i = 0; i < 16; i++) {
-    stray = edges().filter(e => e.cmd.includes(PREFIX));
     leftProfiles = tempProfiles().filter(n => !profilesBefore.has(n));
+    stray = edges().filter(e => !before.has(e.pid) && isNewProfile(e.cmd));
     if (!stray.length && !leftProfiles.length) break;
     await new Promise(res => setTimeout(res, 500));
   }

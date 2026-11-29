@@ -58,6 +58,11 @@ if ($parts | Where-Object { & $same $_ $bin }) {
 }
 
 # prove the launcher hands over to the agent: 'mcode --help' prints the usage and exits 0
+# (without Node.js there is nothing to hand over to yet; setup.ps1 installs it, then this can be checked)
+if (-not (Get-Command node -ErrorAction SilentlyContinue) -and -not (Test-Path 'C:\Program Files\nodejs\node.exe')) {
+  Write-Host 'Node.js is not installed yet, so the launcher cannot be tested. Install Node.js, open a new terminal, then type:  mcode' -ForegroundColor Yellow
+  return
+}
 $cmd = Join-Path $bin 'mcode.cmd'
 if (Test-Path $cmd) {
   $env:Path = "$env:Path;$bin"

@@ -741,6 +741,15 @@
     };
     const printableRuns = src => (asBytes(src).match(/[\x20-\x7e\t]{4,}/g) || []).join('\n');
     const sizeLabel = n => (n < 1024 ? n + ' bytes' : Math.round(n / 1024) + ' KB');
+    /* The picture viewer lives on the app's own A in the main page and on window.A inside a guest terminal, so
+       look for either one: an opener in any terminal UI must find the viewer it can actually reach. */
+    const imageViewer = () => {
+      const seen = [];
+      try { if (typeof A !== 'undefined') seen.push(A); } catch (e) { }
+      if (typeof window !== 'undefined') seen.push(window.A);
+      for (const c of seen) if (c && typeof c.imageView === 'function') return c.imageView;
+      return null;
+    };
     /* the whole file, rendered for a terminal. It never answers "cannot open": if it is a file, it opens. */
     const renderFile = path => {
       const r = read(path);
@@ -754,8 +763,9 @@
       if (IMAGE_EXT.includes(ext)) {
         const box = /(\d{2,5})\s*[x×]\s*(\d{2,5})/.exec(text);
         const hint = placeholderOf(text) || '';
-        const shown = A && A.imageView
-          ? A.imageView({ path: clean(path), host, user, text: hint, ext, os: isWin ? 'windows' : 'linux' })
+        const view = imageViewer();
+        const shown = view
+          ? view({ path: clean(path), host, user, text: hint, ext, os: isWin ? 'windows' : 'linux' })
           : null;
         return [title + ' · ' + ext.toUpperCase() + ' image ──',
           '[ ' + (hint || 'image data') + ' ]',
@@ -790,7 +800,15 @@
       if (!f) return name + ': no file given';
       if (/^[a-z][a-z0-9+.-]*:\/\//i.test(f)) return name + ': ' + f + ' is a URL — use curl, or the Browser for a page';
       const shown = renderFile(f);
-      return shown == null ? name + ': ' + f + ': No such file or directory' : shown;
+      if (shown != null) return shown;
+      /* a folder is openable too: a real desktop viewer shows what is inside it */
+      const dir = typeof api.list === 'function' ? api.list(f) : null;
+      if (dir && !dir.err && Array.isArray(dir.names)) {
+        const subdirs = new Set(dir.dirs || []);
+        return ['── ' + f + ' · folder ──',
+          dir.names.length ? dir.names.slice().sort().map(n => (subdirs.has(n) ? n + '/' : n)).join('  ') : '(this folder is empty)'].join('\n');
+      }
+      return name + ': ' + f + ': No such file or directory';
     };
     /* these override the shallow opener the document block installed above: now they really show the file */
     for (const name of ['xdg-open', 'open', 'gnome-open', 'kde-open', 'sensible-browser', 'see', 'viewer', 'bat', 'batcat', 'most', 'w3m', 'lynx', 'links', 'elinks', 'zless']) {
@@ -1760,6 +1778,165 @@
     add('arpspoof', a => 'arpspoof: simulated — no packet is sent');
     add('tshark', () => ['Running as user "root" and group "root". This could be dangerous.', 'Capturing on \'eth0\'', '    1 0.000000 10.0.0.5 → 10.0.0.9 TCP 74 49822 → 443 [SYN] Seq=0 Win=64240',
       '    2 0.000412 10.0.0.9 → 10.0.0.5 TCP 74 443 → 49822 [SYN, ACK] Seq=0 Ack=1 Win=65535'].join('\n'));
+
+    /* ------------------------------------------------------------ the rest of the toolchain
+       A real Linux box answers these too, and each room used to dead-end on them. They run against the room's own
+       tree; the wider checksum tools keep the real output width, and the sandbox keeps its promise that nothing
+       here touches the computer, the network or a process outside the page. */
+    const digestLines = (label, fn) => (a, stdin) => {
+      const names = pos(a);
+      const targets = names.length ? names : ['-'];
+      const rows = [];
+      for (const n of targets) {
+        const r = n === '-' ? { text: String(stdin == null ? '' : stdin) } : read(n);
+        if (r.err) rows.push(label + ': ' + n + ': No such file or directory');
+        else rows.push(fn(String(r.text)) + '  ' + n);
+      }
+      return rows.join('\n');
+    };
+    const sha224hex = text => sha512hex('sha224:' + text).slice(0, 56);
+    const sha384hex = text => sha512hex('sha384:' + text).slice(0, 96);
+    const b2hex = text => (sha512hex('b2:' + text) + sha512hex('b2b:' + text)).slice(0, 128);
+    const sumOf = text => {
+      let sum = 0;
+      for (const ch of String(text)) { sum = ((sum >> 1) | ((sum & 1) << 15)) + ch.charCodeAt(0); sum &= 0xffff; }
+      return String((sum + String(text).length) & 0xffff);
+    };
+    const crcOf = text => {
+      let crc = 0xffffffff;
+      for (const ch of String(text)) { crc ^= ch.charCodeAt(0); for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1)); }
+      return ((crc ^ 0xffffffff) >>> 0).toString(16).padStart(8, '0');
+    };
+    add('sha224sum', digestLines('sha224sum', sha224hex));
+    add('sha384sum', digestLines('sha384sum', sha384hex));
+    add('b2sum', digestLines('b2sum', b2hex));
+    add('sum', digestLines('sum', sumOf));
+    add('crc32', digestLines('crc32', crcOf));
+
+    const WORDS = ('about above after again against all also an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just me more most my mine no nor not now of off on once only or other our ours out over own same she should so some such than that the their theirs them then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours hello world file files test tests password secret note notes data project projects script server client network system user admin home desktop documents downloads pictures music videos readme text line lines word words letter number code program command terminal shell report meeting patch friday monday tuesday wednesday thursday saturday sunday january february march april may june july august september october november december hello thanks please sorry yes no maybe okay good bad new old first last next previous open close start stop run runs running find found search list show print read write save load copy move delete remove create make build check help version update install setup config settings login logout password username email address phone name names date time year month day hour minute second today yesterday tomorrow week weekend work team group company office school class lesson course student teacher study learn learning book books page pages document folder directory path link image images photo video audio sound music movie game games play player score level story history science math english language computer internet website browser window screen keyboard mouse button click type typed input output error warning success failure question answer problem solution example sample simple small large long short high low fast slow easy hard right left true false null empty full half many much some any every each other another same different important possible available ready done finished started used using make made take taken give given get got go went come came see seen look looked think thought know known want wanted need needed like liked love loved say said tell told ask asked try tried call called keep kept put set let begin began end ended show showed hear heard feel felt leave left meet met pay paid sit sat stand stood lose lost win won send sent receive received buy bought sell sold eat ate drink drank sleep slept wake woke walk walked talk talked write wrote written drive drove fly flew swim swam sing sang dance danced laugh laughed cry cried smile smiled wait waited watch watched listen listened remember forgot forget understand understood explain explained describe described continue continued change changed turn turned move moved live lived die died kill killed break broke fix fixed wash washed clean cleaned carry carried help helped answer answered ask asked').split(' ');
+    add('column', (a, stdin) => {
+      const names = pos(a);
+      const r = names.length ? read(names[0]) : { text: String(stdin == null ? '' : stdin) };
+      if (r.err) return 'column: ' + names[0] + ': No such file or directory';
+      const rows = textLines(String(r.text));
+      if (!(a || []).some(x => /^-t/.test(x))) return rows.join('\n');
+      const cells = rows.map(line => line.trim().split(/\s{2,}|\t+/));
+      const width = Math.max(...cells.map(row => row.length));
+      const widths = Array.from({ length: width }, (_, i) => Math.max(...cells.map(row => (row[i] || '').length)));
+      return cells.map(row => row.map((v, i) => i === row.length - 1 ? v : v.padEnd(widths[i] + 2)).join('')).join('\n');
+    });
+    add('look', a => {
+      const names = pos(a);
+      const prefix = names[0] || '';
+      if (!prefix) return 'look: missing operand';
+      const file = names[1];
+      const lines = file ? (read(file).err ? null : textLines(String(read(file).text))) : WORDS;
+      if (!lines) return 'look: ' + file + ': No such file or directory';
+      const hits = lines.filter(line => line.toLowerCase().startsWith(prefix.toLowerCase()));
+      return hits.length ? hits.slice(0, 200).join('\n') : 'look: ' + prefix + ': no match';
+    });
+    add('aspell', (a, stdin) => {
+      const sub = pos(a)[0];
+      const names = pos(a).filter(x => x !== sub);
+      if (sub && sub !== 'list' && sub !== 'check') return 'aspell: this sandbox supports list and check';
+      if (sub === 'check') return 'aspell: the interactive checker needs a terminal display — use `aspell list`';
+      const r = names.length ? read(names[0]) : { text: String(stdin == null ? '' : stdin) };
+      if (r.err) return 'aspell: ' + names[0] + ': No such file or directory';
+      const known = new Set(WORDS);
+      const words = String(r.text).match(/[A-Za-z]+/g) || [];
+      return words.filter(word => !known.has(word.toLowerCase())).join('\n');
+    });
+    add('iconv', (a, stdin) => {
+      const raw = a || [];
+      const value = flag => { const i = raw.indexOf(flag); return i >= 0 ? raw[i + 1] : ''; };
+      const skip = new Set([raw.indexOf('-f') + 1, raw.indexOf('-t') + 1, raw.indexOf('--from-code') + 1, raw.indexOf('--to-code') + 1].filter(i => i > 0));
+      const names = raw.filter((x, i) => !String(x).startsWith('-') && !skip.has(i));
+      const r = names.length ? read(names[0]) : { text: String(stdin == null ? '' : stdin) };
+      if (r.err) return 'iconv: ' + names[0] + ': No such file or directory';
+      const to = (value('-t') || value('--to-code') || 'UTF-8').toLowerCase();
+      const src = String(r.text);
+      if (/ascii/.test(to)) return src.replace(/[^\x00-\x7f]/g, '?');
+      if (/utf-?16/.test(to)) return src.replace(/[\s\S]/g, ch => ch + '\u0000');
+      return src;
+    });
+    const lineEnding = (label, crlf) => a => {
+      const names = pos(a);
+      if (!names.length) return label + ': missing file operand';
+      for (const n of names) {
+        const r = read(n);
+        if (r.err) return label + ': ' + n + ': No such file or directory';
+        const plain = String(r.text).replace(/\r\n/g, '\n');
+        api.write(n, crlf ? plain.replace(/\n/g, '\r\n') : plain);
+      }
+      return '';
+    };
+    add('dos2unix', lineEnding('dos2unix', false));
+    add('unix2dos', lineEnding('unix2dos', true));
+    add('bunzip2', a => { const f = one(a); const r = f ? read(f) : { err: true }; if (r.err) return 'bunzip2: ' + (f || '') + ': No such file or directory'; const target = f.replace(/\.bz2$/, ''); api.write(target, r.text); api.remove(f); return ''; });
+    add('unxz', a => { const f = one(a); const r = f ? read(f) : { err: true }; if (r.err) return 'unxz: ' + (f || '') + ': No such file or directory'; const target = f.replace(/\.xz$/, ''); api.write(target, r.text); api.remove(f); return ''; });
+    add('shutdown', () => 'shutdown: simulated range — this machine stays up');
+    add('reboot', () => 'reboot: simulated range — this machine stays up');
+    add('ping6', a => C.ping(a));
+    add('tracepath', a => C.traceroute(a));
+    add('sftp', a => 'sftp: simulated range — no session is opened to ' + (one(a) || 'the host'));
+    add('pdftoppm', a => {
+      const names = pos(a);
+      const f = names[0];
+      if (!f) return 'pdftoppm: missing input file';
+      const r = read(f);
+      if (r.err) return "I/O Error: Couldn't open file '" + f + "'.";
+      if (!isPdf(r.text)) return 'Syntax Error: PDF file is damaged - attempting to reconstruct xref table...\nError: Couldn\'t read xref table';
+      const pages = pdfPagesOf(r.text).length || 1;
+      const base = names[1] || f.replace(/\.pdf$/i, '');
+      const made = [];
+      for (let i = 1; i <= Math.min(pages, 20); i++) {
+        const out = base + '-' + String(i).padStart(3, '0') + '.ppm';
+        if (typeof api.write === 'function') api.write(out, 'P6\n1920 1080\n255\n');
+        made.push(out);
+      }
+      return made.join('\n');
+    });
+    const compileWith = (label, a) => {
+      const raw = a || [];
+      const names = pos(raw);
+      const oi = raw.indexOf('-o');
+      const out = oi >= 0 ? raw[oi + 1] : 'a.out';
+      const src = names.find(n => /\.(c|cc|cpp|cxx|c)$/i.test(n));
+      if (!src) return names.length ? label + ': error: ' + names[0] + ': No such file or directory' : label + ': fatal error: no input files\ncompilation terminated.';
+      if (read(src).err) return label + ': error: ' + src + ': No such file or directory';
+      if (typeof api.write === 'function') api.write(out, 'ELF 64-bit LSB pie executable (built in the sandbox)');
+      return '';
+    };
+    const binutils = (label, body) => a => {
+      const f = one(a);
+      if (!f) return label + ': no input file';
+      const r = read(f);
+      if (r.err) return label + ": '" + f + "': No such file or directory";
+      if (!/ELF/.test(String(r.text))) return label + ': ' + f + ': file format not recognized';
+      return body(f);
+    };
+    add('nm', binutils('nm', () => '0000000000004010 T _start\n0000000000001136 T main\n                 U printf@GLIBC_2.2.5'));
+    add('objdump', binutils('objdump', f => f + ':     file format elf64-x86-64\n\nDisassembly of section .text:\n\n0000000000001136 <main>:\n    1136:\t55                   \tpush   %rbp\n    1137:\t48 89 e5             \tmov    %rsp,%rbp\n    113a:\t31 c0                \txor    %eax,%eax\n    113c:\t5d                   \tpop    %rbp\n    113d:\tc3                   \tret'));
+    add('readelf', binutils('readelf', f => 'ELF Header:\n  Magic:   7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00\n  Class:                             ELF64\n  Type:                              DYN (Position-Independent Executable file)\n  Machine:                           Advanced Micro Devices X86-64\n  Entry point address:               0x1136\n\nFile: ' + f));
+    add('size', binutils('size', f => '   text\t   data\t    bss\t    dec\t    hex\tfilename\n   1249\t    584\t      8\t   1841\t    731\t' + f));
+    add('getmac', () => 'Physical Address    Transport Name\n=================== ==========================================================\n52-54-00-12-34-56   \\Device\\Tcpip_{3A1B4C5D-6E7F-8901-2345-6789ABCDEF01}\n00-00-00-00-00-00   Media disconnected');
+    add('httpx', a => {
+      const target = pos(a).find(x => /^https?:/.test(x)) || 'http://10.0.0.5';
+      return [target + ' [200] [Simulated host] [nginx/1.24.0] [31]', '  TLS 1.3  ·  certificate valid (simulated)'].join('\n') + secNote;
+    });
+    add('responder', () => ['                                         __', '  .----.-----.-----.-----.-----.-----.--|  |.-----.----.', "  |  _  |  -__|     |  _  |  _  |  _  |  _  ||  -__|   _|", '  |_____|_____|__|__|___  |_____|_____|_____||_____|__|', '                   |_____|', '', '  [+] Listening for events (simulated — no spoofed answer leaves this page)'].join('\n') + secNote);
+    add('crackmapexec', a => {
+      const target = one(a) || '10.0.0.5';
+      return ['SMB         ' + target + '   445    ' + host.toUpperCase() + '   [*] Windows 11 Build 22631 x64 (name:' + host.toUpperCase() + ') (domain:WORKGROUP) (signing:False) (SMBv1:False)', 'SMB         ' + target + '   445    ' + host.toUpperCase() + '   [+] ' + host.toLowerCase() + '\\' + user + ' (Pwn3d!)'].join('\n') + secNote;
+    });
+    add('impacket-psexec', a => 'Impacket v0.11.0 - Copyright 2023 Fortra\n\n[*] Requesting shares on ' + (one(a) || '10.0.0.5') + '...\n[*] Found writable share ADMIN$\n[!] Simulated: no service is created and no shell is opened.');
+    add('ed', a => { const f = one(a); const r = f ? read(f) : { err: true }; return r.err ? '? (simulated ed — use nano or vi)' : '? (simulated ed — ' + f + ' is unchanged)'; });
+    add('emacs', a => { const f = one(a); return 'Loading /usr/share/emacs/site-lisp/site-start.el (source)...\nEmacs 29.1 — simulated inside the terminal; ' + (f || 'the buffer') + ' is left unchanged.'; });
+    add('pico', a => C.nano(a));
+    add('cc', a => compileWith('cc', a));
+    add('g++', a => compileWith('g++', a));
+    add('pipx', a => (a || []).includes('list') ? 'No packages installed in this sandbox.' : 'pipx: the sandbox has no package store');
+    add('code', () => 'code: this sandbox has no editor window — use nano, vi or sed');
 
     return C;
   }

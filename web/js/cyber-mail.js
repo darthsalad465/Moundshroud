@@ -789,6 +789,7 @@
     const loop = setInterval(deliver, 17000 + Math.random() * 11000);
     return () => {
       alive = false;
+      uiSyncListeners.delete(onMissionSync);
       clearInterval(loop);
       clearTimeout(saveTimer);
       timers.forEach(clearTimeout);
@@ -797,5 +798,14 @@
     };
   }
 
-  A.cyberMail = { app, categories: () => CATEGORIES.slice(), categoryOf };
+  A.cyberMail = {
+    app,
+    categories: () => CATEGORIES.slice(),
+    categoryOf,
+    missionForSite: buildMission,
+    createMissionMail,
+    missions: () => Object.values(missionRegistry),
+    completeMission,
+    hookWebActions
+  };
 })();

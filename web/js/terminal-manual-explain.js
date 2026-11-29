@@ -599,6 +599,16 @@
       tar: { does: 'Reads many files and writes one archive, or reads one archive and writes the files back. Compression is a separate step it can run for you.', works: 'The letters travel together: c creates, x extracts, t lists, f names the archive file, and z or J add gzip or xz. Extraction overwrites same-named files in the current directory, so list an archive with -tf before unpacking an unfamiliar one.' },
       base64: { does: 'Rewrites bytes as printable Base64 text, or turns Base64 text back into the bytes it stands for. It is an encoding, not encryption, and anyone can reverse it.', works: 'Every three bytes become four characters, so length grows by about a third and a trailing = marks padding. Decoding text that is not valid Base64 fails with an error; that failure is a useful clue that something else was layered on top.' }
     },
+    zsh: {
+      brew: { does: 'Manages Homebrew command-line packages and services on macOS inside /opt/homebrew.', works: 'brew list shows installed formulae, brew search looks up packages, brew install pours a formula into Cellar, and brew doctor checks your setup.' },
+      sw_vers: { does: 'Prints the macOS product name, release version, and Darwin build number.', works: 'With no flags it prints all three lines; pass -productVersion to get just the version number for scripts.' },
+      pbcopy: { does: 'Reads piped output and places it onto the macOS clipboard.', works: 'It prints nothing of its own; run pbpaste afterwards to print the copied text or pipe it into another command.' },
+      pbpaste: { does: 'Prints the current macOS clipboard contents to standard output.', works: 'Combine with pipes such as pbpaste | wc -l or pbpaste > clip.txt to save or inspect copied text.' },
+      setopt: { does: 'Lists enabled Zsh shell options or turns new options on for the current session.', works: 'Zsh option names ignore case and underscores, so extendedglob and EXTENDED_GLOB mean the same thing. Use unsetopt to switch an option off.' },
+      print: { does: 'Zsh’s native output builtin, cleaner and more predictable than echo.', works: '-l puts each argument on its own line, -n omits the trailing newline, -r prints raw backslashes, and -P expands prompt escapes such as %n (user), %m (host), and %~ (directory).' },
+      whence: { does: 'Shows how Zsh will interpret a command name before running it.', works: 'Use -v for a full sentence, -w for the category (alias, builtin, command), or -p to force a PATH lookup ignoring aliases and builtins.' },
+      mdfind: { does: 'Runs a macOS Spotlight query from the terminal across file names and contents.', works: 'Pass -name to match file names only, or -onlyin DIR to restrict the search to one directory.' }
+    },
     powershell: {
       'get-childitem': { does: 'Asks a provider for the items inside a location and returns them as objects, not text. That is why you can sort, filter and select them without parsing.', works: 'The filesystem is only one provider; the registry and certificate stores answer the same command. -Force reveals hidden items, -Recurse descends, and -Filter is applied by the provider while -Include is applied afterwards, which is why -Filter is faster.' },
       'get-content': { does: 'Opens a file and hands its lines to the pipeline one at a time. The file is read, never changed.', works: 'Because lines arrive as separate objects, piping into Where-Object or Select-String works line by line. -Raw returns the whole file as one string instead, which is what you want before a regex that must match across newlines.' },
@@ -682,6 +692,14 @@
       ['SHELL & SCRIPTING', has(['echo', 'printf', 'read', 'test', 'true', 'false', 'set', 'unset', 'export', 'local', 'declare', 'readonly', 'alias', 'unalias', 'type', 'command', 'builtin', 'hash', 'shift', 'trap', 'eval', 'source', 'exec', 'help', 'history', 'fc', 'shopt', 'let', 'mapfile', 'readarray', 'getopts', 'caller', 'select', 'coproc', 'times', 'enable', 'return', 'break', 'continue'])],
       ['SHELL DISPLAY & SESSION', has(['clear', 'reset', 'tty', 'stty', 'tput', 'script', 'wall', 'write', 'mesg', 'exit', 'logout', 'screen', 'tmux'])]
     ],
+    zsh: [
+      ['MACOS & HOMEBREW TOOLS', has(['brew', 'sw_vers', 'pbcopy', 'pbpaste', 'open', 'mdfind', 'mdls', 'defaults', 'launchctl', 'diskutil', 'sysctl', 'system_profiler', 'scutil', 'networksetup', 'pmset', 'caffeinate', 'say', 'osascript', 'shasum', 'md5', 'vm_stat', 'plutil', 'codesign', 'xcode-select', 'softwareupdate', 'dscl', 'dscacheutil', 'pkgutil', 'hdiutil', 'screencapture', 'ditto', 'xattr', 'chflags', 'sips', 'textutil', 'afplay', 'csrutil', 'spctl', 'tmutil', 'nvram', 'dot_clean'])],
+      ['ZSH BUILTINS & OPTIONS', has(['setopt', 'unsetopt', 'print', 'whence', 'autoload', 'compinit', 'zstyle', 'zmodload', 'rehash', 'dirs', 'pushd', 'popd', 'fc', 'typeset', 'emulate', 'vared', 'bindkey', 'zsh'])],
+      ['FILE PERMISSIONS & OWNERS', has(['chmod', 'chown', 'chgrp', 'umask', 'stat', 'install'])],
+      ['PROCESSES & JOBS', has(['ps', 'top', 'htop', 'pgrep', 'pkill', 'kill', 'killall', 'jobs', 'bg', 'fg', 'nohup', 'watch', 'pstree', 'pidof', 'nice', 'renice', 'lsof', 'time', 'timeout', 'wait', 'sleep', 'crontab'])],
+      ['NETWORK & REMOTE', has(['curl', 'wget', 'ping', 'ssh', 'scp', 'sftp', 'rsync', 'ftp', 'telnet', 'nc', 'ncat', 'nmap', 'ss', 'netstat', 'ip', 'ifconfig', 'route', 'arp', 'dig', 'nslookup', 'host', 'whois', 'traceroute', 'openssl'])],
+      ['SHELL & SCRIPTING', has(['echo', 'printf', 'read', 'test', 'true', 'false', 'set', 'unset', 'export', 'local', 'declare', 'alias', 'unalias', 'type', 'eval', 'source', 'exec', 'help', 'history', 'let', 'return', 'break', 'continue'])]
+    ],
     powershell: [
       ['LOCAL ACCOUNTS & PERMISSIONS', has(['get-localuser', 'get-localgroup', 'get-acl', 'get-smbShare', 'get-smbsession', 'gpresult', 'gpupdate'])],
       ['DISKS & VOLUMES', has(['get-disk', 'get-partition', 'get-volume', 'get-physicaldisk', 'get-printer', 'get-hotfix', 'get-windowsfeature'])],
@@ -724,6 +742,7 @@
   };
   const order = {
     bash: ['Getting started', 'FILES & NAVIGATION', 'TEXT & PIPELINE WRANGLING', 'ENCODING, HASHING & ARCHIVES', 'FILE PERMISSIONS & OWNERS', 'PROCESSES & JOBS', 'USERS & PERMISSIONS', 'DISKS & STORAGE', 'NETWORK & REMOTE', 'SYSTEM INFORMATION', 'SOFTWARE & BUILDS', 'DOCUMENTS & MEDIA', 'EDITORS & PAGERS', 'SHELL & SCRIPTING', 'SHELL DISPLAY & SESSION', 'SYSTEM, ENV & NETWORKING', 'OFFLINE SECURITY TOOLS', 'SHELL SYNTAX', 'Current exercise', 'Sandbox examples', 'Command reference', 'Every command in this shell', 'Options and switches', 'Help Terminal'],
+    zsh: ['Getting started', 'MACOS & HOMEBREW TOOLS', 'ZSH BUILTINS & OPTIONS', 'FILES & NAVIGATION', 'TEXT & PIPELINE WRANGLING', 'ENCODING, HASHING & ARCHIVES', 'FILE PERMISSIONS & OWNERS', 'PROCESSES & JOBS', 'NETWORK & REMOTE', 'SHELL & SCRIPTING', 'SYSTEM, ENV & NETWORKING', 'SHELL SYNTAX', 'Current exercise', 'Sandbox examples', 'Command reference', 'Every command in this shell', 'Options and switches', 'Help Terminal'],
     powershell: ['Getting started', 'NAVIGATION & FILES', 'OBJECT PIPELINE', 'SYSTEM, SERVICES & NETWORKING', 'NETWORKING & WEB', 'DISKS & VOLUMES', 'LOCAL ACCOUNTS & PERMISSIONS', 'Current exercise', 'Sandbox examples', 'Every command in this shell', 'Options and switches', 'Help Terminal'],
     cmd: ['Getting started', 'FILES & DIRECTORIES', 'USERS, PERMISSIONS & SECURITY', 'SYSTEM, ADMIN & NETWORKING', 'NETWORK & DIAGNOSTICS', 'Current exercise', 'Sandbox examples', 'Every command in this shell', 'Options and switches', 'Help Terminal'],
     python: ['Getting started', 'MODULES & IMPORTS', 'MATH & NUMBERS', 'TEXT & FORMATTING', 'Current exercise', 'Sandbox examples', 'Command reference', 'Every command in this shell', 'Help Terminal'],
@@ -747,9 +766,9 @@
     if (!['powershell', 'cmd'].includes(shell) || !VERB.test(key)) return '';
     return key.split('-').map(part => part ? part[0].toUpperCase() + part.slice(1) : part).join('-');
   };
-  /* PowerShell answers to the cmd-style names as well, so those pages read the description written for cmd */
-  const noteFor = (shell, key) => (notes[shell] && notes[shell][key]) || (shell === 'powershell' && notes.cmd && notes.cmd[key]) || '';
-  const deepFor = (shell, key) => (deep[shell] && deep[shell][key]) || null;
+  /* PowerShell answers to the cmd-style names as well, and Zsh shares Unix commands with Bash */
+  const noteFor = (shell, key) => (notes[shell] && notes[shell][key]) || (shell === 'powershell' && notes.cmd && notes.cmd[key]) || (shell === 'zsh' && notes.bash && notes.bash[key]) || '';
+  const deepFor = (shell, key) => (deep[shell] && deep[shell][key]) || (shell === 'zsh' && deep.bash && deep.bash[key]) || null;
   const orderOf = shell => order[shell] || [];
 
   TP.manualExplain = { notes, deep, chapters, order, chapterFor, titleFor, noteFor, deepFor, orderOf };

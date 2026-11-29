@@ -110,9 +110,21 @@ try {
   Say 'A "Moundshroud" shortcut is on your Desktop and in the Start menu.' Green
 } catch { $problems += 'Could not make the shortcuts: ' + $_.Exception.Message }
 
+Step '7. The mcode command'
+$mc = Join-Path $root 'install-mcode.ps1'
+if (Test-Path $mc) {
+  try {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $mc
+    if ($LASTEXITCODE) { throw "it exited with code $LASTEXITCODE" }
+    Say 'Open a NEW PowerShell, cmd or Git Bash window and type  mcode  to start Moundshroud Code.' Green
+  } catch { $problems += 'The mcode command is not ready yet (' + $_.Exception.Message + '). Run install-mcode.ps1 in this folder to try again.' }
+} else { $problems += 'install-mcode.ps1 is missing, so mcode was not set up. Unzip Part 1 completely into this folder.' }
+
 Write-Host ''
 if ($problems.Count) { Say '=== Almost there. Please take care of this:' Yellow; $problems | ForEach-Object { Say "  - $_" Yellow } }
 else { Say '=== All set!' Green }
-Say ''; Say 'How to open Moundshroud: the "Moundshroud" shortcut, or press Ctrl + Alt + A anywhere.'; Say 'Next: in Moundshroud open Settings > Run a self-test. For the offline libraries: Prepare > Stock up.'
+Say ''; Say 'How to open Moundshroud: the "Moundshroud" shortcut, or press Ctrl + Alt + A anywhere.'
+Say 'How to open Moundshroud Code: type  mcode  in a new PowerShell (or cmd) window.'
+Say 'Next: in Moundshroud open Settings > Run a self-test. For the offline libraries: Prepare > Stock up.'
 if (-not $NoLaunch -and $node) { Say 'Starting Moundshroud...' Green; Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$root\open-moundshroud.ps1`"" -WindowStyle Hidden }
 if (-not $Auto) { Write-Host ''; Read-Host 'Press Enter to close this window' | Out-Null }

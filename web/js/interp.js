@@ -1,4 +1,4 @@
-// The chat's code interpreter: Python (Pyodide, with numpy, pandas and matplotlib, in web/vendor/pyodide) and JavaScript,
+// The chat's code interpreter: Python (Pyodide, with numpy, pandas, matplotlib and scipy, in web/vendor/pyodide) and JavaScript,
 // each run in a Web Worker that is sealed off before your code starts: no network (fetch only reaches the Python package
 // folder, and only while Python loads its packages), no XMLHttpRequest, WebSocket, IndexedDB or caches, no loading of
 // other scripts, and no access to the page, your files or Moundshroud's data. Files you attach to the chat are copied in
@@ -140,6 +140,13 @@
     '    _sf.clear()\n' +
     'except Exception:\n' +
     '    pass';
+  /* There is no window in the sandbox, so plt.show() can only warn that the AGG backend cannot show a figure. The
+     figures are collected after the run anyway, so show() is made quiet instead of putting that warning on every chart. */
+  const SILENT_SHOW = 'try:\n' +
+    '    import matplotlib.pyplot as _plt\n' +
+    '    _plt.show = lambda *a, **k: None\n' +
+    'except Exception:\n' +
+    '    pass';
   let bundledLibs = null;
   function loadBundled() {
     if (!bundledLibs) {
@@ -163,9 +170,15 @@
       /* output is capped while it is produced, so a program that prints for ever still stops with a readable result and
          cannot exhaust the page's memory */
       'const put=(a,k,s)=>{s=String(s);if(cut[k]>=200000){if(!cut[k+"x"]){cut[k+"x"]=1;a.push("\\n[output truncated at 200 KB]");if(k==="o")postMessage({progress:out.join("\\n")});}return;}const room=200000-cut[k];a.push(room<s.length?s.slice(0,room):s);cut[k]+=Math.min(s.length,room);};' +
+      /* An opt-in line back to the page. Only a caller that passes a hostCall handler gets one (the moundshell does
+         it for a breach range, whose server is a fake inside this page): everything else stays sealed with no way
+         out of the worker. The reply arrives in a separate message, so an await in Python is a real round trip. */
+      'self.__msPend=new Map();let __msSeq=0;' +
+      'self.msHost=(fn,args)=>new Promise((ok,no)=>{const id=++__msSeq;self.__msPend.set(id,{ok,no});postMessage({hostCall:{id,fn:String(fn),args:args==null?null:args}});});' +
       'let beat=0,lastBeat=0;' +
       'const ready=loadPyodide({indexURL:' + JSON.stringify(base) + '}).then(async p=>{P=p;__seal();p.setStdout({batched:s=>{put(out,"o",s);if(++beat%10===0||Date.now()-lastBeat>80){lastBeat=Date.now();postMessage({progress:out.join("\\n")});}}});p.setStderr({batched:s=>put(err,"e",s)});try{p.FS.mkdir("/data");}catch(e){}return true;});' +
-      'self.onmessage=async e=>{const {id,code,files,collectFigures,libs,argv}=e.data;out=[];err=[];cut.o=0;cut.ox=0;cut.e=0;cut.ex=0;const t0=Date.now();let res={id},pkgErr="";' +
+      'self.onmessage=async e=>{if(e.data&&e.data.hostReply){const q=self.__msPend.get(e.data.hostReply.id);if(q){self.__msPend.delete(e.data.hostReply.id);const d=e.data.hostReply;d.error?q.no(new Error(String(d.error))):q.ok(d.value);}return;}' +
+      'const {id,code,files,collectFigures,libs,argv}=e.data;out=[];err=[];cut.o=0;cut.ox=0;cut.e=0;cut.ex=0;const t0=Date.now();let res={id},pkgErr="";' +
       'try{await ready;' +
       'if(libs&&libs.length){try{P.FS.mkdir("/libs");}catch(x){}for(const l of libs){try{P.FS.writeFile("/libs/"+l.name,new Uint8Array(l.data));}catch(x){}}' +
       'try{await P.runPython("import sys; [sys.path.insert(0, p) for p in "+JSON.stringify(libs.map(l=>"/libs/"+l.name))+"]");}catch(x){}}' +
@@ -173,7 +186,8 @@
       '(files||[]).forEach(f=>{try{P.FS.writeFile("/data/"+f.name.replace(/[\\\\/:*?"<>|]/g,"_"),f.text);}catch(x){}});' +
       '// pygame, turtle and tkinter come from the bundled shim, so the import scan must not look for a wheel of them\n' +
       'const scan=String(code).replace(/^[ \\t]*(?:import|from)[ \\t]+(?:pygame|turtle|tkinter(?:\.[a-z_]+)?)\\b.*$/gm,"");' +
-      'for(let a=0;a<2;a++){try{await P.loadPackagesFromImports(scan,{messageCallback:()=>{},errorCallback:m=>{if(!pkgErr)pkgErr=String(m);}});break;}catch(x){if(a)throw x;}}' +
+      'const noscan=e.data.noScan||[];const scan2=noscan.length?scan.split("\\n").filter(l=>{const t=l.trim();return !noscan.some(n=>t==="import "+n||t.startsWith("import "+n+" ")||t.startsWith("from "+n+" ")||t.startsWith("from "+n+"."));}).join("\\n"):scan;' +
+      'for(let a=0;a<2;a++){try{await P.loadPackagesFromImports(scan2,{messageCallback:()=>{},errorCallback:m=>{if(!pkgErr)pkgErr=String(m);}});break;}catch(x){if(a)throw x;}}' +
       'if(/matplotlib|pygame|turtle|plt\\./.test(code)){try{await P.loadPackage("matplotlib",{messageCallback:()=>{},errorCallback:m=>{if(!pkgErr)pkgErr=String(m);}});}catch(x){}try{await P.runPythonAsync("import matplotlib\\nmatplotlib.use(\\"AGG\\")");}catch(x){}}' +
       /* Pillow is what actually draws a tkinter window, so it is fetched and then *verified* three times: one failed
          download must not leave a run showing an empty result. The reason is kept in pkgErr and shown with the error. */
@@ -186,6 +200,8 @@
       'if(!pil)err.push("warning: Pillow could not be loaded, and it is what draws a tkinter window here. Every run tries again."+(pkgErr?" ("+pkgErr+")":"")+"\\n");' +
       'try{await P.runPythonAsync("import tkinter");}catch(x){}}' +
       'try{await P.runPythonAsync(' + JSON.stringify(CLEAR_FIGS) + ');}catch(x){}' +
+      /* show() has no window here; the figures are collected after the run, so it must not print a warning */
+      'try{await P.runPythonAsync(' + JSON.stringify(SILENT_SHOW) + ');}catch(x){}' +
       'const v=await P.runPythonAsync(code);' +
       'let figs=[];if(collectFigures){try{const r=await P.runPythonAsync(' + JSON.stringify(CAPTURE) + ');figs=(r&&r.toJs)?r.toJs():[];r&&r.destroy&&r.destroy();}catch(x){}}' +
       'let val=v===undefined||v===null?"":String(v);if(val.length>20000)val=val.slice(0,20000)+" …[value truncated]";if(v&&v.destroy)v.destroy();' +
@@ -200,7 +216,7 @@
     return { w, ready, close: () => { clearTimeout(readyTimer); w.terminate(); } };
   }
   async function runPython(code, opts = {}) {
-    const { files, isolated, signal, collectFigures = true, libs } = opts;
+    const { files, isolated, signal, collectFigures = true, libs, argv } = opts;
     const bundled = libs && libs.length ? libs : await loadBundled();
     if (isolated) {
       const me = pyWorker();
@@ -211,7 +227,7 @@
           if (signal?.aborted) abort();
           else signal?.addEventListener('abort', abort, { once: true });
         })]);
-        return await pythonResult(me, code, files, signal, collectFigures, bundled, undefined, opts.onOutput);
+        return await pythonResult(me, code, files, signal, collectFigures, bundled, argv, opts.onOutput, opts.hostCall, opts.noScan);
       } finally {
         signal?.removeEventListener('abort', abort);
         me.close();
@@ -219,7 +235,7 @@
     }
     if (!py) py = pyWorker();
     await py.ready;
-    return pythonResult(py, code, files, signal, collectFigures, bundled, undefined, opts.onOutput);
+    return pythonResult(py, code, files, signal, collectFigures, bundled, argv, opts.onOutput, opts.hostCall, opts.noScan);
   }
   /* One shape for everything that crosses back from a worker. The guest can post anything it likes, so the page
      keeps only the fields it understands and puts a hard ceiling on every string and list. */
@@ -240,7 +256,7 @@
       ms: Number(result.ms) || 0
     };
   }
-  function pythonResult(me, code, files, signal, collectFigures, libs, argv, onOutput) {
+  function pythonResult(me, code, files, signal, collectFigures, libs, argv, onOutput, hostCall, noScan) {
     const id = Math.random().toString(36).slice(2);
     let partial = '', progressMessages = 0;
     return new Promise(done => {
@@ -248,6 +264,18 @@
       /* a program that never finishes still shows what it printed before the limit was reached */
       const k = setTimeout(() => { me.close(); if (py === me) py = null; finish({ ok: false, error: 'Stopped after ' + PY_TIME / 1000 + ' seconds (an endless loop, or too much work).', stdout: partial, figures: [], ms: PY_TIME }); }, PY_TIME);
       const h = e => {
+        /* a request the program made to the page (only when this run was given a handler) */
+        if (e.data && e.data.hostCall) {
+          const call = e.data.hostCall, reply = (ok, value) => {
+            try { me.w.postMessage({ hostReply: ok ? { id: call.id, value } : { id: call.id, error: value } }); } catch (x) { }
+          };
+          if (typeof hostCall !== 'function') { reply(false, 'this shell has no simulated target in scope'); return; }
+          Promise.resolve().then(() => hostCall(call.fn, call.args)).then(
+            value => reply(true, String(value == null ? '' : value).slice(0, 4000000)),
+            err => reply(false, String(err && err.message || err).slice(0, 2000))
+          );
+          return;
+        }
         if (e.data?.id === id) return finish(e.data);
         if (e.data && typeof e.data.progress === 'string') {
           /* a program can post its own messages; cap both the text and the number of updates so it cannot flood the page */
@@ -267,7 +295,7 @@
       if (signal?.aborted) return abort();
       signal?.addEventListener('abort', abort, { once: true });
       me.w.addEventListener('message', h);
-      me.w.postMessage({ id, code, collectFigures, libs, argv, files: (files || []).map(f => ({ name: String(f.name || 'file.txt'), text: String(f.text || '') })) });
+      me.w.postMessage({ id, code, collectFigures, libs, argv, noScan: Array.isArray(noScan) ? noScan : [], files: (files || []).map(f => ({ name: String(f.name || 'file.txt'), text: String(f.text || '') })) });
     });
   }
 
@@ -357,7 +385,7 @@
         const job = chain.then(async () => {
           const w = ensure();
           await w.ready;
-          return pythonResult(w, code, o.files, o.signal, !!o.collectFigures, o.libs && o.libs.length ? o.libs : await loadBundled(), o.argv);
+          return pythonResult(w, code, o.files, o.signal, !!o.collectFigures, o.libs && o.libs.length ? o.libs : await loadBundled(), o.argv, undefined, o.hostCall, o.noScan);
         }).then(result => {
           if (result && !result.ok && /Stopped after|Run stopped/.test(String(result.error || ''))) api.close();
           return result;

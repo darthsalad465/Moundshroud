@@ -600,6 +600,7 @@
     bash: (d, r) => L.filesRoom('bash', d, r),
     powershell: (d, r) => L.filesRoom('powershell', d, r),
     cmd: (d, r) => L.filesRoom('cmd', d, r),
+    zsh: (d, r) => L.filesRoom('zsh', d, r),
     python: pyRoom,
     node: nodeRoom,
     sql: sqlRoom,

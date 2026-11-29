@@ -106,6 +106,22 @@
     return out;
   };
   L.fs = { F, isDir, textOf, walk, mkdirp, put, listTree };
+  /* ---------------------------------------------------------------- pictures
+     An image file is not readable text: in every room that reads files, a picture opens in the viewer so the picture
+     itself is on screen — not the one-line description the simulated machine stores in its place. */
+  const PIC_EXT = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'tif', 'tiff', 'svg', 'ico', 'heic'];
+  const pictureOf = (path, text, os, host, user) => {
+    const ext = (String(path).match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase();
+    if (!PIC_EXT.includes(ext)) return null;
+    const A = window.A;
+    const hint = (/^\s*\(([^()]{2,90})\)\s*$/.exec(String(text == null ? '' : text)) || [, ''])[1];
+    const shown = A && typeof A.imageView === 'function'
+      ? A.imageView({ path: String(path).replace(/^\.?\//, ''), host: host || 'labyrinth', user: user || 'explorer',
+        text: hint, ext, os: os === 'windows' ? 'windows' : 'linux' })
+      : null;
+    return '[ ' + ext.toUpperCase() + ' image' + (hint ? ' — ' + hint : '') + ' ] ' +
+      (shown ? 'open in the viewer (click it, or press Esc, to close).' : 'the viewer draws this file.');
+  };
 
   /* ================================================================ FILESYSTEM FLAVORS (bash / powershell / cmd) */
   function bashCommands(tree, cwd) {
@@ -176,6 +192,8 @@
           if (f === '-') { outs.push(stdin == null ? '' : stdin); continue; }
           const r = read(f);
           if (r.err) return 'cat: ' + r.err;
+          const pic = pictureOf(f, r.text, 'linux', 'labyrinth', 'explorer');
+          if (pic) { outs.push(pic); continue; }
           outs.push(r.text);
         }
         combined = outs.join('\n');
@@ -640,7 +658,11 @@
     C['get-content'] = a => {
       const files = a.filter(x => !x.startsWith('-'));
       if (!files.length) return 'Get-Content : supply a path';
-      return files.map(p => { const t = read(p); return t == null ? "Get-Content : Cannot find path '" + p + "'." : t; }).join('\n');
+      return files.map(p => {
+        const t = read(p);
+        if (t == null) return "Get-Content : Cannot find path '" + p + "'.";
+        return pictureOf(p, t, 'windows', 'LABYRINTH', 'explorer') || t;
+      }).join('\n');
     };
     C['select-string'] = (a, stdin) => {
       const pi = a.findIndex(x => /^-pattern$/i.test(x));
@@ -749,7 +771,11 @@
     C.type = a => {
       const files = a.filter(x => !x.startsWith('/'));
       if (!files.length) return 'The syntax of the command is incorrect.';
-      return files.map(f => { const t = read(f); return t == null ? 'The system cannot find the file specified.' : t; }).join('\n');
+      return files.map(f => {
+        const t = read(f);
+        if (t == null) return 'The system cannot find the file specified.';
+        return pictureOf(f, t, 'windows', 'LABYRINTH', 'explorer') || t;
+      }).join('\n');
     };
     C.more = (a, s) => a.length ? C.type(a) : (s || '');
     C.findstr = (a, s) => {
@@ -822,7 +848,8 @@
       '2026-02-12T06:07:41Z warn  certificate expiring in 9 days',
       '2026-02-12T06:11:09Z info  backup complete'
     ].join('\n'));
-    const kinds = shell === 'bash'
+    const isUnix = shell === 'bash' || shell === 'zsh';
+    const kinds = isUnix
       ? ['hidden', 'grep', 'assemble', 'nested', 'encoded', 'count', 'nested', 'grep']
       : ['hidden', 'grep', 'assemble', 'nested', 'nested', 'grep'];
     const kind = pick(r, t < 2 ? ['hidden', 'grep', 'assemble'] : kinds);
@@ -834,10 +861,10 @@
       const file = pick(r, ['rotation', 'staging', 'gateway']) + '.key';
       put(tree, dir + '/' + file, ans);
       put(tree, dir + '/notes.txt', 'nothing important');
-      const readCmd = shell === 'bash' ? 'cat ' + dir + '/' + file : shell === 'powershell' ? 'Get-Content ' + dir + '\\' + file : 'type ' + dir + '\\' + file;
-      walkthrough = shell === 'bash' ? ['ls -la', readCmd] : shell === 'powershell' ? ['Get-ChildItem -Force', readCmd] : ['dir /a', readCmd];
+      const readCmd = isUnix ? 'cat ' + dir + '/' + file : shell === 'powershell' ? 'Get-Content ' + dir + '\\' + file : 'type ' + dir + '\\' + file;
+      walkthrough = isUnix ? ['ls -la', readCmd] : shell === 'powershell' ? ['Get-ChildItem -Force', readCmd] : ['dir /a', readCmd];
       brief = 'Something in this room was put where you were not meant to look. The plain listing walks straight past it, because the name it keeps begins with a full stop. Ask the shell to show what is normally hidden, and read what waits in there.';
-      hint = 'bash: ls -la    PowerShell: Get-ChildItem -Force    cmd: dir /a';
+      hint = 'bash/zsh: ls -la    PowerShell: Get-ChildItem -Force    cmd: dir /a';
     } else if (kind === 'grep') {
       const marker = pick(r, ['state=locked', 'result=denied', 'status=revoked']);
       const lines = [];
@@ -848,20 +875,20 @@
         lines.push('event=' + (100 + i) + ' ' + state + ' token=' + (i === targetIdx ? ans : tok));
       }
       put(tree, 'var/log/audit.log', lines.join('\n'));
-      const file = shell === 'bash' ? 'var/log/audit.log' : shell === 'powershell' ? 'var\\log\\audit.log' : 'var\\log\\audit.log';
+      const file = isUnix ? 'var/log/audit.log' : 'var\\log\\audit.log';
       const pat = marker.split('=')[1];
-      walkthrough = shell === 'bash' ? ['grep ' + pat + ' ' + file]
+      walkthrough = isUnix ? ['grep ' + pat + ' ' + file]
         : shell === 'powershell' ? ['Select-String -Pattern ' + pat + ' -Path ' + file]
         : ['findstr ' + pat + ' ' + file];
       brief = 'The logs are full of quiet lines that claim everything was fine, and one that admits something went wrong. Only that line carries the key; the words beside it are bait. Let the shell do the reading rather than your eyes.';
-      hint = shell === 'bash' ? 'grep ' + pat + ' ' + file : shell === 'powershell' ? 'Select-String -Pattern ' + pat + ' -Path ' + file : 'findstr ' + pat + ' ' + file;
+      hint = isUnix ? 'grep ' + pat + ' ' + file : shell === 'powershell' ? 'Select-String -Pattern ' + pat + ' -Path ' + file : 'findstr ' + pat + ' ' + file;
     } else if (kind === 'assemble') {
       const parts = [ans.slice(0, 6), ans.slice(6, 13), ans.slice(13)];
       put(tree, 'fragments/part1.txt', parts[0]);
       put(tree, 'fragments/part2.txt', parts[1]);
       put(tree, 'fragments/part3.txt', parts[2]);
       put(tree, 'fragments/order.txt', 'part1 then part2 then part3');
-      const rd = f => shell === 'bash' ? 'cat ' + f : shell === 'powershell' ? 'Get-Content ' + f.replace(/\//g, '\\') : 'type ' + f.replace(/\//g, '\\');
+      const rd = f => isUnix ? 'cat ' + f : shell === 'powershell' ? 'Get-Content ' + f.replace(/\//g, '\\') : 'type ' + f.replace(/\//g, '\\');
       walkthrough = [rd('fragments/part1.txt'), rd('fragments/part2.txt'), rd('fragments/part3.txt')];
       brief = 'The key did not survive whole. It was cut apart, the pieces left in more than one place, and a small note left with them that still remembers the order they went in. Gather the pieces, follow the note, and mend the key with nothing left between the joins.';
       hint = 'cat fragments/part1.txt fragments/part2.txt fragments/part3.txt';
@@ -872,11 +899,11 @@
       put(tree, a + '/' + b + '/' + file, ans);
       put(tree, a + '/' + b + '/notes.txt', 'moved here during the migration');
       put(tree, 'tmp/' + pick(r, ['old', 'copy']) + '.key', L.newToken(r));
-      walkthrough = shell === 'bash' ? ['find . -name "*.key"', 'cat ./' + a + '/' + b + '/' + file]
+      walkthrough = isUnix ? ['find . -name "*.key"', 'cat ./' + a + '/' + b + '/' + file]
         : shell === 'powershell' ? ['Get-ChildItem -Recurse -Filter *.key', 'Get-Content ' + (a + '/' + b + '/' + file).replace(/\//g, '\\')]
         : ['dir /s /b', 'type ' + (a + '/' + b + '/' + file).replace(/\//g, '\\')];
       brief = 'Down here the folders are folded inside one another, and more than one file will claim to be the key. The true one is kept furthest from where you start. Hunt down every key the disk holds before you trust any of them.';
-      hint = shell === 'bash' ? 'find . -name "*.key"' : shell === 'powershell' ? 'Get-ChildItem -Recurse -Filter *.key' : 'dir /s /b';
+      hint = isUnix ? 'find . -name "*.key"' : shell === 'powershell' ? 'Get-ChildItem -Recurse -Filter *.key' : 'dir /s /b';
     } else if (kind === 'encoded') {
       const mode = t >= 5 && r(2) ? 'hex' : t >= 3 && r(2) ? 'base64' : 'rot13';
       const enc = mode === 'hex' ? hexOf(ans) : mode === 'base64' ? b64(ans) : rot(ans, 13);
@@ -944,17 +971,29 @@
     const bash = bashCommands(tree, cwd);
     const ps = psCommands(tree, cwd);
     const cmd = cmdCommands(tree, cwd);
-    const api = shell === 'bash' ? bash : shell === 'powershell' ? ps : cmd;
-        const prompt = shell === 'bash' ? () => 'explorer@labyrinth:/' + cwd.join('/') + '$ '
+    const api = isUnix ? bash : shell === 'powershell' ? ps : cmd;
+    const G = window.TerminalPlayground || {};
+    if (shell === 'zsh' && G.installZshCommands) {
+      api.C.help = a => G.formatHelp ? G.formatHelp('zsh', a) : 'Zsh Labyrinth room';
+      api.C.man = api.C.help;
+      G.installZshCommands(api.C, {
+        read: p => { const n = walk(tree, api.resolve(p)); return n === undefined ? { err: p + ': No such file or directory' } : isDir(n) ? { err: p + ': Is a directory' } : { text: textOf(n) }; },
+        write: (p, txt) => put(tree, api.resolve(p).join('/'), String(txt)),
+        walk: parts => walk(tree, parts), resolve: api.resolve, listTree, isDir, textOf,
+        cwdPath: () => '/' + cwd.join('/'), homePath: '/',
+        host: () => 'MacBook-Pro', user: () => 'explorer'
+      });
+    }
+    const prompt = shell === 'zsh' ? () => 'explorer@MacBook-Pro /' + cwd.join('/') + ' % '
+      : shell === 'bash' ? () => 'explorer@labyrinth:/' + cwd.join('/') + '$ '
       : shell === 'powershell' ? () => 'PS C:' + (cwd.length ? '\\' + cwd.join('\\') : '\\') + '> '
       : () => 'C:' + (cwd.length ? '\\' + cwd.join('\\') : '\\') + '> ';
-    const palette = shell === 'bash'
+    const palette = isUnix
       ? [['ls -la', 'list hidden entries'], ['cat <file>', 'read a file'], ['grep -rin <text> .', 'search recursively'], ['find . -name "*.key"', 'locate key files'], ['base64 -d <text>', 'decode Base64'], ['xxd -r <hex>', 'decode hex'], ['rot13 <text>', 'rotate letters']]
       : shell === 'powershell'
         ? [['Get-ChildItem -Force', 'list hidden entries'], ['Get-ChildItem -Recurse -Filter *.key', 'find keys'], ['Get-Content <file>', 'read a file'], ['Select-String -Pattern <text> -Path <file>', 'search a file'], ['Test-Path .stash', 'check a path']]
         : [['dir /a', 'list hidden entries'], ['dir /s /b', 'full recursive listing'], ['type <file>', 'read a file'], ['findstr <text> <file>', 'search a file'], ['tree', 'draw the tree']];
 
-    const G = window.TerminalPlayground || {};
     const splitTop = G.splitTop || ((s, seps) => s.split(seps[0]).map(x => x.trim()).filter(Boolean));
     const listDir = dir => { const n = walk(tree, api.resolve(dir)); return isDir(n) ? Object.keys(n) : []; };
     const isWin = shell === 'powershell' || shell === 'cmd';
@@ -1006,7 +1045,7 @@
       const outs = [];
       const chainSeps = shell === 'cmd' ? ['&&', '&'] : [';', '&&', '||'];
       for (let chain of splitTop(line, chainSeps)) {
-        if (shell === 'bash') chain = expandRoomVars(chain);
+        if (isUnix) chain = expandRoomVars(chain);
         if (shell === 'bash' && G.expandSub) chain = G.expandSub(chain, (inner, d2) => runRoom(inner, d2), subDepth || 0);
         /* `2>/dev/null` and `2>&1` are diagnostics redirects, never output redirects */
         chain = chain.replace(/\s*(?:2|1)?>\s*\/dev\/null/g, ' ').replace(/\s*2>&1/g, ' ').trim();

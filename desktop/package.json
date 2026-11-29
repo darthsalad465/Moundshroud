@@ -45,6 +45,8 @@
           "pc-volume.ps1",
           "lib/**/*",
           "web/**/*",
+          "fianchetto/**/*",
+          "!fianchetto/.upstream/**",
           "bin/mcode",
           "bin/mcode.cmd",
           "py/**/*",

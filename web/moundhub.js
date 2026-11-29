@@ -11,7 +11,26 @@
   const App = (() => { try { return window.parent !== window ? window.parent.A : null; } catch (e) { return null; } })();
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const st = { repo: S.currentId(), view: 'code', file: '', commit: '', q: '', ai: [], aiOpen: false, aiModel: '', busy: false, jump: false };
+  const st = { repo: S.currentId(), view: 'code', file: '', commit: '', q: '', ai: [], aiOpen: false, aiModel: '', busy: false, jump: false,
+    gh: { loading: true, linked: false, login: '', name: '', avatar: '' } };
+
+  /* the app's own server does the talking to GitHub: it holds the token, this page never does */
+  async function ghApi(path, opts) {
+    try {
+      const r = await fetch(path, Object.assign({ cache: 'no-store' }, opts || {}, {
+        headers: Object.assign({ 'Content-Type': 'application/json' }, (opts && opts.headers) || {})
+      }));
+      const d = await r.json().catch(() => null);
+      if (!r.ok) return { ok: false, error: (d && d.error) || ('The app answered ' + r.status + '.') };
+      return d || { ok: false, error: 'The app sent no answer.' };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  }
+  function loadGithub() {
+    return ghApi('/api/github/account').then(d => {
+      st.gh = { loading: false, linked: !!(d && d.linked), login: (d && d.login) || '', name: (d && d.name) || '', avatar: (d && d.avatar) || '' };
+      return st.gh;
+    }, () => { st.gh = { loading: false, linked: false, login: '', name: '', avatar: '' }; return st.gh; });
+  }
   const repo = () => S.get(st.repo) || null;
   function ensureRepo() {
     if (repo()) return repo();
@@ -218,9 +237,12 @@
     const head = S.head(r), c = head ? S.byId(r, head) : null;
     return '<div class="mh-repohead"><div style="min-width:200px;flex:1">' +
       '<h1>' + esc(r.name) + ' <span class="mh-pill">Private</span></h1>' +
-      '<div class="mh-desc">' + (r.desc ? esc(r.desc) : 'No description yet — add one in Settings.') + '</div></div>' +
+      '<div class="mh-desc">' + (r.desc ? esc(r.desc) : 'No description yet — add one in Settings.') + '</div>' +
+      (r.github && r.github.url ? '<div class="mh-small" style="margin-top:6px">On GitHub: <a href="' + esc(r.github.url) + '" target="_blank" rel="noopener">' + esc(String(r.github.url).replace(/^https?:\/\//, '')) + '</a> <button class="mh-btn mh-quiet" data-ghcopy="' + esc(r.github.url) + '" title="Copy the GitHub address">Copy</button></div>' : '') +
+      '</div>' +
       '<div class="mh-actions">' +
       '<button class="mh-btn" data-push="1" title="Record the newest commit as pushed to origin, or keep it in the local store">⤴ Push</button>' +
+      '<button class="mh-btn" data-ghpush="1" title="Push this repository to a real repository on GitHub">🐙 Push to GitHub</button>' +
       '<button class="mh-btn" data-export="1" title="Download this repository as a bundle you can import on another PC">⤓ Export</button>' +
       '<button class="mh-btn" id="mhhowto3" title="The git commands and how mounts help">🐚 From moundshell</button>' +
       '<button class="mh-btn' + (st.aiOpen ? ' mh-pri' : '') + '" data-ai="' + (st.aiOpen ? '0' : '1') + '" title="The repository assistant, running on the model on this PC">🤖 Assistant</button>' +
@@ -298,7 +320,8 @@
       '<div class="mh-row"><button class="mh-btn mh-pri" data-saverepo="1">Save changes</button><span class="mh-sp"></span><button class="mh-btn mh-danger" data-delrepo="' + esc(r.id) + '">Delete this repository</button></div>' +
       '</div></div>' +
 
-      '<div class="mh-card"><h3>🌐 Remote</h3><div class="mh-note">A repository stays in this browser until you set a remote and push. Give <code>origin</code> here, or run <code>git remote add origin &lt;url&gt;</code> in the moundshell. A push is recorded either way; the URL is where it would go next.</div>' +
+      githubBlock() +
+      '<div class="mh-card"><h3>🌐 Remote</h3><div class="mh-note">A repository stays in this browser until you set a remote and push. Give <code>origin</code> here, or run <code>git remote add origin &lt;url&gt;</code> in the moundshell. A local push is only recorded here — <b>🐙 Push to GitHub</b> is what uploads the repository for real.</div>' +
       '<div class="mh-form"><label>origin URL<input id="mhremote" value="' + esc(origin ? origin.url : '') + '" placeholder="https://github.com/you/project.git"></label>' +
       '<div class="mh-row"><button class="mh-btn" data-saveremote="1">Save remote</button>' + (origin ? '<button class="mh-btn" data-delremote="1">Remove</button>' : '') +
       '<span class="mh-sp"></span><span class="mh-small mh-mute">' + (r.pushes && r.pushes.length ? 'Last push ' + esc(ago(r.pushes[r.pushes.length - 1].at)) : 'Never pushed') + '</span></div></div></div>' +
@@ -309,7 +332,7 @@
   function globalSettings() {
     return '<div class="mh-crumb">moundhub.com <span class="sep">/</span> <b>settings</b></div>' +
       '<div class="mh-repohead"><div><h1>MoundHub settings</h1><div class="mh-desc">The password and the bundles that move repositories between PCs.</div></div></div>' +
-      '<div class="mh-settings">' + bundleBlock() + passwordBlock() + '</div>';
+      '<div class="mh-settings">' + githubBlock() + bundleBlock() + passwordBlock() + '</div>';
   }
   function bundleBlock() {
     return '<div class="mh-card"><h3>📦 Bundles</h3><div class="mh-note">An exported bundle is the whole repository in one file: keep it as a backup, or import it on another PC.</div>' +
@@ -323,6 +346,108 @@
       '<label>New password again<input type="password" id="mhnew2" autocomplete="new-password"></label>' +
       '<div class="mh-row"><button class="mh-btn mh-pri" id="mhsetpw">Change password</button><button class="mh-btn" id="mhresetpw" title="Go back to the default password, Moundshroud">Reset to default</button></div>' +
       '<div class="mh-bad mh-small" id="mhpwerr" style="min-height:16px"></div></div></div>';
+  }
+
+  /* ---------- GitHub ---------- */
+  function githubBlock() {
+    const g = st.gh;
+    if (g.loading) return '<div class="mh-card"><h3>🐙 GitHub</h3><div class="mh-note">Looking for a linked GitHub account…</div></div>';
+    if (g.linked) {
+      return '<div class="mh-card"><h3>🐙 GitHub</h3>' +
+        '<div class="mh-note">Linked as <b>@' + esc(g.login) + '</b>' + (g.name ? ' (' + esc(g.name) + ')' : '') +
+        '. The token is kept on this PC in <code>data/github.json</code> and is never shown to this page again. ' +
+        '<b>🐙 Push to GitHub</b> on a repository uploads its newest commit as a real commit on github.com.</div>' +
+        '<div class="mh-row"><button class="mh-btn" data-ghunlink="1">Unlink GitHub</button><span class="mh-sp"></span><span class="mh-small mh-mute">A repository already pushed stays on GitHub.</span></div></div>';
+    }
+    return '<div class="mh-card"><h3>🐙 GitHub</h3>' +
+      '<div class="mh-note">Link your real GitHub account to push repositories off this PC. Make a token on GitHub — ' +
+      'a <b>classic</b> one with the <b>repo</b> scope, or a <b>fine-grained</b> one with <b>Contents: read and write</b> ' +
+      'and <b>Administration: read and write</b> — then paste it here. It is stored only on this PC.</div>' +
+      '<div class="mh-form"><label>Personal access token<input type="password" id="mhghtoken" autocomplete="off" spellcheck="false" placeholder="ghp_… or github_pat_…"></label>' +
+      '<div class="mh-row"><button class="mh-btn mh-pri" id="mhghlink">Link GitHub</button>' +
+      '<button class="mh-btn" data-ghcopy="https://github.com/settings/tokens/new?scopes=repo&amp;description=MoundHub" title="Copy the address of GitHub\u2019s token page">Copy the token page address</button></div>' +
+      '<div class="mh-bad mh-small" id="mhgherr" style="min-height:16px"></div>' +
+      '<div class="mh-small mh-mute" style="line-height:1.6">The token is sent only to this PC\u2019s own server, which talks to api.github.com for you. ' +
+      'A push makes a private repository when one with that name is not there yet.</div></div></div>';
+  }
+  function githubPushDialog(r) {
+    if (!r) return toast('Make a repository first.');
+    if (!st.gh.linked) {
+      st.view = 'settings'; st.jump = true; paint();
+      return toast('Link a GitHub account first — it is in Settings › GitHub.', 6000);
+    }
+    const files = S.treeOf(r), names = Object.keys(files);
+    if (!names.length) return toast('There is nothing to push: this repository has no committed files.', 5000);
+    let bytes = 0; names.forEach(n => { bytes += String(files[n]).length; });
+    const head = S.head(r), c = head ? S.byId(r, head) : null;
+    const d = dialog('<h3>🐙 Push to GitHub</h3>' +
+      '<div class="mh-small mh-mute" style="line-height:1.7">This uploads <b>' + names.length + ' file' + (names.length === 1 ? '' : 's') +
+      '</b> (' + fmtBytes(bytes) + ') as one commit to <b>github.com/' + esc(st.gh.login) + '</b>. ' +
+      'If a repository with this name is not there yet, it is made with the privacy chosen below.</div>' +
+      '<label for="mhghname">Repository name</label><input id="mhghname" value="' + esc(r.slug || r.name) + '">' +
+      '<label for="mhghmsg">Commit message</label><input id="mhghmsg" value="' + esc(c ? c.msg : 'Push from MoundHub') + '">' +
+      '<label for="mhghbranch">Branch</label><input id="mhghbranch" value="' + esc(r.branch || 'main') + '">' +
+      '<label style="display:flex;gap:7px;align-items:center;margin-top:12px"><input type="checkbox" id="mhghpriv" checked style="width:auto;height:auto"> Keep the GitHub repository private</label>' +
+      '<div class="mh-row"><button class="mh-btn mh-pri" id="mhghgo">Push to GitHub</button><button class="mh-btn" data-x>Cancel</button></div>' +
+      '<div class="mh-bad mh-small" id="mhghpusherr" style="min-height:16px;margin-top:6px"></div>');
+    d.querySelector('[data-x]').onclick = () => d.close();
+    d.querySelector('#mhghgo').onclick = async ev => {
+      const btn = ev.currentTarget, err = d.querySelector('#mhghpusherr');
+      const name = (d.querySelector('#mhghname').value || '').trim();
+      if (!name) { err.textContent = 'Give the GitHub repository a name.'; return; }
+      const opts = {
+        name,
+        message: (d.querySelector('#mhghmsg').value || '').trim(),
+        branch: (d.querySelector('#mhghbranch').value || 'main').trim(),
+        private: d.querySelector('#mhghpriv').checked
+      };
+      btn.disabled = true; btn.textContent = 'Pushing…'; err.textContent = '';
+      const out = await doGithubPush(r, opts, err);
+      if (out) d.close();
+      else { btn.disabled = false; btn.textContent = 'Push to GitHub'; }
+    };
+  }
+  async function doGithubPush(r, opts, errEl) {
+    const files = S.treeOf(r);
+    const res = await ghApi('/api/github/push', {
+      method: 'POST',
+      body: JSON.stringify({ name: opts.name, description: r.desc || '', private: opts.private, branch: opts.branch, message: opts.message, files })
+    });
+    if (!res || !res.ok) {
+      const msg = (res && res.error) || 'The push failed.';
+      if (errEl) errEl.textContent = msg; else toast(msg, 9000);
+      return null;
+    }
+    S.setRemote(r.id, 'origin', res.cloneUrl || res.url);
+    S.push(r.id);
+    S.noteGithub(r.id, { url: res.url, sha: res.sha, branch: res.branch });
+    toast('Pushed ' + String(res.sha).slice(0, 7) + ' to ' + String(res.url).replace(/^https?:\/\//, '') + (res.created ? ' (new repository)' : '') + '.', 9000);
+    paint();
+    return res;
+  }
+  async function linkGithub() {
+    const input = root.querySelector('#mhghtoken'), err = root.querySelector('#mhgherr');
+    const token = input ? String(input.value || '').trim() : '';
+    if (!token) { if (err) err.textContent = 'Paste a token first.'; return; }
+    const btn = root.querySelector('#mhghlink');
+    if (err) err.textContent = '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Linking…'; }
+    const d = await ghApi('/api/github/link', { method: 'POST', body: JSON.stringify({ token }) });
+    if (!d || !d.ok) {
+      if (err) err.textContent = (d && d.error) || 'That token could not be linked.';
+      if (btn) { btn.disabled = false; btn.textContent = 'Link GitHub'; }
+      return;
+    }
+    st.gh = { loading: false, linked: true, login: d.login || '', name: d.name || '', avatar: d.avatar || '' };
+    toast('Linked to GitHub as @' + st.gh.login + '.', 6000);
+    paint();
+  }
+  async function unlinkGithub() {
+    if (!(await ask('Unlink this GitHub account? The token is removed from this PC. Repositories already pushed stay on GitHub.', 'Unlink'))) return;
+    await ghApi('/api/github/unlink', { method: 'POST', body: '{}' });
+    st.gh = { loading: false, linked: false, login: '', name: '', avatar: '' };
+    toast('GitHub account unlinked.');
+    paint();
   }
 
   /* ---------- the assistant ---------- */
@@ -409,6 +534,9 @@
       if (d.chip) { st.aiOpen = true; paint(); return askAI(d.chip); }
       if (d.copy !== undefined) { const rr = repo(); if (rr) { const text = S.treeOf(rr)[d.copy]; if (text != null) copy(text); } return; }
       if (d.push !== undefined) return pushNow(repo());
+      if (d.ghpush !== undefined) return githubPushDialog(repo());
+      if (d.ghcopy !== undefined) return copy(d.ghcopy);
+      if (d.ghunlink !== undefined) return unlinkGithub();
       if (d.export !== undefined) return exportRepo(repo());
       if (d.saverepo !== undefined) return saveRepo(repo());
       if (d.delrepo !== undefined) return deleteRepo(S.get(d.delrepo) || repo());
@@ -417,6 +545,7 @@
       if (t.id === 'mhnew' || t.id === 'mhnew2') return newRepoDialog();
       if (t.id === 'mhhowto' || t.id === 'mhhowto2' || t.id === 'mhhowto3') return howtoDialog();
       if (t.id === 'mhsetpw') return changePassword();
+      if (t.id === 'mhghlink') return linkGithub();
       if (t.id === 'mhresetpw') return resetPassword();
       if (t.id === 'mhimport') { const f = root.querySelector('#mhimportfile'); if (f) f.click(); return; }
       if (t.id === 'mhaisend') { const box = root.querySelector('#mhaiq'); return askAI(box ? box.value : ''); }
@@ -572,4 +701,6 @@
     if (shell && shell.open) { e.preventDefault(); e.stopPropagation(); shell.open(); }
   }, true);
   paint();
+  /* what GitHub account is linked is the server's answer, not this page's guess */
+  loadGithub().then(() => { if (S.unlocked() && !root.querySelector('dialog')) paint(); });
 })();

@@ -1,6 +1,6 @@
 // Motion, loading feedback and the small conveniences that make the app feel finished.
 // Three independent parts, each wrapped so a failure in one can never take the app down with it:
-//   1. page changes  - a real cross-fade of the content area (view transitions), with a fallback for browsers without it
+//   1. page changes  - a short fade after navigation, without capturing the previous page
 //   2. the loading bar - appears only when a request is slow enough to matter, so quick pages never flicker
 //   3. the details  - skeletons, counting numbers, a back-to-top button, a fade when the theme changes
 // Everything follows Settings > Appearance > Motion (full / subtle / off) and Low-power mode (the Windows animation setting no longer overrides it).
@@ -24,89 +24,31 @@
   /* follow the system setting only while the user has not made a choice of their own */
   A.motion.systemReduces = sysReduce;
 
-  const EASE = 'cubic-bezier(.22,.8,.28,1)';
-  /* tell fx.js to stand down: it animates page changes with its own keyframes, and two animations fighting
-     over the same panel is worse than either one alone. Only claimed when the browser really has the API. */
-  if (document.startViewTransition) { try { window.OA_VT = 1; } catch (e) { } }
-
-  /* the first few cards on the new page settle into place just after the cross-fade ends, so a page does not simply
-     appear: it arrives. Only what is already on screen is touched, and only a handful of items, so big pages stay fast. */
-  const CARD = '.card, .td-card, .td-tile, .gcard, .gcell, .feat, .tile, .bk, .stat, .cc, .nw-ev, .nw-card, .nw-bi, .mk-tile, .mk-card, .am-card, .am-box, .fldu, .poC, .yt-card, .tv-tile, .cam-card, .sx-group';
-  let satToken = 0;
-  const settle = (panel, token) => {
-    try {
-      if (!panel || still() || !panel.querySelectorAll) return 0;
-      if (panel.getElementsByTagName('*').length > 4500) return 0;                                  // a huge page is not worth the extra layout
-      const cands = panel.querySelectorAll(CARD); if (!cands.length) return 0;
-      const vh = innerHeight || 800, picked = [], tk = String(token || ++satToken);
-      for (let i = 0; i < cands.length && i < 160 && picked.length < 14; i++) {
-        const c = cands[i];
-        if (c.dataset.sat === tk) continue;                                                          // already settled on this visit
-        const r = c.getBoundingClientRect();
-        if (r.height < 26 || r.width < 70) continue;
-        if (r.top > vh * .94 || r.bottom < 16) continue;                                             // only what you can actually see
-        picked.push(c);
-      }
-      picked.forEach((c, i) => {
-        c.dataset.sat = tk;
-        c.classList.remove('rise'); c.style.animationDelay = (i * 26) + 'ms'; c.classList.add('rise');
-        setTimeout(() => { c.classList.remove('rise'); c.style.animationDelay = ''; }, (picked.length - 1) * 26 + 440 + i * 26);
-      });
-      return picked.length;
-    } catch (e) { return 0; }
-  };
-  /* Single lightweight settle pass per page visit (no 5-timer layout-thrash cascade) */
-  const settleSoon = panel => {
-    const mine = ++satToken;
-    requestAnimationFrame(() => {
-      if (mine !== satToken || still() || !panel) return;
-      if (panel !== document.getElementById('p-' + A.cur)) return;
-      settle(panel, mine);
+  // Let navigation run immediately. A brief fade leaves field and click positions stable.
+  window.OA_VT = 1;
+  const heavy = new Set(['brain', 'globe', 'play', 'studio', 'web', 'coding', 'photos', 'cyber']);
+  let arrival;
+  const animatePage = panel => {
+    if (still() || !panel?.animate) return;
+    arrival?.cancel();
+    arrival = panel.animate([{ opacity: .88 }, { opacity: 1 }], {
+      duration: LV === 'full' ? 150 : 95, easing: 'ease-out'
     });
   };
-  A.motion.settle = panel => settle(panel || document.querySelector('.panel.on'), ++satToken);
-  document.addEventListener('click', e => {
-    if (still()) return;
-    const sub = e.target && e.target.closest && e.target.closest(':is(#tsub, #psub, #ssub, #plsub, #fasub, #actabs, #chattabs, #hbar, .am-nav) button');
-    if (sub) setTimeout(() => settleSoon(document.querySelector('.panel.on')), 30);
-  }, true);
-
-  /* ---------------- 1. page changes ---------------- */
-  try {
-    const panels = () => document.getElementById('p-home');
-    const wrap = panels() && panels().parentElement;
-    /* name the content region, so the browser cross-fades only this area and leaves the app bar alone */
-    if (wrap) wrap.classList.add('content-swap');
-    const HEAVY_TABS = new Set(['brain', 'globe', 'play', 'studio', 'web', 'coding', 'photos']);
-    const orig = A.showTab;
-    let inflight = 0;
-    A.showTab = function (name) {
-      const prev = A.cur;
-      const to = A.order.indexOf(name), from = A.order.indexOf(prev);
-      const dir = to >= from ? 1 : -1;
-      let panel = null; try { panel = document.getElementById('p-' + name); } catch (e) { }
-      /* Skip heavy full-screen GPU screenshot viewTransition on WebGL/interactive tabs so switching is instant (<16ms) */
-      if (still() || !panel || !document.startViewTransition || HEAVY_TABS.has(name) || HEAVY_TABS.has(prev)) {
-        orig(name);
-        return;
-      }
-      try {
-        inflight++;
-        /* the new page slides in from the side you are moving towards in the tab bar */
-        root.dataset.vtdir = dir > 0 ? 'fwd' : 'back';
-        /* the browser only runs the switch on its next painted frame; a minimised or covered window may not paint,
-           so if that has not happened soon, switch anyway rather than leave the app on the old page */
-        let done = false; const sw = () => { if (done) return; done = true; orig(name); };
-        const t = document.startViewTransition(sw);
-        /* a transition cut short (by this, or by a quick second click) is normal, not an error */
-        try { t.ready.catch(() => { }); t.updateCallbackDone.catch(() => { }); } catch (e) { }
-        setTimeout(() => { if (!done) { try { t.skipTransition(); } catch (e) { } sw(); } }, 300);
-        /* the cards settle in once the cross-fade is over: animating them underneath it would only be hidden by it */
-        if (t && t.finished && t.finished.then) t.finished.catch(() => { }).then(() => { inflight--; settleSoon(panel); });
-        else { inflight--; settleSoon(panel); }
-      } catch (e) { try { orig(name); } catch (e2) { } inflight = Math.max(0, inflight - 1); settleSoon(panel); }
+  A.motion.settle = panel => animatePage(panel || document.querySelector('.panel.on'));
+  const showTab = A.showTab;
+  A.showTab = function (name) {
+    const prev = A.cur;
+    const result = showTab.call(this, name);
+    const settle = () => {
+      if (prev === A.cur || name !== A.cur) return;
+      arrival?.cancel();
+      if (!heavy.has(A.cur)) animatePage(document.getElementById('p-' + A.cur));
     };
-  } catch (e) { }
+    if (prev !== A.cur) settle();
+    else result?.then?.(settle, () => {});
+    return result;
+  };
 
   /* ---------------- 2. the loading bar ----------------
      Wrapped around fetch rather than added to 200 call sites. Quiet requests (the constant polling) and long

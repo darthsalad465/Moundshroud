@@ -568,16 +568,19 @@ const CyberPcs = (function () {
             if (!name) return 'usage: ' + cmd + ' <file>';
             if (target === 'root/flag.txt' && !rooted) return cmd + ': /root/flag.txt: Permission denied';
             const text = pc.files[target];
+            if (text == null && dirs.has(target))
+              return '── ' + name + ' ──' + String.fromCharCode(10) + (list(target).length ? list(target).join('  ') : '(this folder is empty)');
             if (text == null) return cmd + ': ' + name + ': No such file or directory';
             const ext = (name.match(/\.([A-Za-z0-9]+)$/) || [, ''])[1].toLowerCase();
-            if (/^\s*\(([^()]{2,90})\)\s*$/.test(text)) return '── ' + name + ' ──\n[ ' + RegExp.$1 + ' ]';
-            if (/^(png|jpe?g|gif|bmp|webp)$/.test(ext)) {
+            const described = /^\s*\(([^()]{2,90})\)\s*$/.exec(text);
+            if (/^(png|jpe?g|gif|bmp|webp|tif|tiff|svg|ico|heic)$/.test(ext)) {
               const hint = (text.match(/\(([^()]{2,90})\)/) || [, ''])[1];
               if (typeof A !== 'undefined' && A.imageView)
                 A.imageView({ path: name, host: pc.ip, user: who, text: hint, ext, os: /windows/i.test(pc.os) ? 'windows' : 'linux' });
               return '── ' + name + ' ──' + String.fromCharCode(10) + '[ ' + ext.toUpperCase() + ' image — 1920x1080 ]' + String.fromCharCode(10) + (hint || '') +
                 String.fromCharCode(10) + 'The picture is open in the viewer — click it, or press Esc, to close.';
             }
+            if (described) return '── ' + name + ' ──\n[ ' + described[1] + ' ]';
             if (/^(zip|docx|xlsx|pptx|7z|rar|gz|tar)$/.test(ext)) return '── ' + name + ' ──\n[ ' + ext.toUpperCase() + ' archive — unzip -p ' + name + ' <member> ]';
             return '── ' + name + ' ──\n' + text;
           }

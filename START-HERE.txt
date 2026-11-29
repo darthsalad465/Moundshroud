@@ -20,6 +20,8 @@ SETUP (about 10 minutes, plus the download time for the AI)
  5. Optional: Prepare > Stock up downloads the offline libraries (Wikipedia and more). They are big (tens of GB), so check your free disk space first.
 
 TIPS
+ - Moundshroud Code: open a new PowerShell (or cmd, or Git Bash) window and type  mcode . The setup put it on your
+   PATH, so it works from any folder;  mcode --help  lists its options, and  mcode --dir C:\work\site  opens a folder.
  - The Today page is home. The Guide tab explains everything, and F1 opens it anywhere.
  - Settings > "Back up everything" saves all your own data in one zip.
  - Your data stays on your PC, in this folder and in Documents\Assistant Notes.

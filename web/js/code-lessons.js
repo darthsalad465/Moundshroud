@@ -1,4 +1,4 @@
-// Cyber › 💻 Coding: a full coding course in 21 subjects (20 languages plus binary), all offline.
+// Cyber › 💻 Coding: offline courses and short coding missions for every language in the catalog.
 // Each language is a map of units from first steps to expert (UNITS in code-lessons-data.js). A unit has hand-written lessons,
 // 🛠 mini projects, a 👑 boss (a mixed test that unlocks the next unit) and 🤖 AI topics: the local AI teaches any topic in the unit
 // and writes practice questions on it. ⚡ Speed rounds are 60 seconds of quick-fire questions. Ranks and 🎖 badges reward progress.
@@ -13,12 +13,13 @@
 (() => {
   if (typeof window === 'undefined' || typeof A === 'undefined' || typeof CodeLessons === 'undefined') return;
   const C = CodeLessons, KEY = 'codelearn';
+  const M = window.CodeMissions || (typeof CodeMissions !== 'undefined' ? CodeMissions : null);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const load = () => { let s = {}; try { s = JSON.parse(ls.get(KEY, '{}')) || {}; } catch (e) { } s = Object.assign({ xp: 0, streak: 0, last: '', done: {}, lang: '', boss: {}, badges: {}, speed: {}, ai: 0 }, s); ['done', 'boss', 'badges', 'speed'].forEach(k => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; }); return s; };
   const store = s => { try { ls.set(KEY, JSON.stringify(s)); } catch (e) { } };
   /* save, then announce any badge that was just earned */
   const save = s => { const got = C.newBadges(s); store(s); got.forEach((b, i) => setTimeout(() => { try { A.toast('🎖 New badge: ' + b.ic + ' ' + b.n + ' (' + b.d + ')', 5000); } catch (e) { } }, 300 + i * 1200)); return got; };
-  const css = '.cl-wrap{max-width:900px;margin:0 auto}.cl-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}.cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}' +
+  const css = '.cl-wrap{max-width:min(1260px,100%);width:100%;margin:0 auto}.cl-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 12px}.cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}' +
     '.cl-lang{cursor:pointer;margin:0}.cl-lang:hover{border-color:var(--acc)}.cl-bar{height:7px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0 2px}.cl-bar>div{height:100%;background:var(--acc)}' +
     '.cl-ed{width:100%;box-sizing:border-box;min-height:180px;font:13px/1.5 Consolas,"Cascadia Mono",monospace;tab-size:4;white-space:pre;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--fg,inherit);resize:vertical}' +
     '.cl-pre{font:13px/1.5 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;word-break:break-word;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;overflow-x:auto}' +
@@ -33,7 +34,16 @@
     '.cl-keys{margin-top:4px}.cl-keys kbd{font:11px Consolas,monospace;padding:0 4px;border:1px solid var(--line);border-radius:4px}.cl-ai{line-height:1.6;margin-top:10px}.cl-ai code{font-family:Consolas,monospace;background:var(--panel2);padding:0 3px;border-radius:3px}' +
     '.cl-unit.lock{opacity:.6}.cl-chip{display:inline-block;margin:3px 4px 3px 0;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;font-size:13px}.cl-chip:hover{border-color:var(--acc)}' +
     '.cl-boss{border-color:color-mix(in srgb,var(--acc) 60%,var(--line))}.cl-big{font-size:30px;font-weight:700}.cl-badge{text-align:center;padding:12px}.cl-badge.off{opacity:.35;filter:grayscale(1)}.cl-badge .ic{font-size:30px}' +
-    '.cl-pnote{margin:0 0 8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:13px;line-height:1.45}.cl-pno{border-color:color-mix(in srgb,var(--bad,#c33) 45%,var(--line));background:color-mix(in srgb,var(--bad,#c33) 9%,transparent)}';
+    '.cl-pnote{margin:0 0 8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:13px;line-height:1.45}.cl-pno{border-color:color-mix(in srgb,var(--bad,#c33) 45%,var(--line));background:color-mix(in srgb,var(--bad,#c33) 9%,transparent)}' +
+    '.cl-code-tag{display:inline-block;font:600 11px/1.2 Consolas,monospace;padding:2px 6px;border-radius:5px;border:1px solid var(--line);background:var(--panel2);color:var(--acc);margin-right:6px;vertical-align:middle}' +
+    '.cl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}.cl-tab{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:12px;color:inherit}.cl-tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}' +
+    '.cl-search{width:100%;box-sizing:border-box;padding:8px 11px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:inherit;font:inherit;margin:0 0 10px}' +
+    '.cl-syllabus{border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}.cl-syllabus ul{margin:6px 0 0;padding-left:18px;line-height:1.55}.cl-syllabus li{margin:2px 0}' +
+    '.cl-guide{margin:10px 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:8px 11px}.cl-guide>summary{cursor:pointer;font-weight:600;font-size:13px}.cl-guide-body{margin-top:8px;font-size:13px;line-height:1.55}' +
+    '.cl-callout{margin-top:8px;padding:8px 11px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);font-size:13px;line-height:1.5}.cl-warn{border-color:color-mix(in srgb,var(--bad,#c33) 40%,var(--line));background:color-mix(in srgb,var(--bad,#c33) 8%,transparent)}' +
+    '.cl-res{display:flex;flex-direction:column;gap:5px;margin-top:6px}.cl-res a{color:var(--acc);text-decoration:none;font-weight:600}.cl-res a:hover{text-decoration:underline}' +
+    '.cl-mm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:8px}.cl-mm-item{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;line-height:1.5}.cl-mm-item b{display:block;margin-bottom:3px;color:var(--acc);font-size:11.5px;letter-spacing:.03em;text-transform:uppercase}' +
+    '.cl-fchat{display:flex;flex-direction:column;gap:8px;margin-top:10px}.cl-fmsg{padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);line-height:1.55;font-size:13.5px}.cl-fmsg.u{background:color-mix(in srgb,var(--acc) 14%,var(--panel2));border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}.cl-fmsg b{display:block;font-size:11.5px;color:var(--mute);margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em}';
   /* Python, JavaScript and HTML run here; every language can be explained by the AI */
   const RUNS = { python: 'python', javascript: 'js', html: 'html' };
   /* the editor's own language name (web/js/code-ed.js), so a lesson's code is coloured in its real language */
@@ -68,7 +78,8 @@
   }
 
   /* view: home | lang | lesson | boss | speed | ai | badges | play. curL is the exercise on screen (a stored lesson, or one the AI wrote). */
-  let H = null, view = 'home', lang = '', curL = null, shown = false, boss = null, sp = null, ai = null, aictl = null;
+  let H = null, view = 'home', lang = '', curL = null, shown = false, boss = null, sp = null, ai = null, aictl = null, trackFilter = 'All', searchQ = '';
+  const TRACKS = ['All', 'Full College Courses', 'Systems & Low-Level', 'Application & Enterprise', 'Web & Scripting', 'Data & Databases', 'Shell & Automation', 'Functional & Logic', 'Data & Scientific', 'Foundations & Visual', 'Esoteric & Theory'];
   const langOf = id => C.LANGS.find(x => x.id === id) || C.LANGS[0];
   const bar = (n, of) => '<div class="cl-bar"><div style="width:' + Math.round(100 * n / Math.max(1, of)) + '%"></div></div>';
   const lessonNow = () => curL;
@@ -86,30 +97,96 @@
     const r = C.rankOf(s.xp), got = Object.keys(s.badges).length, nx = s.lang && C.nextStep(s.lang, s);
     const toNext = r.next ? bar(s.xp - r.at, r.next.at - r.at) + '<div class="small mute">' + (r.next.at - s.xp) + ' points to ' + r.next.ic + ' ' + r.next.n + '</div>' : bar(1, 1) + '<div class="small mute">The top rank. Respect.</div>';
     const cont = !nx ? '' : nx.boss ? '<button class="pri" data-cl="boss" data-id="' + nx.boss.id + '">Continue ' + esc(langOf(nx.boss.lang).n) + ': 👑 face the Unit ' + nx.boss.n + ' boss →</button>' : '<button class="pri" data-cl="lesson" data-id="' + nx.lesson.id + '">Continue ' + esc(langOf(nx.lesson.lang).n) + ': ' + esc(nx.lesson.t) + ' →</button>';
-    return '<div class="cl-card"><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:38px">' + r.ic + '</div><div style="flex:1;min-width:220px"><b style="font-size:20px">' + esc(r.n) + '</b> <span class="small mute">· ' + s.xp + ' points</span><div class="small mute">Learn to code, from your first line to expert. Everything works offline.</div></div><div style="text-align:right"><div>🔥 <b>' + s.streak + '</b> ' + (s.streak === 1 ? 'day' : 'days') + ' in a row</div><div class="small mute">Lessons done: ' + Object.keys(s.done).length + ' of ' + C.LESSONS.length + '</div></div></div>' + toNext +
+    return '<div class="cl-card"><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:38px">' + r.ic + '</div><div style="flex:1;min-width:220px"><b style="font-size:20px">' + esc(r.n) + '</b> <span class="small mute">· ' + s.xp + ' points</span><div class="small mute">Full college-grade coding courses from beginner to advanced. Everything works offline.</div></div><div style="text-align:right"><div>🔥 <b>' + s.streak + '</b> ' + (s.streak === 1 ? 'day' : 'days') + ' in a row</div><div class="small mute">Lessons done: ' + Object.keys(s.done).length + ' of ' + C.LESSONS.length + '</div></div></div>' + toNext +
       '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap">' + cont + '<button class="ib" data-cl="speed" data-id="all">⚡ Speed round</button><button class="ib" data-cl="badges">🎖 Badges ' + got + '/' + C.BADGES.length + '</button></div></div>';
+  }
+  function langCardsHtml(s) {
+    const q = searchQ.trim().toLowerCase();
+    const list = C.LANGS.filter(x => {
+      const m = C.courseMeta && C.courseMeta(x.id);
+      const ls2 = C.byLang(x.id);
+      if (trackFilter === 'Full College Courses') { if (ls2.length < 15) return false; }
+      else if (trackFilter !== 'All') { if (!m || m.track !== trackFilter) return false; }
+      if (q) {
+        const hay = (x.n + ' ' + x.id + ' ' + x.about + ' ' + (m ? m.code + ' ' + m.track : '')).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    if (!list.length) return '<div class="cl-card small mute">No languages match that filter.</div>';
+    return list.map(x => {
+      const ls2 = C.byLang(x.id), d = ls2.filter(l => s.done[l.id]).length, us = C.unitsOf(x.id), bb = us.filter(u => s.boss[u.id]).length, projs = ls2.filter(l => l.proj).length;
+      const m = C.courseMeta && C.courseMeta(x.id);
+      const data = s.missions?.[x.id];
+      const medal = M && M.medal(Math.max(data?.best || 0, data?.hardBest || 0));
+      return '<div class="cl-card cl-lang" data-cl="lang" data-id="' + x.id + '"><div class="row" style="justify-content:space-between;align-items:center"><span style="font-size:26px">' + x.ic + '</span>' + (m && m.code ? '<span class="cl-code-tag">' + esc(m.code) + '</span>' : '') + '</div><b>' + esc(x.n) + '</b>' + (x.run ? ' <span class="small" style="color:var(--acc)">runs here</span>' : '') + '<div class="small mute" style="margin-top:4px;line-height:1.45">' + esc(x.about) + '</div>' + bar(d, ls2.length) + '<div class="small mute">' + us.length + ' units · ' + d + '/' + ls2.length + ' lessons' + (projs ? ' · 🛠️ ' + projs : '') + (bb ? ' · 👑 ' + bb : '') + '</div>' +
+        (M && M.details(x.id) ? '<button class="ib" style="margin-top:10px" data-cl="mission" data-id="' + x.id + '" aria-label="' + esc(x.n) + ' coding mission">Mission' + (medal ? ' · ' + esc(medal) : '') + '</button>' : '') + '</div>';
+    }).join('');
   }
   function home() {
     const s = load();
-    return '<div class="dw-gateway"><div><b>Debug workshop</b><small>Endless repair tickets in 82 languages at three difficulty levels: real broken functions for JavaScript and Python (run against test cases), and one quietly changed token to find in every other language.</small></div><button class="ib" data-cl="workshop">Open a repair ticket →</button></div>' + rankCard(s) +
+    const tabs = '<div class="cl-tabs">' + TRACKS.map(t => '<button class="cl-tab' + (trackFilter === t ? ' on' : '') + '" data-cl="track" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>';
+    const missionId = s.missionLang || s.lang || C.LANGS[0].id;
+    return firstStepsCard(s, s.firstStepsLang || 'python', true) + missionCard(s, missionId) + '<div class="dw-gateway"><div><b>Debug workshop</b><small>Endless repair tickets in 82 languages at three difficulty levels: real broken functions for JavaScript and Python (run against test cases), and one quietly changed token to find in every other language.</small></div><button class="ib" data-cl="workshop">Open a repair ticket →</button></div>' + rankCard(s) +
       '<div class="cl-card cl-lang" data-cl="slab" style="margin-bottom:12px"><div class="row" style="gap:12px;align-items:center"><div style="font-size:28px">🦠</div><div style="flex:1"><b>Sample lab</b><div class="small mute" style="line-height:1.45">Paste or drop a suspicious file and read what it is and what it says it does — hashes, sections, scripts, addresses, registry keys. Nothing runs; behaviour comes only from a disposable Windows Sandbox VM.</div></div><span class="small" style="color:var(--acc)">Open →</span></div></div>' +
       '<div class="cl-card cl-lang" data-cl="play" style="margin-bottom:12px"><div class="row" style="gap:12px;align-items:center"><div style="font-size:28px">🧪</div><div style="flex:1"><b>Code playground</b><div class="small mute" style="line-height:1.45">' + (window.PlayLangs ? PlayLangs.LANGS.length + ' languages, from Python and C to Brainfuck and Shakespeare. ' : '') + 'Run programs offline, preview HTML and CSS, or ask the AI to explain your code.</div></div><span class="small" style="color:var(--acc)">Open →</span></div></div>' +
-      '<div class="cl-grid">' + C.LANGS.map(x => { const ls2 = C.byLang(x.id), d = ls2.filter(l => s.done[l.id]).length, us = C.unitsOf(x.id), bb = us.filter(u => s.boss[u.id]).length; return '<div class="cl-card cl-lang" data-cl="lang" data-id="' + x.id + '"><div style="font-size:26px">' + x.ic + '</div><b>' + esc(x.n) + '</b>' + (x.run ? ' <span class="small" style="color:var(--acc)">runs here</span>' : '') + '<div class="small mute" style="margin-top:4px;line-height:1.45">' + esc(x.about) + '</div>' + bar(d, ls2.length) + '<div class="small mute">' + us.length + ' units · ' + d + ' of ' + ls2.length + ' lessons' + (bb ? ' · 👑 ' + bb : '') + '</div></div>'; }).join('') + '</div>';
+      '<input id="clsearch" class="cl-search" type="search" data-ownkeys="" placeholder="Search ' + C.LANGS.length + ' languages by name, topic, or course code (e.g. Rust, CS 230, SQL, Assembly)…" value="' + esc(searchQ) + '">' +
+      tabs + '<div class="cl-grid" id="clgrid">' + langCardsHtml(s) + '</div>';
   }
 
-  /* ----- a language: its units in order, each with lessons, projects, a boss and AI topics ----- */
+  /* ----- a language: syllabus, unit lecture guides, lessons, projects, a boss and AI topics ----- */
+  function unitGuideHtml(uid, openByDefault) {
+    const g = C.unitGuide && C.unitGuide(uid);
+    if (!g) return '';
+    return '<details class="cl-guide"' + (openByDefault ? ' open' : '') + '><summary>📖 Unit lecture notes &amp; syntax cheat sheet</summary><div class="cl-guide-body">' +
+      (g.overview ? '<div>' + esc(g.overview) + '</div>' : '') +
+      (g.syntax ? '<pre class="cl-pre">' + esc(g.syntax) + '</pre>' : '') +
+      (g.pitfalls ? '<div class="cl-callout cl-warn"><b>⚠️ Common pitfall:</b> ' + esc(g.pitfalls) + '</div>' : '') +
+      '</div></details>';
+  }
+  function mentalModelHtml(langId, langName) {
+    const mm = window.CodeMentalModels && window.CodeMentalModels.getModel(langId);
+    if (!mm) return '';
+    return '<details class="cl-guide" style="margin-top:10px" open><summary>🧠 How ' + esc(langName) + ' Actually Works Under the Hood</summary>' +
+      '<div class="cl-mm-grid">' +
+      '<div class="cl-mm-item"><b>⚙️ Execution Model</b>' + esc(mm.exec) + '</div>' +
+      '<div class="cl-mm-item"><b>🧱 Memory &amp; Data Model</b>' + esc(mm.mem) + '</div>' +
+      '<div class="cl-mm-item"><b>📐 Types &amp; Evaluation</b>' + esc(mm.types) + '</div>' +
+      '<div class="cl-mm-item"><b>🧭 Why It Exists</b>' + esc(mm.why) + '</div>' +
+      '</div>' +
+      '<div class="cl-callout" style="margin-top:8px"><b>💡 How to Think in ' + esc(langName) + ':</b> ' + esc(mm.shift) + '</div>' +
+      '</details>';
+  }
+  function syllabusCard(x, m) {
+    if (!m) return '';
+    const outs = (m.outcomes || []).length ? '<div style="margin-top:8px"><b class="small">What you will master:</b><ul class="small">' + m.outcomes.map(o => '<li>' + esc(o) + '</li>').join('') + '</ul></div>' : '';
+    const res = (m.resources || []).length ? '<details class="cl-guide" style="margin-top:10px"><summary>📚 Free &amp; Open-Source Textbooks &amp; Course References (' + m.resources.length + ')</summary><div class="cl-res small">' +
+      m.resources.map(r => '<div><a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.name) + '</a> <span class="mute">· ' + esc(r.kind) + '</span></div>').join('') +
+      '</div></details>' : '';
+    return '<div class="cl-card cl-syllabus"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">' +
+      (m.code ? '<span class="cl-code-tag">' + esc(m.code) + '</span>' : '') +
+      '<b>Course Syllabus · Beginner → Advanced</b>' +
+      (m.track ? '<span class="small mute">· ' + esc(m.track) + '</span>' : '') +
+      (m.hours ? '<span class="small mute">· ⏱ ' + esc(m.hours) + '</span>' : '') +
+      '</div>' +
+      (m.summary ? '<div class="small" style="margin-top:6px;line-height:1.55">' + esc(m.summary) + '</div>' : '') +
+      (m.prereq ? '<div class="small mute" style="margin-top:4px"><b>Prerequisites:</b> ' + esc(m.prereq) + '</div>' : '') +
+      mentalModelHtml(x.id, x.n) + outs + res + '</div>';
+  }
   function langPage() {
-    const s = load(), x = langOf(lang), us = C.unitsOf(lang), open = C.unlocked(lang, s), all = C.byLang(lang), d = all.filter(l => s.done[l.id]).length;
-    const head = back('home', '', 'All languages') + '<div class="cl-card"><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:30px">' + x.ic + '</div><div style="flex:1;min-width:200px"><b style="font-size:19px">' + esc(x.n) + '</b><div class="small mute">' + esc(x.about) + (x.run ? ' Your code runs right here.' : '') + '</div></div><button class="ib" data-cl="speed" data-id="' + lang + '">⚡ Speed round' + (s.speed[lang] ? ' · best ' + s.speed[lang] : '') + '</button></div>' + bar(d, all.length) +
-      '<div class="small mute">' + us.length + ' units · ' + d + ' of ' + all.length + ' lessons · 👑 ' + us.filter(u => s.boss[u.id]).length + ' of ' + us.filter(C.hasBoss).length + ' bosses. Every unit lists its topics: tap one and the AI teaches it and quizzes you.</div></div>';
-    return head + us.map((u, i) => {
+    const s = load(), x = langOf(lang), us = C.unitsOf(lang), open = C.unlocked(lang, s), all = C.byLang(lang), d = all.filter(l => s.done[l.id]).length, m = C.courseMeta && C.courseMeta(lang);
+    const head = '<div class="cl-card"><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><div style="font-size:30px">' + x.ic + '</div><div style="flex:1;min-width:200px"><b style="font-size:19px">' + (m && m.code ? '<span class="cl-code-tag">' + esc(m.code) + '</span>' : '') + esc(x.n) + '</b><div class="small mute">' + esc(x.about) + (x.run ? ' Your code runs right here.' : '') + '</div></div><button class="ib" data-cl="speed" data-id="' + lang + '">⚡ Speed round' + (s.speed[lang] ? ' · best ' + s.speed[lang] : '') + '</button></div>' + bar(d, all.length) +
+      '<div class="small mute">' + us.length + ' units · ' + d + ' of ' + all.length + ' lessons · 👑 ' + us.filter(u => s.boss[u.id]).length + ' of ' + us.filter(C.hasBoss).length + ' bosses. Open any unit\'s lecture notes before starting, or tap a topic chip for an AI deep dive.</div></div>' + syllabusCard(x, m);
+    return back('home', '', 'All languages') + firstStepsCard(s, lang) + head + missionCard(s, lang) + us.map((u, i) => {
       const ls2 = C.unitLessons(u), dn = ls2.filter(l => s.done[l.id]).length, isOpen = open[i], beaten = !!s.boss[u.id];
       const title = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><b>' + (isOpen ? '' : '🔒 ') + 'Unit ' + u.n + ' · ' + esc(u.t) + '</b><span class="small mute">' + (ls2.length ? dn + ' of ' + ls2.length + ' lessons' : 'taught by the AI') + (beaten ? ' · 👑 beaten' : '') + '</span></div>' + (ls2.length ? bar(dn, ls2.length) : '');
-      if (!isOpen) return '<div class="cl-card cl-unit lock">' + title + '<div class="small mute" style="margin-top:6px">Beat the Unit ' + us[i - 1].n + ' boss to unlock it. Topics: ' + esc(u.topics.join(', ')) + '.</div><div style="margin-top:8px"><button class="ib" data-cl="boss" data-id="' + us[i - 1].id + '">👑 Face the Unit ' + us[i - 1].n + ' boss</button></div></div>';
+      const first = unitStepsButton(u, s);
+      if (!isOpen) return '<div class="cl-card cl-unit"><div class="cl-unit lock">' + title + '<div class="small mute" style="margin-top:6px">Beat the Unit ' + us[i - 1].n + ' boss to unlock its exercises. Topics: ' + esc(u.topics.join(', ')) + '.</div></div><div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">' + first + '<button class="ib" data-cl="boss" data-id="' + us[i - 1].id + '">👑 Face the Unit ' + us[i - 1].n + ' boss</button></div></div>';
+      const guide = unitGuideHtml(u.id, false);
       const rows = ls2.map(l => '<div class="cl-row" data-cl="lesson" data-id="' + l.id + '"><span style="font-size:18px">' + (s.done[l.id] ? '✅' : l.proj ? '🛠️' : '⬜') + '</span><span style="flex:1">' + esc(l.t) + '</span><span class="small mute">' + (l.proj ? 'mini project · ' : '') + kindName(l.ex.k) + '</span></div>').join('');
       const bossRow = C.hasBoss(u) ? '<div class="cl-row cl-boss" data-cl="boss" data-id="' + u.id + '"><span style="font-size:18px">👑</span><span style="flex:1"><b>Boss challenge</b> <span class="small mute">' + Math.min(C.BOSS_SIZE, C.bossPool(u).length) + ' mixed questions, no hints. Get 80% to ' + (us[i + 1] ? 'unlock Unit ' + (u.n + 1) : 'finish the course') + '.</span></span><span class="small">' + (beaten ? '✅ beaten' : 'Fight →') + '</span></div>' : '';
       const chips = '<div class="small mute" style="margin-top:10px">🤖 Learn any topic with the AI:</div><div>' + u.topics.map(t => '<span class="cl-chip" data-cl="topic" data-u="' + u.id + '" data-t="' + esc(t) + '">' + esc(t) + '</span>').join('') + '</div>';
-      return '<div class="cl-card cl-unit">' + title + rows + bossRow + chips + '</div>';
+      return '<div class="cl-card cl-unit">' + title + '<div style="margin:8px 0">' + first + '</div>' + guide + rows + bossRow + chips + '</div>';
     }).join('');
   }
 
@@ -148,9 +225,50 @@
   }
   function lessonPage() {
     const l = curL; if (!l) return home(); const x = langOf(l.lang), u = C.unitOf(l.id), list = u ? C.unitLessons(u) : C.byLang(l.lang), i = list.indexOf(l), done = load().done[l.id];
-    return '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="ib" data-cl="lang" data-id="' + l.lang + '">← ' + esc(x.n) + '</button><span class="small mute">' + (u ? 'Unit ' + u.n + ' · ' + esc(u.t) + ' · ' : '') + C.LEVELS[l.lv] + ' · ' + (l.proj ? '🛠 mini project' : 'lesson ' + (i + 1) + ' of ' + list.length) + (done ? ' · ✅ done' : '') + '</span></div>' +
-      '<div class="cl-card"><b style="font-size:18px">' + (l.proj ? '🛠️' : x.ic) + ' ' + esc(l.t) + '</b><div style="margin-top:6px;line-height:1.6">' + esc(l.teach) + '</div></div><div class="cl-card">' + exBody(l, true) + '<div id="clfb"></div></div>' +
+    const why = window.CodeMentalModels ? window.CodeMentalModels.explainLesson(l, x.n) : '';
+    const extras = (l.deep ? '<div class="cl-callout"><b>🎓 Deep dive:</b> ' + esc(l.deep) + '</div>' : '') +
+      (l.pitfall ? '<div class="cl-callout cl-warn"><b>⚠️ Watch out:</b> ' + esc(l.pitfall) + '</div>' : '') +
+      (why ? '<details class="cl-guide"><summary>🔬 Why this works under the hood</summary><div class="cl-guide-body">' + esc(why) + '</div></details>' : '') +
+      (u ? unitGuideHtml(u.id, false) : '') +
+      '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="ib" data-cl="lwhy">🤖 Explain WHY this works step-by-step</button><button class="ib" data-cl="lwhystop" id="clwhystop" hidden>■ Stop</button></div><div id="clwhy" class="cl-ai"></div>';
+    const resume = mission?.lesson === l.id ? '<button class="ib" data-cl="mission" data-id="' + l.lang + '">Return to mission</button>' : '';
+    const instructions = {
+      run: 'Read the starter code. Make one small change, then choose Run and check. The Output box below shows what happened.',
+      html: 'Change one part of the starter text, then look at the preview. Choose Check when the page matches the task.',
+      predict: 'Read the example one line at a time. Type the words or number you think the code would show.',
+      fix: 'Start with the highlighted line. You can edit the copy of that line in the answer box.',
+      blank: 'Each box is a missing piece. Use the words and symbols around it to work out what belongs there.',
+      choice: 'Read the question and choose the answer that best fits the example.'
+    };
+    return '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="ib" data-cl="lang" data-id="' + l.lang + '">← ' + esc(x.n) + '</button>' + resume + (u ? unitStepsButton(u, load()) : '') + '<span class="small mute">' + (u ? 'Unit ' + u.n + ' · ' + esc(u.t) + ' · ' : '') + C.LEVELS[l.lv] + ' · ' + (l.proj ? '🛠 mini project' : 'lesson ' + (i + 1) + ' of ' + list.length) + (done ? ' · ✅ done' : '') + '</span></div>' +
+      '<div class="cl-card"><b style="font-size:18px">' + (l.proj ? '🛠️' : x.ic) + ' ' + esc(l.t) + '</b><div style="margin-top:6px;line-height:1.6">' + esc(l.teach) + '</div>' +
+      (extras ? '<details class="cl-guide"><summary>More detail and reference notes</summary>' + extras + '</details>' : '') +
+      '</div><div class="cl-card"><p><strong>What to do</strong><br>' + esc(instructions[l.ex.k] || '') + '</p>' + exBody(l, true) + '<div id="clfb"></div></div>' +
       (l.lang === 'scratch' ? scratchLessonBody(l) : '');
+  }
+  async function explainLessonWhy() {
+    const l = curL, box = H && H.querySelector('#clwhy'), stop = H && H.querySelector('#clwhystop');
+    if (!l || !box) return;
+    if (!A.ai || !A.ai.stream) { box.innerHTML = '<div class="small mute">Local AI is not available right now. Check that a model is selected at the top of the window.</div>'; return; }
+    if (aictl) aictl.abort();
+    const ctl = aictl = new AbortController(), x = langOf(l.lang), mm = window.CodeMentalModels && window.CodeMentalModels.getModel(l.lang);
+    const code = l.ex.sol || l.ex.code || '';
+    const prompt = 'You are a master CS professor teaching deep understanding of ' + x.n + ' (not surface memorization).\n' +
+      'Lesson: "' + l.t + '" (' + C.LEVELS[l.lv] + ')\n' +
+      'Summary: ' + l.teach + '\n' +
+      (mm ? 'Language architecture: ' + mm.exec + ' ' + mm.mem + ' ' + mm.types + '\n' : '') +
+      (code ? 'Code:\n```\n' + code + '\n```\n' : '') +
+      'Explain in clear, specific, deeply illuminating detail:\n' +
+      '1. **Step-by-step execution**: What the compiler/interpreter/CPU actually does on each line.\n' +
+      '2. **WHY it works this way**: Connect it to ' + x.n + '\'s memory, type, or evaluation design.\n' +
+      '3. **What breaks if you change it**: One subtle variation that fails or behaves differently, and why.\n' +
+      'Keep it crisp, concrete, and under 320 words. Use ``` code blocks where helpful.';
+    box.innerHTML = '<div class="small mute">🤖 Breaking down how and why this works…</div>';
+    if (stop) stop.hidden = false;
+    try { await A.ai.stream([{ role: 'user', content: prompt }], t => { if (curL !== l || ctl.signal.aborted) return; box.innerHTML = fmt(t); }, ctl.signal, { temp: 0.25 }); }
+    catch (e) { if (!ctl.signal.aborted) box.innerHTML = '<div class="small mute">Could not reach the local AI: ' + esc(e.message || e) + '</div>'; }
+    if (aictl === ctl) aictl = null;
+    if (stop) stop.hidden = true;
   }
 
   /* ----- 👑 boss: a few of the unit's lessons, mixed, one at a time, no hints ----- */
@@ -184,6 +302,96 @@
   }
   const answerText = l => { const ex = l.ex; return ex.k === 'choice' ? ex.opts[ex.a] : ex.k === 'blank' ? ex.ans.map(a => a[0]).join(' · ') : ex.k === 'run' || ex.k === 'html' ? (ex.hint || ex.sol || '').split('\n')[0] : (ex.ans || [''])[0]; };
 
+  let mission = null, firstUnitId = '';
+
+  function unitStepsButton(unit, state) {
+    if (typeof CodeUnitSteps === 'undefined') return '';
+    const index = state.unitFirstSteps?.[unit.id] || 0;
+    const total = CodeUnitSteps.examples(C, unit).length;
+    const label = index >= total ? 'Review First steps' : index > 0 ? 'Continue First steps' : 'First steps for this unit';
+    return total ? '<button class="ib" data-cl="unit-steps" data-id="' + esc(unit.id) + '">' + label + '</button>' : '';
+  }
+
+  function firstStepsCard(s, id, atHome = false) {
+    if (typeof CodeFirstSteps === 'undefined') return '';
+    const course = langOf(id);
+    const steps = CodeFirstSteps.lessons(C, course.id);
+    if (!steps.length) return '';
+    const index = s.firstSteps?.[course.id] || 0;
+    const label = index >= steps.length ? 'Review ' + course.n + ' First steps' :
+      index > 0 ? 'Continue ' + course.n + ' First steps' : 'Start with ' + course.n;
+    return '<section class="cl-card cl-mission"><h2>' + (atHome ? 'New to coding? Start here.' : 'First steps in ' + esc(course.n)) +
+      '</h2><p>Read a tiny example together, see what it does, then try a question with help. You can take your time.</p>' +
+      '<button class="pri" data-cl="first-steps" data-id="' + esc(course.id) + '">' + esc(label) + ' →</button></section>';
+  }
+
+  function mountFirstSteps(host) {
+    const course = langOf(lang);
+    const units = C.unitsOf(course.id);
+    const unit = units.find(item => item.id === firstUnitId);
+    const s = load();
+    const unlocked = !unit || C.unlocked(course.id, s)[units.indexOf(unit)];
+    CodeFirstSteps.mount(host, {
+      course, catalog: C,
+      examples: unit ? CodeUnitSteps.examples(C, unit) : undefined,
+      unitLabel: unit ? 'Unit ' + unit.n + ' · ' + unit.t : '',
+      read: () => unit ? load().unitFirstSteps?.[unit.id] : load().firstSteps?.[course.id],
+      write: index => {
+        const updated = load();
+        if (unit) {
+          updated.unitFirstSteps = { ...updated.unitFirstSteps, [unit.id]: index };
+        } else {
+          updated.firstStepsLang = course.id;
+          updated.firstSteps = { ...updated.firstSteps, [course.id]: index };
+        }
+        store(updated);
+      },
+      back: () => go('lang', course.id), backLabel: course.n + ' course',
+      done: () => {
+        const first = (unit ? C.unitLessons(unit) : C.byLang(course.id))[0];
+        return unlocked && first ? go('lesson', first.id) : go('lang', course.id);
+      },
+      nextLabel: unlocked ? 'Open the first lesson' : 'Return to the course'
+    })?.focus();
+  }
+
+  function missionCard(s, id) {
+    const theme = M?.details(id);
+    if (!theme) return '';
+    const data = s.missions?.[id], run = data?.run, resume = run?.ids?.length > run?.index;
+    const medal = M.medal(Math.max(data?.best || 0, data?.hardBest || 0));
+    return '<article class="cl-card cl-mission"><div class="cl-mission-kicker">Coding missions · ' + esc(langOf(id).n) + '</div><h2>' + esc(theme.title) + '</h2>' +
+      '<p>' + esc(theme.goal) + '</p><div class="row"><button class="pri" data-cl="mission" data-id="' + id + '">' +
+      (resume ? 'Resume mission' : 'Open mission') + ' →</button>' + (medal ? '<span class="cl-mission-medal">' + medal + ' medal</span>' : '') +
+      '</div></article>';
+  }
+
+  function openMission(id) {
+    if (!M?.details(id) || typeof CodeMissionPlayer === 'undefined') return;
+    mission = { id, lesson: '' };
+    lang = id;
+    go('mission');
+    H?.querySelector('[data-mission-title]')?.focus({ preventScroll: true });
+  }
+
+  function mountMission(host) {
+    CodeMissionPlayer.mount(host, {
+      course: langOf(mission.id),
+      catalog: C,
+      read: id => load().missions?.[id],
+      write: (id, state) => {
+        const s = load();
+        s.missionLang = id;
+        s.missions = { ...s.missions, [id]: state };
+        store(s);
+      },
+      back: () => go('lang', mission.id),
+      backLabel: langOf(mission.id).n,
+      firstSteps: () => { lang = mission.id; firstUnitId = ''; go('first'); },
+      lesson: id => { mission.lesson = id; go('lesson', id); }
+    });
+  }
+
   /* ----- ⚡ speed round: 60 seconds, quick questions, 3 points each ----- */
   function startSpeed(id) {
     const s = load(), pool = C.speedPool(id, s.done); if (!pool.length) return;
@@ -210,22 +418,81 @@
     setTimeout(() => { if (sp !== p || p.over) return; p.wait = false; let nx = curL; for (let k = 0; k < 5 && nx === curL; k++) nx = C.shuffle(p.pool)[0]; curL = nx; if (view === 'speed') draw(); }, ok ? 500 : 1400);
   }
 
-  /* ----- 🤖 AI topics: the local AI teaches the topic, then writes practice questions that are checked like the stored ones ----- */
+  /* ----- 🤖 AI topics: the local AI teaches the topic, answers follow-up questions, and writes verified practice questions ----- */
   function startTopic(uid, topic) {
     const u = C.unitsOf(uid.replace(/-u\d+$/, '')).find(x => x.id === uid); if (!u) return; const us = C.unitsOf(u.lang);
-    lang = u.lang; ai = { u, topic, lv: u.n <= Math.ceil(us.length / 3) ? 1 : u.n <= Math.ceil(us.length * 2 / 3) ? 2 : 3, teach: '', busy: '', msg: '', item: null, right: 0, answered: false }; curL = null; go('ai');
+    lang = u.lang; ai = { u, topic, lv: u.n <= Math.ceil(us.length / 3) ? 1 : u.n <= Math.ceil(us.length * 2 / 3) ? 2 : 3, teach: '', chat: [], busy: '', msg: '', item: null, right: 0, answered: false }; curL = null; go('ai');
   }
   function aiPage() {
     const a = ai; if (!a) return home(); const x = langOf(a.u.lang);
+    const chatHtml = (a.chat || []).map((m, idx) => '<div class="cl-fmsg' + (m.role === 'user' ? ' u' : '') + '"><b>' + (m.role === 'user' ? 'You' : '🤖 Tutor') + '</b><div class="cl-ai" style="margin-top:0" data-fmsg="' + idx + '">' + (m.role === 'user' ? esc(m.content) : fmt(m.content)) + '</div></div>').join('');
+    const followCard = (a.teach || (a.chat && a.chat.length))
+      ? '<div class="cl-card"><b>💬 Ask a follow-up question</b><div class="small mute" style="margin-top:2px">Dig deeper into the lesson above — ask why something works, request another example, or test your understanding.</div>' +
+        (chatHtml ? '<div class="cl-fchat" id="clfchat">' + chatHtml + '</div>' : '') +
+        '<div style="margin-top:8px">' +
+        ['Why does this work under the hood?', 'Walk me through an example line by line', 'Give me a harder real-world example', 'What common bug should I watch for?'].map(q => '<span class="cl-chip" data-cl="aquick" data-q="' + esc(q) + '">' + esc(q) + '</span>').join('') +
+        '</div>' +
+        '<div class="row" style="gap:8px;margin-top:8px;align-items:flex-end;flex-wrap:wrap">' +
+        '<textarea id="claiq" class="cl-ans" data-ownkeys="" rows="2" placeholder="Ask a follow-up question about ' + esc(a.topic) + '… (Enter sends, Shift+Enter new line)"' + (a.busy ? ' disabled' : '') + '></textarea>' +
+        '<button class="pri" data-cl="aask"' + (a.busy ? ' disabled' : '') + '>Ask</button>' +
+        (a.busy ? '<button class="ib" data-cl="astop">■ Stop</button>' : '') +
+        '</div></div>'
+      : '';
     return back('lang', a.u.lang, x.n) + '<div class="cl-card"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><div style="font-size:30px">🤖</div><div style="flex:1;min-width:200px"><b style="font-size:18px">' + esc(x.n) + ': ' + esc(a.topic) + '</b><div class="small mute">Unit ' + a.u.n + ' · ' + esc(a.u.t) + ' · taught by the AI on this PC' + (a.right ? ' · ✅ ' + a.right + ' right' : '') + '</div></div></div>' +
-      '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="' + (a.teach ? 'ib' : 'pri') + '" data-cl="ateach"' + (a.busy ? ' disabled' : '') + '>📖 Teach me this</button><button class="' + (a.teach ? 'pri' : 'ib') + '" data-cl="aq"' + (a.busy ? ' disabled' : '') + '>✏️ ' + (a.item ? 'Another question' : 'Practice question') + '</button>' + (a.busy ? '<button class="ib" data-cl="astop">■ Stop</button>' : '') + '</div>' +
+      '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="' + (a.teach ? 'ib' : 'pri') + '" data-cl="ateach"' + (a.busy ? ' disabled' : '') + '>📖 ' + (a.teach ? 'Re-teach this' : 'Teach me this') + '</button><button class="' + (a.teach ? 'pri' : 'ib') + '" data-cl="aq"' + (a.busy ? ' disabled' : '') + '>✏️ ' + (a.item ? 'Another question' : 'Practice question') + '</button>' + (a.busy ? '<button class="ib" data-cl="astop">■ Stop</button>' : '') + '</div>' +
       '<div id="clteach" class="cl-ai">' + (a.teach ? fmt(a.teach) : '') + '</div>' + (a.busy ? '<div class="small mute" style="margin-top:8px">🤖 ' + esc(a.busy) + '</div>' : '') + (a.msg ? '<div class="small mute" style="margin-top:8px">' + esc(a.msg) + '</div>' : '') + '</div>' +
+      followCard +
       (a.item ? '<div class="cl-card">' + (a.item.teach ? '<div style="line-height:1.6;margin-bottom:8px">' + esc(a.item.teach) + '</div>' : '') + exBody(curL, false) + '<div id="clfb"></div><div class="small mute" style="margin-top:8px">' + (a.item.checked ? '✔ Written by the AI and checked by running it in the sandbox.' : 'Written by the AI, so it is usually right but can be wrong. The stored lessons are checked by hand.') + '</div></div>' : '');
+  }
+  async function aiFollowUp(preset) {
+    const a = ai; if (!a || !A.ai || !A.ai.stream) { if (a) { a.msg = 'The AI is not available.'; draw(); } return; }
+    const inp = H && H.querySelector('#claiq');
+    const q = (preset != null ? String(preset) : (inp ? inp.value : '')).trim();
+    if (!q || a.busy) return;
+    if (aictl) aictl.abort();
+    const ctl = aictl = new AbortController();
+    a.chat = a.chat || [];
+    a.chat.push({ role: 'user', content: q });
+    const replyIdx = a.chat.length;
+    a.chat.push({ role: 'assistant', content: '' });
+    a.busy = 'Answering your follow-up…'; a.msg = '';
+    draw();
+    const x = langOf(a.u.lang), mm = window.CodeMentalModels && window.CodeMentalModels.getModel(a.u.lang);
+    const sys = 'You are an expert CS professor tutoring a ' + C.LEVELS[a.lv].toLowerCase() + ' learner on "' + a.topic + '" in ' + x.n + ' (Unit ' + a.u.n + ': ' + a.u.t + '). ' +
+      (mm ? 'Language architecture: ' + mm.exec + ' ' + mm.mem + ' ' + mm.types + ' ' : '') +
+      'Answer the student\'s follow-up clearly, specifically, and in depth — explain WHY things work under the hood, use concrete ``` code examples when helpful, and stay directly grounded in the lesson.';
+    const msgs = [{ role: 'system', content: sys }];
+    if (a.teach) {
+      msgs.push({ role: 'user', content: 'Teach me "' + a.topic + '" in ' + x.n + '.' });
+      msgs.push({ role: 'assistant', content: a.teach });
+    }
+    a.chat.slice(0, -1).slice(-12).forEach(m => msgs.push({ role: m.role, content: m.content }));
+    try {
+      await A.ai.stream(msgs, t => {
+        if (ai !== a || ctl.signal.aborted) return;
+        a.chat[replyIdx].content = t;
+        const box = H && H.querySelector('[data-fmsg="' + replyIdx + '"]');
+        if (box) box.innerHTML = fmt(t);
+      }, ctl.signal, { temp: 0.3 });
+    } catch (e) {
+      if (!ctl.signal.aborted && ai === a) {
+        a.chat[replyIdx].content = 'Could not answer: ' + (e.message || e) + '. Check that a model is chosen at the top of the window.';
+      }
+    }
+    if (aictl === ctl) aictl = null;
+    if (ai === a) {
+      if (!a.chat[replyIdx].content) a.chat.pop();
+      a.busy = '';
+      if (view === 'ai') draw();
+    }
   }
   async function aiTeach() {
     const a = ai; if (!a || !A.ai || !A.ai.stream) { if (a) { a.msg = 'The AI is not available.'; draw(); } return; }
-    if (aictl) aictl.abort(); const ctl = aictl = new AbortController(); a.busy = 'Writing the lesson…'; a.teach = ''; a.msg = ''; draw();
-    const x = langOf(a.u.lang), prompt = 'Teach "' + a.topic + '" in ' + x.n + ' to a ' + C.LEVELS[a.lv].toLowerCase() + ' learner. Use plain, short sentences. Include: what it is and why it matters, the exact syntax, two short code examples with what they output, one common mistake and how to avoid it, and a one-line summary. Keep it under 300 words. Use ``` code blocks.';
+    if (aictl) aictl.abort(); const ctl = aictl = new AbortController(); a.busy = 'Writing the lesson…'; a.teach = ''; a.chat = []; a.msg = ''; draw();
+    const x = langOf(a.u.lang), mm = window.CodeMentalModels && window.CodeMentalModels.getModel(a.u.lang);
+    const prompt = 'Teach "' + a.topic + '" in ' + x.n + ' to a ' + C.LEVELS[a.lv].toLowerCase() + ' learner so they truly UNDERSTAND how and why it works under the hood (not just memorized syntax). ' +
+      (mm ? 'Context on ' + x.n + ': ' + mm.exec + ' ' + mm.mem + ' ' : '') +
+      'Include: (1) what it is and WHY ' + x.n + ' was designed this way, (2) what happens under the hood in memory/types/execution, (3) exact syntax + two concrete code examples with output, (4) one subtle pitfall and WHY it breaks. Keep it clear, specific, and under 380 words. Use ``` code blocks.';
     try { await A.ai.stream([{ role: 'user', content: prompt }], t => { if (ai !== a || ctl.signal.aborted) return; a.teach = t; const box = H.querySelector('#clteach'); if (box) box.innerHTML = fmt(t); }, ctl.signal, { temp: 0.3 }); }
     catch (e) { if (!ctl.signal.aborted && ai === a) a.msg = 'The AI could not answer: ' + (e.message || e) + '. Check that a model is chosen at the top of the window.'; }
     if (aictl === ctl) aictl = null; if (ai === a) { a.busy = ''; if (view === 'ai') draw(); }
@@ -819,8 +1086,14 @@
     if (ptpStop) { try { ptpStop(); } catch (e) { } ptpStop = null; }
     const scratchLesson = view === 'lesson' && curL && curL.lang === 'scratch';
     if (view !== 'play' && !scratchLesson && pstage) { try { pstage.destroy(); } catch (e) { } pstage = null; }
-    const page = { play: playPage, lesson: lessonPage, lang: langPage, boss: bossPage, speed: speedPage, ai: aiPage, badges: badgesPage, samplelab: samplePage }[view] || home;
+    const page = { play: playPage, lesson: lessonPage, lang: langPage, boss: bossPage, speed: speedPage, ai: aiPage, badges: badgesPage, samplelab: samplePage, mission: () => '<div id="clmission-player"></div>', first: () => '<div id="clfirst-player"></div>' }[view] || home;
     b.innerHTML = '<div class="cl-wrap">' + page() + '</div>';
+    if (view === 'mission') { mountMission(b.querySelector('#clmission-player')); return; }
+    if (view === 'first') { mountFirstSteps(b.querySelector('#clfirst-player')); return; }
+    const srch = b.querySelector('#clsearch');
+    if (srch) srch.addEventListener('input', () => { searchQ = srch.value; const g = b.querySelector('#clgrid'); if (g) g.innerHTML = langCardsHtml(load()); });
+    const aiq = b.querySelector('#claiq');
+    if (aiq) aiq.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); aiFollowUp(); } });
     if (view === 'samplelab') {
       paintSlab();
       const fi = b.querySelector('#slfile');
@@ -958,7 +1231,11 @@
   function onClick(e) {
     const el = e.target.closest('[data-cl]'); if (!el || !H.contains(el)) return; const k = el.dataset.cl;
     if (el.tagName === 'A') e.preventDefault();
+    if (k === 'first-steps') { lang = langOf(el.dataset.id).id; firstUnitId = ''; return go('first'); }
+    if (k === 'unit-steps') { firstUnitId = el.dataset.id; return go('first'); }
+    if (k === 'mission') return openMission(el.dataset.id);
     if (k === 'home') return go('home');
+    if (k === 'track') { trackFilter = el.dataset.t || 'All'; draw(); return; }
     if (k === 'workshop') return A.cybertab.go('workshop');
     if (k === 'play') return go('play');
     if (k === 'slab') return go('samplelab');
@@ -1033,6 +1310,10 @@
     if (k === 'speed') return startSpeed(el.dataset.id);
     if (k === 'topic') return startTopic(el.dataset.u, el.dataset.t);
     if (k === 'ateach') return aiTeach();
+    if (k === 'aask') return aiFollowUp();
+    if (k === 'aquick') return aiFollowUp(el.dataset.q || '');
+    if (k === 'lwhy') return explainLessonWhy();
+    if (k === 'lwhystop') { if (aictl) aictl.abort(); aictl = null; el.hidden = true; return; }
     if (k === 'aq') return aiQuestion();
     if (k === 'astop') { if (aictl) aictl.abort(); aictl = null; if (ai) { ai.busy = ''; draw(); } return; }
     if (k === 'areveal') { if (curL) showAnswer(); return; }

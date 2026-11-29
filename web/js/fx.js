@@ -31,7 +31,27 @@
   };
   root.dataset.fx = '1';       // the panel's own CSS entrance is replaced by the animation above
 
-  /* pause decorative motion when nobody is looking */
-  const idle = () => { const i = document.hidden || !document.hasFocus(); root.classList.toggle('idle', i); const m = document.querySelector('.mark'); if (m && m.pauseAnimations) i ? m.pauseAnimations() : m.unpauseAnimations(); };
+  /* Pause decorative motion when nobody is looking — but only the animations that keep looping. Pausing everything froze
+     the entrance animation of a dialog or panel on its first frame: the overlay stayed transparent yet still covered the
+     page, so every button underneath it ignored the click and looked broken. Spinners, shimmers and bobs still stop. */
+  const held = new Set();
+  const idle = () => {
+    const i = document.hidden || !document.hasFocus();
+    root.classList.toggle('idle', i);
+    const m = document.querySelector('.mark'); if (m && m.pauseAnimations) i ? m.pauseAnimations() : m.unpauseAnimations();
+    if (i) {
+      let all = [];
+      try { all = document.getAnimations ? document.getAnimations() : []; } catch (e) { all = []; }
+      for (const a of all) {
+        let loops = false;
+        try { loops = !!(a.effect && a.effect.getTiming().iterations === Infinity); } catch (e) { loops = false; }
+        if (!loops || a.playState !== 'running') continue;
+        try { a.pause(); held.add(a); } catch (e) { }
+      }
+    } else {
+      for (const a of held) { try { a.play(); } catch (e) { } }
+      held.clear();
+    }
+  };
   addEventListener('blur', idle); addEventListener('focus', idle); document.addEventListener('visibilitychange', idle); idle();
 })();

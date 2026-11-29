@@ -7,7 +7,9 @@ module.exports = async ok => {
   ok('show thinking: the switch is on the page the app serves (web/index.html)', /id="showthink"/.test(html));
   ok('show thinking: it asks the model to think even when Think harder is off', /think = opts\.voice \? false : \(showTh \|\| \$\('think'\)\.checked\)/.test(chat));
   ok('show thinking: thinking is only switched off for the faster retry, which drops the flag by name', /body\.think = false;/.test(chat) && /delete body\.think;/.test(chat));
-  ok('show thinking: the live block is open only when the switch is on', /'<details' \+ \(showTh \? ' open' : ''\)/.test(chat));
+  ok('show thinking: the reasoning is a dropdown in the bubble that says Thinking', /function thinkingHtml\(text, open\)/.test(chat) && /'<details class="think"' \+ \(open \? ' open' : ''\) \+ '><summary>Thinking<\/summary>/.test(chat));
+  ok('show thinking: the live dropdown opens only when the switch is on', /thinkingHtml\('', showTh\)/.test(chat));
+  ok('show thinking: a thinking model may send its working-out as thinking, reasoning or reasoning_content', /typeof mm\.thinking === 'string'/.test(chat) && /typeof mm\.reasoning === 'string'/.test(chat) && /mm\.reasoning_content/.test(chat));
   ok('show thinking: the choice is remembered', /ls\.get\('showthink', '0'\)/.test(chat) && /ls\.set\('showthink'/.test(chat));
   ok('show thinking: a model that cannot think is told so', /cannot show its thinking/.test(chat));
 };

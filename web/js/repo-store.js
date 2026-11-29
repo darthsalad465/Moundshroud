@@ -231,6 +231,16 @@
     return { ok: true, commit: c, repo, remote: r || null };
   }
 
+  /* the real GitHub repository this one was last pushed to, so the site can show the link and where it went */
+  function noteGithub(repoId, info) {
+    const d = data(), repo = d.repos.find(r => r.id === repoId);
+    if (!repo) return { error: 'That repository is not here any more.' };
+    repo.github = info ? { url: String(info.url || ''), sha: String(info.sha || ''), branch: String(info.branch || 'main'), at: Date.now() } : null;
+    repo.updatedAt = Date.now();
+    save(d);
+    return repo.github;
+  }
+
   /* a bundle is a complete, self-contained copy of the repository: import it on another PC, or keep it as a backup */
   function exportBundle(repoId) {
     const repo = get(repoId);
@@ -277,6 +287,6 @@
     unlocked, unlock, lock, check, setPassword, resetPassword, isDefaultPassword,
     list, get, current, currentId, setCurrent, create, remove, update,
     treeOf, commit, diffAgainst, log, head, byId,
-    remote, setRemote, removeRemote, push, exportBundle, importBundle, stats
+    remote, setRemote, removeRemote, push, noteGithub, exportBundle, importBundle, stats
   };
 })();

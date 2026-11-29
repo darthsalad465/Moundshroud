@@ -353,8 +353,17 @@ console.log('chess rules');
     ok('research: # headings become bold lines, not raw hashes', /<b>Key facts<\/b>/.test(h) && !/#/.test(h), h.slice(0, 120));
     ok('research: source numbers are kept', /\[7\]/.test(h) && /\[2, 5\]/.test(h), h.slice(0, 160));
     ok('research: the server has a research route', typeof N.research === 'function');
-    const mo = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'js', 'motion.js'), 'utf8');
-    ok('tabs: a switch still happens if the window does not paint', /skipTransition/.test(mo) && /setTimeout\(\(\) => \{ if \(!done\)/.test(mo));
+    const core = require('fs').readFileSync(path.join(__dirname, '..', 'web', 'js', 'core.js'), 'utf8');
+    const switchTab = core.match(/^A\.showTab = [\s\S]*?^};/m)?.[0];
+    const timeouts = [];
+    const A = { tabs: { library: { onShow() { A.shown = true; } } }, act: { mark() { A.marked = true; } } };
+    if (switchTab) {
+      new Function('A', 'document', 'nowMs', 'requestAnimationFrame', 'setTimeout', switchTab)(
+        A, { querySelectorAll: () => [] }, () => 0, () => {}, callback => timeouts.push(callback));
+      A.showTab('library');
+      timeouts.forEach(callback => callback());
+    }
+    ok('tabs: rendering and timing work even when the window does not paint', A.shown && A.marked && A.cur === 'library');
   }
   let refused = null; N.image('https://evil.example/x.jpg', { writeHead(c) { refused = c; }, end() { } });
   ok('news: pictures are only fetched for addresses that came from the feeds', refused === 404);
@@ -514,7 +523,19 @@ try {
     await refuses('file:///C:/Users/', 'a file on this PC');
     await refuses('not a web address', 'nonsense');
     await refuses('http://example.com:8080/', 'an unusual port');
-    await allows('https://en.wikipedia.org/wiki/Chess');
+    const dns = require('node:dns').promises;
+    const lookup = dns.lookup;
+    dns.lookup = async host => {
+      if (host === 'public.example') return [{ address: '192.0.2.11', family: 4 }];
+      if (host === 'missing.example') throw Object.assign(new Error('Unable to resolve fixture'), { code: 'ENOTFOUND' });
+      throw new Error('Unexpected DNS request from URL test: ' + host);
+    };
+    try {
+      await allows('https://public.example/wiki/Chess');
+      await refuses('https://missing.example/', 'an unresolvable hostname');
+    } finally {
+      dns.lookup = lookup;
+    }
     ok('internet access is off unless the user switched it on', typeof net.on() === 'boolean', 'a switch, not a constant');
     eq('the search engine is DuckDuckGo', net.ENGINE, 'DuckDuckGo');
     ok('...and it is asked before the offline encyclopaedia', !/wikipedia\.org\/w\/api/.test(String(net.search).split('wikiSearch')[0] || ''), 'DuckDuckGo first, Wikipedia only to top the list up');
@@ -524,6 +545,8 @@ try {
     ok('...with no script, style or tags left in it', !/bad\(\)|color:red|<[a-z]/i.test(t), JSON.stringify(t).slice(0, 90));
     await require('./mail-test.js')(ok);
     await require('./gateway-test.js')(ok);
+    require('./layout-css-test.js')(ok);
+    require('./moundshell-view-test.js')(ok);
     try { await require('./agent-test.js')(ok); } catch (e) { ok('the agent module loads', false, e.message); }
     try { await require('./harness-test.js')(ok); } catch (e) { ok('the harness module loads', false, e.message); }
     try { await require('./native-test.js')(ok); } catch (e) { ok('the Moundshroud Code harness loads', false, e.message); }
@@ -583,6 +606,21 @@ try {
     try { await require('./mcode-terminal-test.js')(ok); } catch (e) { ok('the mcode simulated terminal test loads', false, e.message); }
     try { await require('./repos-test.js')(ok); } catch (e) { ok('the repositories test loads', false, e.message); }
     try { await require('./pt-test.js')(ok); } catch (e) { ok('the Packet Tracer simulator test loads', false, e.message); }
+    try { await require('./fianchetto-mode-test.js')(ok); } catch (e) { ok('the Fianchetto mode test loads', false, e.message); }
+    try { await require('./fianchetto-server-test.js')(ok); } catch (e) { ok('the Fianchetto server test loads', false, e.message); }
+    try { await require('./chessbooks-upgrade-test.js')(ok); } catch (e) { ok('the chess books upgrade test loads', false, e.message); }
+    try { await require('./opsec-render-test.js')(ok); } catch (e) { ok('the OPSEC Bible renderer test loads', false, e.message); }
+    try { await require('./opsec-fetch-test.js')(ok); } catch (e) { ok('the OPSEC Bible download test loads', false, e.message); }
+    try { await require('./opsec-tor-test.js')(ok); } catch (e) { ok('the OPSEC Bible Tor test loads', false, e.message); }
+    try { await require('./opsec-bible-test.js')(ok); } catch (e) { ok('the OPSEC Bible server test loads', false, e.message); }
+    try { await require('./opsec-bible-page-test.js')(ok); } catch (e) { ok('the OPSEC Bible page test loads', false, e.message); }
+    try { await require('./opsec-mirror-test.js')(ok); } catch (e) { ok('the OPSEC Bible copy script test loads', false, e.message); }
+    try { await require('./security-test.js')(ok); } catch (e) { ok('the defensive release checks load', false, e.message); }
+    try { await require('./offline-test.js')(ok); } catch (e) { ok('the offline mode checks load', false, e.message); }
+    const switchyard = require('node:child_process').spawnSync(process.execPath,
+      ['--test', path.join(__dirname, 'switchyard-test.js')], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+    ok('switchyard: standalone board rules pass', switchyard.status === 0,
+      switchyard.error?.message || (switchyard.status ? switchyard.stdout + switchyard.stderr : ''));
     try { const MT = require(path.join(__dirname, '..', 'lib', 'mail.js'))._t, pw = 'tést "pw" ✓', blob = await MT.protectPw(pw); ok('mail: Windows keeps the password protected and gives it back', !blob.includes('pw') && await MT.unprotectPw(blob) === pw); } catch (e) { ok('mail: Windows keeps the password protected', false, e.message); }
     console.log('\n' + pass + ' passed, ' + fail + ' failed');
     process.exit(fail ? 1 : 0);

@@ -46,7 +46,7 @@
     wordSearch, crossword,
     render(root) {
       let mode = ls.get('pzmk', 'ws'), cur = null;
-      root.innerHTML = '<div class="scroll pad" style="flex:1"><div style="max-width:900px;margin:0 auto"><h2 style="margin:0 0 4px">🧩 Puzzle maker</h2><div class="small mute" style="margin-bottom:8px">Make a word search or a crossword from your own words (spelling lists, names, a topic you are studying). Solve it here or print it.</div><div class="row" style="gap:6px;margin-bottom:8px"><button class="ib" data-m="ws">🔎 Word search</button><button class="ib" data-m="cw">📰 Crossword</button></div><div id="pzin"></div><div id="pzout" style="margin-top:12px"></div></div></div>';
+      root.innerHTML = '<div class="scroll pad" style="flex:1"><div style="max-width:min(1180px,100%);width:100%;margin:0 auto"><h2 style="margin:0 0 4px">🧩 Puzzle maker</h2><div class="small mute" style="margin-bottom:8px">Make a word search or a crossword from your own words (spelling lists, names, a topic you are studying). Solve it here or print it.</div><div class="row" style="gap:6px;margin-bottom:8px"><button class="ib" data-m="ws">🔎 Word search</button><button class="ib" data-m="cw">📰 Crossword</button></div><div id="pzin"></div><div id="pzout" style="margin-top:12px"></div></div></div>';
       const q = s => root.querySelector(s);
       const form = () => {
         root.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); ls.set('pzmk', mode);

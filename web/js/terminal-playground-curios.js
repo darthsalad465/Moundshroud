@@ -20,6 +20,12 @@
       ['tree /haunted', 'The haunted tree', 'The tree command has a haunted switch.', 'C:\\ATTIC\n└───PORTRAITS\n    └───THE_ONE_THAT_FOLLOWS_YOU'],
       ['bell', 'The office bell', 'Try naming the object that rings at reception.', '*ding*\nThe receptionist is a dot-matrix printer.']
     ],
+    zsh: [
+      ['brew install moon', 'The lunar keg', 'Ask Homebrew to install the moon.', '==> Pouring moon--arm64_sequoia.bottle.tar.gz\n🍺  /opt/homebrew/Cellar/moon: 1 crater, 0 tides spilled.'],
+      ['say hello moth', 'The spoken moth', 'Use macOS say to greet the moth.', '🔊 [Samantha] The moth tilts its antennae toward the speaker and approves.'],
+      ['mdfind phantom', 'Spotlight ghost', 'Ask Spotlight (mdfind) to look for a phantom.', '/Users/moundshroud/.invisible/phantom.plist\nSpotlight swears it was not there a second ago.'],
+      ['setopt magic', 'Hidden Zsh option', 'Try turning on a Zsh option named magic.', 'setopt: magic enabled — every % prompt now sparkles slightly.']
+    ],
     python: [
       ['import moth', 'The moth module', 'Try importing a night-flying insect.', 'moth 0.1\nThe lamp is part of the standard library now.'],
       ['import teapot', 'Short and stout', 'Try importing the vessel used to pour tea.', 'teapot.Error: cannot pour before steeping'],

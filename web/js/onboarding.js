@@ -56,14 +56,42 @@ html.ms-desktop body > header a { -webkit-app-region: no-drag; }
 
   let ov = null;
   let step = 0;
+  let aiTimer = null;
+
+  function stopAiWatch() {
+    if (aiTimer) { clearInterval(aiTimer); aiTimer = null; }
+  }
+
+  /* the AI engine and the small Qwen family are fetched on the first launch (desktop/first-run.js), so this shows how
+     far that has got instead of calling it optional. Nothing here starts a download: it only reports the job the
+     backend is already running, and the same numbers Prepare > Stock up shows. */
+  function watchAi() {
+    stopAiWatch();
+    const paint = async () => {
+      let s;
+      try { s = await (await fetch('/api/ollama')).json(); } catch (e) { return; }
+      const box = document.getElementById('ob-ai');
+      if (!box) { stopAiWatch(); return; }
+      const fam = s.family || [], here = fam.filter(f => f.installed === true).length, job = s.job || {};
+      if (job.running) box.innerHTML = 'Getting it ready: ' + esc(job.step || 'working') + ' · ' + (job.pct || 0) + '% — this happens once and keeps going if you close this window.';
+      else if (job.error) box.innerHTML = '<span style="color:var(--warn)">' + esc(job.error) + '</span> It can be tried again in Prepare › Stock up.';
+      else if (s.ready) box.innerHTML = 'Ready: ' + here + ' of ' + fam.length + ' models on this PC, so chat works without the internet.';
+      else if (s.known === false) box.innerHTML = 'Getting the app’s own AI engine and the small Qwen 3.5 models (about 4 GB, one time).';
+      else box.innerHTML = here + ' of ' + fam.length + ' models here. The rest can be fetched in Prepare › Stock up.';
+    };
+    paint();
+    aiTimer = setInterval(paint, 2500);
+  }
 
   function close(markDone) {
     if (markDone) { try { localStorage.setItem(DONE_KEY, '1'); } catch (e) { } }
+    stopAiWatch();
     if (ov) { ov.remove(); ov = null; }
   }
 
   async function renderStep() {
     if (!ov) return;
+    stopAiWatch();
     const bd = ov.querySelector('#ob-bd');
     const title = ov.querySelector('#ob-title');
     const sub = ov.querySelector('#ob-sub');
@@ -113,11 +141,13 @@ html.ms-desktop body > header a { -webkit-app-region: no-drag; }
       bd.innerHTML =
         '<div class="ob-chklist">' +
           '<div class="ob-chkrow"><span style="font-size:20px">⚡</span><div><b>Moundshroud Local Engine</b><div class="small mute">Running privately on 127.0.0.1 — zero external telemetry</div></div><span class="ob-badge ok">READY</span></div>' +
-          '<div class="ob-chkrow"><span style="font-size:20px">🧠</span><div><b>Ollama Local AI</b><div class="small mute">' + (st && st.ollama ? (localCount + ' local model' + (localCount === 1 ? '' : 's') + ' installed on this PC') : 'Not running yet — you can install/start Ollama anytime in Prepare › Stock up') + '</div></div><span class="ob-badge ' + (st && st.ollama && localCount ? 'ok' : 'warn') + '">' + (st && st.ollama && localCount ? (localCount + ' MODELS') : 'OPTIONAL') + '</span></div>' +
+          '<div class="ob-chkrow"><span style="font-size:20px">🧠</span><div><b>Ollama Local AI</b><div class="small mute" id="ob-ai">' + (st && st.ollama ? (localCount + ' local model' + (localCount === 1 ? '' : 's') + ' installed on this PC') : 'Getting the app’s own AI engine ready…') + '</div></div><span class="ob-badge ' + (st && st.ollama && localCount ? 'ok' : 'warn') + '">' + (st && st.ollama && localCount ? (localCount + ' MODELS') : 'SETTING UP') + '</span></div>' +
           '<div class="ob-chkrow"><span style="font-size:20px">🌎</span><div><b>3D World Globe &amp; 3D File Brain</b><div class="small mute">WebGL2 GPU-accelerated offline world atlas + 1M-file PC visualiser</div></div><span class="ob-badge ok">READY</span></div>' +
           '<div class="ob-chkrow"><span style="font-size:20px">📚</span><div><b>Offline Library (Kiwix)</b><div class="small mute">' + (st && st.lib ? 'Offline encyclopaedia &amp; books detected' : 'Optional — download offline Wikipedia &amp; guides anytime in Prepare › Stock up') + '</div></div><span class="ob-badge ' + (st && st.lib ? 'ok' : 'warn') + '">' + (st && st.lib ? 'READY' : 'OPTIONAL') + '</span></div>' +
         '</div>' +
-        (!st || !st.ollama || !localCount ? '<div style="margin-top:4px"><button type="button" class="ib" id="ob-stock">📦 Open Prepare › Stock up after setup to grab starter AI models</button></div>' : '');
+        (!st || !st.ollama || !localCount ? '<div style="margin-top:4px"><button type="button" class="ib" id="ob-stock">📦 Open Prepare › Stock up to manage AI models</button></div>' : '');
+
+      watchAi();
       const sb = bd.querySelector('#ob-stock');
       if (sb) sb.onclick = () => { close(true); A.showTab('prep'); };
     } else if (step === 2) {

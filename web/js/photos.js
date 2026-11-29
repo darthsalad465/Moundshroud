@@ -7,6 +7,16 @@
   const select = A.collectionSelect;
   let selection;
   let ALL = [], st = { q: '', view: 'all', folder: '' }, shown = [], limit = 240, built = false, viewerAt = -1, slide = 0, describing = null;
+  /* Photo analysis tools: an on/off switch the user owns. The setting is remembered in this browser. */
+  let toolsOn = false;
+  try { toolsOn = ls.get('ph_tools', 'off') === 'on'; } catch (e) { }
+  let anFilter = 'none', anBright = 0, anContrast = 0, anOrig = '', anFor = '', anT = 0;
+  const paintTools = () => {
+    const b = root.querySelector('#phtools'); if (!b) return;
+    b.textContent = '🔬 Analysis: ' + (toolsOn ? 'on' : 'off');
+    b.classList.toggle('on', toolsOn);
+    b.setAttribute('aria-pressed', String(toolsOn));
+  };
   const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
   const SYN = { puppy: 'dog', puppies: 'dog', dogs: 'dog', kitten: 'cat', cats: 'cat', kid: 'child', kids: 'child', children: 'child', baby: 'child', car: 'car', cars: 'car', sea: 'beach', ocean: 'beach', shore: 'beach', snowy: 'snow', mountains: 'mountain', hills: 'mountain', flowers: 'flower', trees: 'tree', people: 'person', friends: 'person', selfie: 'person', food: 'food', meal: 'food', dinner: 'food', lunch: 'food', screenshot: 'screenshot', screenshots: 'screenshot', sunset: 'sunset', sunrise: 'sunset' };
   const fmtDate = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -14,7 +24,7 @@
 
   function build() {
     built = true;
-    root.innerHTML = '<div class="ph-top"><h2 style="margin:0">🖼️ Photos</h2><input id="phq" placeholder="Search in plain words: beach, dog, birthday, 2023, June…" style="flex:1;min-width:200px"><span id="phv"></span><button class="ib" id="phai" title="Have your local AI look at each photo and describe it, so you can search by what is in it">✨ Describe my photos</button><button class="ib" id="phset" title="Which folders are shown">⚙ Folders</button></div><div id="phstat" class="small mute" style="padding:0 16px 6px"></div><div id="phselect"></div><div id="phgrid" class="ph-grid" data-selection-area></div>';
+    root.innerHTML = '<div class="ph-top"><h2 style="margin:0">🖼️ Photos</h2><input id="phq" placeholder="Search in plain words: beach, dog, birthday, 2023, June…" style="flex:1;min-width:200px"><span id="phv"></span><button class="ib" id="phai" title="Have your local AI look at each photo and describe it, so you can search by what is in it">✨ Describe my photos</button><button class="ib" id="phtools" aria-pressed="false" title="Turn the photo analysis tools on or off: ultraviolet view, contrast boost, edge detection, RGB channels, brightness &amp; contrast, and the camera/GPS metadata panel in the viewer">🔬 Analysis: off</button><button class="ib" id="phset" title="Which folders are shown">⚙ Folders</button></div><div id="phstat" class="small mute" style="padding:0 16px 6px"></div><div id="phselect"></div><div id="phgrid" class="ph-grid" data-selection-area></div>';
     root.querySelector('#phselect').innerHTML = select.toolbar(
       '<button class="ib" data-selection="favourite">Favourite</button><button class="ib" data-selection="unfavourite">Unfavourite</button>' +
       '<button class="ib" data-selection="hide">Hide</button><button class="ib dang" data-selection="recycle">Move to Recycle Bin</button>');
@@ -27,6 +37,14 @@
     const qi = root.querySelector('#phq'); qi.value = st.q; let t; qi.oninput = () => { clearTimeout(t); t = setTimeout(() => { st.q = qi.value; limit = 240; paint(); }, 180); };
     root.querySelector('#phset').onclick = settings;
     root.querySelector('#phai').onclick = () => describing ? stopDescribe() : describe();
+    root.querySelector('#phtools').onclick = () => {
+      toolsOn = !toolsOn;
+      try { ls.set('ph_tools', toolsOn ? 'on' : 'off'); } catch (e) { }
+      paintTools();
+      if (viewerAt >= 0) drawViewer();
+      A.toast(toolsOn ? 'Photo analysis tools are on — open a photo to use them.' : 'Photo analysis tools are off.');
+    };
+    paintTools();
     root.querySelector('#phgrid').onclick = e => {
       const tile = e.target.closest('[data-i]'); if (!tile) return;
       if (e.target.closest('[data-phrename]')) return renamePhoto(shown[+tile.dataset.i]);
@@ -166,6 +184,7 @@
   function step(d) { if (!shown.length) return; viewerAt = (viewerAt + d + shown.length) % shown.length; drawViewer(); }
   function drawViewer() {
     const o = document.getElementById('phview'), x = shown[viewerAt]; if (!o || !x) return closeViewer();
+    if (anFor !== x.id) { anFor = x.id; anFilter = 'none'; anBright = 0; anContrast = 0; anOrig = ''; }
     document.removeEventListener('keydown', vkey, true); document.addEventListener('keydown', vkey, true);
     const pic = x.cloud && !x.load ? '<div class="ph-cloud">☁ This photo is only in OneDrive.<br><button class="pri" id="pvload">Download it and show it</button></div>' : x.show ? '<img src="/api/photos/file?id=' + x.id + '" alt="">' : '<div class="ph-cloud">Windows’ HEIC photos cannot be shown here. <button class="ib" id="pvrev">Show it in its folder</button></div>';
     o.innerHTML = '<div class="ph-stage">' + pic + '<button class="ph-nav l" id="pvp" title="Previous (←)">‹</button><button class="ph-nav r" id="pvn" title="Next (→)">›</button></div>' +
@@ -173,6 +192,17 @@
       (x.cap ? '<div class="card small" style="line-height:1.5">' + esc(x.cap.c) + '<div style="margin-top:6px">' + x.cap.k.map(k => '<span class="ph-tag" data-tag="' + esc(k) + '">' + esc(k) + '</span>').join('') + '</div></div>' : '') +
       '<div class="ph-acts"><button class="ib" id="pvfav">' + (x.fav ? '★ Favourite' : '☆ Favourite') + '</button>' + (x.show && !x.cloud ? '<button class="ib" id="pvai">✨ ' + (x.cap ? 'Describe again' : 'Describe') + '</button><button class="ib" id="pvz0" title="Scroll wheel zooms, drag pans">🔍 Reset zoom</button>' : '') + '<button class="ib" id="pvrev2">📂 Show in folder</button><button class="ib" id="pvslide">' + (slide ? '⏸ Stop slideshow' : '▶ Slideshow') + '</button><button class="ib" id="pvhide" title="Take it out of this library. The file itself is not touched.">🙈 Hide from Photos</button></div>' +
       '<div id="pvexif" class="small mute" style="margin-top:8px"></div>' +
+      (x.show && !x.cloud && toolsOn ? '<div id="pvanalysis" style="margin-top:10px">' +
+        '<div style="font-weight:600;margin:0 0 6px">🔬 Analysis tools</div>' +
+        '<div style="display:flex;gap:4px;flex-wrap:wrap">' +
+        '<button class="ib" data-an="uv" title="Simulated ultraviolet view: blue and green channels pushed apart so faint marks and ink stand out">🟣 UV</button>' +
+        '<button class="ib" data-an="boost" title="Lift the shadows and push the contrast, the way an examiner does first">◐ Boost</button>' +
+        '<button class="ib" data-an="edges" title="Sobel edge detection: outlines of objects, text and tampered areas">📐 Edges</button>' +
+        '<button class="ib" data-an="r" title="Red channel only">R</button><button class="ib" data-an="g" title="Green channel only">G</button><button class="ib" data-an="b" title="Blue channel only">B</button>' +
+        '<button class="ib" data-an="none" title="Back to the untouched photo">↺ Original</button></div>' +
+        '<div class="row small" style="gap:10px;margin-top:8px;align-items:center"><label style="display:flex;align-items:center;gap:4px">Brightness <input type="range" id="pvbri" min="-80" max="80" step="5" value="0"></label>' +
+        '<label style="display:flex;align-items:center;gap:4px">Contrast <input type="range" id="pvcnt" min="-80" max="80" step="5" value="0"></label></div>' +
+        '<div class="small mute" style="margin-top:4px">Every filter runs here on this PC; the photo is never uploaded. Turn the tools off with the 🔬 button above the grid.</div></div>' : '') +
       (x.show && !x.cloud ? '<div class="ph-chat"><div style="font-weight:600;margin:14px 0 6px">💬 Ask about this photo</div><div id="pvmsgs" class="ph-msgs"></div><div style="display:flex;gap:6px;margin-top:6px"><textarea id="pvq" rows="2" style="flex:1;min-width:0" placeholder="What breed is the dog? Where could this be?  (Enter to send)"></textarea><button class="pri" id="pvsend">Ask</button></div><div class="small mute" style="margin-top:4px">Answered by an AI on this PC. The photo never leaves it.</div></div>' : '') +
       '<div class="small mute" style="margin-top:10px">' + (viewerAt + 1) + ' of ' + shown.length + ' · ← → to move · Esc to close</div></aside>';
     const on = (id, f) => { const b = o.querySelector(id); if (b) b.onclick = f; };
@@ -183,6 +213,15 @@
     const rev = () => A.api('/api/photos/reveal', { id: x.id }); on('#pvrev', rev); on('#pvrev2', rev);
     on('#pvslide', () => { if (slide) { clearInterval(slide); slide = 0; } else slide = setInterval(() => step(1), 4000); drawViewer(); });
     on('#pvhide', async () => { if (!(await A.confirm('Hide “' + x.n + '” from Photos? The file stays exactly where it is.'))) return; await A.api('/api/photos/hide', { id: x.id }); ALL = ALL.filter(y => y !== x); shown = shown.filter(y => y !== x); if (viewerAt >= shown.length) viewerAt = shown.length - 1; drawViewer(); paintSoon(); });
+    if (o.querySelector('#pvanalysis')) {
+      o.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { anFilter = b.dataset.an; applyAnalysis(o); });
+      const bri = o.querySelector('#pvbri'), cnt = o.querySelector('#pvcnt');
+      const upd = () => { anBright = +bri.value; anContrast = +cnt.value; applyAnalysis(o); };
+      bri.oninput = () => { clearTimeout(anT); anT = setTimeout(upd, 140); };
+      cnt.oninput = () => { clearTimeout(anT); anT = setTimeout(upd, 140); };
+      bri.onchange = cnt.onchange = upd;
+      if (anFilter !== 'none' || anBright || anContrast) applyAnalysis(o);
+    }
     on('#pvai', async () => { const b = o.querySelector('#pvai'); b.disabled = true; b.textContent = '✨ Looking…'; const m = await visionModel(); if (!m) { b.textContent = 'No AI model that can see is installed'; return; } const ok = await describeOne(x, m); if (!ok) b.textContent = 'The AI could not describe it'; else drawViewer(); });
     o.querySelectorAll('[data-tag]').forEach(t => t.onclick = () => { closeViewer(); st.q = t.dataset.tag; root.querySelector('#phq').value = st.q; st.view = 'all'; paint(); });
     /* pan & zoom (Panzoom) + camera EXIF/GPS inspector (exifr) */
@@ -209,6 +248,52 @@
     }
     o.onclick = e => { if (e.target === o || e.target.classList.contains('ph-stage')) closeViewer(); };
     if (o.querySelector('#pvq')) chatWire(o, x);
+  }
+
+  /* ---------- analysis filters: drawn here on a canvas, never uploaded ---------- */
+  function applyAnalysis(o) {
+    const img = o.querySelector('.ph-stage img'); if (!img) return;
+    if (!anOrig) anOrig = img.dataset.orig || img.src;
+    const base = anOrig;
+    if (anFilter === 'none' && !anBright && !anContrast) { img.src = base; return; }
+    const src = new Image();
+    src.onload = () => {
+      const max = 1600, k = Math.min(1, max / Math.max(src.naturalWidth || 1, src.naturalHeight || 1));
+      const w = Math.max(1, Math.round((src.naturalWidth || 1) * k)), h = Math.max(1, Math.round((src.naturalHeight || 1) * k));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      if (!g) return;
+      g.drawImage(src, 0, 0, w, h);
+      let d; try { d = g.getImageData(0, 0, w, h); } catch (e) { return; }
+      const p = d.data;
+      if (anFilter === 'edges') {
+        const lum = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) lum[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
+        const at = (xx, yy) => lum[Math.max(0, Math.min(h - 1, yy)) * w + Math.max(0, Math.min(w - 1, xx))];
+        for (let y = 0; y < h; y++) for (let x2 = 0; x2 < w; x2++) {
+          const gx = at(x2 - 1, y - 1) + 2 * at(x2 - 1, y) + at(x2 - 1, y + 1) - at(x2 + 1, y - 1) - 2 * at(x2 + 1, y) - at(x2 + 1, y + 1);
+          const gy = at(x2 - 1, y - 1) + 2 * at(x2, y - 1) + at(x2 + 1, y - 1) - at(x2 - 1, y + 1) - 2 * at(x2, y + 1) - at(x2 + 1, y + 1);
+          const m = Math.min(255, Math.hypot(gx, gy) * 1.6);
+          const i = (y * w + x2) * 4; p[i] = p[i + 1] = p[i + 2] = m; p[i + 3] = 255;
+        }
+      } else {
+        const ct = 1 + anContrast / 100, br = anBright;
+        for (let i = 0; i < p.length; i += 4) {
+          let r = p[i], gg = p[i + 1], b = p[i + 2];
+          if (anFilter === 'uv') { const nr = b * 1.25 + 25, ng = gg * 0.55 + 20, nb = b * 1.1 + r * 0.55; r = nr; gg = ng; b = nb; }
+          else if (anFilter === 'boost') { r = (r - 128) * 1.7 + 150; gg = (gg - 128) * 1.7 + 150; b = (b - 128) * 1.7 + 150; }
+          else if (anFilter === 'r') { gg *= 0.15; b *= 0.15; }
+          else if (anFilter === 'g') { r *= 0.15; b *= 0.15; }
+          else if (anFilter === 'b') { r *= 0.15; gg *= 0.15; b = Math.min(255, b * 1.25); }
+          r = (r - 128) * ct + 128 + br; gg = (gg - 128) * ct + 128 + br; b = (b - 128) * ct + 128 + br;
+          p[i] = Math.max(0, Math.min(255, r)); p[i + 1] = Math.max(0, Math.min(255, gg)); p[i + 2] = Math.max(0, Math.min(255, b));
+        }
+      }
+      g.putImageData(d, 0, 0);
+      try { img.src = c.toDataURL('image/jpeg', 0.9); } catch (e) { }
+    };
+    src.onerror = () => { };
+    src.src = base;
   }
 
   /* ---------- a conversation about one photo: the picture goes with the first question, later questions follow on ----------

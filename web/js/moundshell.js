@@ -16,15 +16,121 @@
   let wrap = null, panel = null, out = null, inp = null, promptEl = null, room = null, lines = [], hist = [], hi = 0, busy = false, repl = null;
   let snapshot = { files: {}, dirs: [] };
   /* Your own typing gets its own colour, so a command is never mistaken for output. Saved for this shell. */
-  let userColor = '#7fd1ff', manual = null;
+  let userColor = '#7fd1ff', manual = null, tabComplete = null;
   const COLOR_KEY = 'aeshell_user_color';
+  const SHELL_KEY = 'aeshell_shell_type';
+  /* All PC shell types that moundshell can host. Extra OS shells installed on this PC (PowerShell 7, WSL, Zsh, Fish)
+     are merged in automatically from /api/appedit/shell?meta=1 or /api/pcshell/shells. */
+  const DEFAULT_SHELLS = [
+    { id: 'bash', name: 'Bash / Linux', icon: '🐧', family: 'bash', available: true },
+    { id: 'powershell', name: 'PowerShell', icon: '🪟', family: 'powershell', available: true },
+    { id: 'cmd', name: 'Command Prompt', icon: '⌨️', family: 'cmd', available: true },
+    { id: 'zsh', name: 'Zsh / macOS', icon: '🍎', family: 'zsh', available: true },
+    { id: 'sh', name: 'POSIX sh', icon: '🐚', family: 'bash', available: true },
+    /* every command from every other shell, on one terminal: bash & zsh tools, Command Prompt, PowerShell and the
+       macOS tools, all against the same files */
+    { id: 'all', name: 'MoundShell (all shells)', icon: '🌐', family: 'all', available: true }
+  ];
+  let shellType = 'bash';
+  let scopeMode = 'app'; /* 'app' = Moundshroud app only · 'sandbox' = expansive fake PC sandbox · 'pc' = user's whole PC */
+  const SANDBOX_WORLD_KEY = 'aeshell_sandbox_world';
+  const SANDBOX_SEEDS_KEY = 'aeshell_sandbox_seeds';
+  const SANDBOX_DIFF_KEY = 'aeshell_sandbox_diff';
+  const WATCH_UPDATES_KEY = 'aeshell_watch_updates';
+  const VALID_SANDBOX_DIFFS = ['easy', 'normal', 'hard', 'expert', 'random'];
+  let sandboxWorld = 'drama'; /* 'drama' | 'mystery' | 'breach' */
+  let sandboxSeeds = { drama: 48219, mystery: 77104 };
+  let sandboxDiffs = { drama: 'normal', mystery: 'normal' }; /* 'easy' | 'normal' | 'hard' | 'expert' | 'random' */
+  let watchUpdates = { app: true, pc: true };
+  try {
+    const sw = localStorage.getItem(SANDBOX_WORLD_KEY);
+    if (sw === 'drama' || sw === 'mystery' || sw === 'breach') sandboxWorld = sw;
+    const ss = JSON.parse(localStorage.getItem(SANDBOX_SEEDS_KEY) || 'null');
+    if (ss && typeof ss === 'object') {
+      if (ss.drama) sandboxSeeds.drama = parseInt(ss.drama, 10) || 48219;
+      if (ss.mystery) sandboxSeeds.mystery = parseInt(ss.mystery, 10) || 77104;
+    }
+    const sd = JSON.parse(localStorage.getItem(SANDBOX_DIFF_KEY) || 'null');
+    if (sd && typeof sd === 'object') {
+      if (VALID_SANDBOX_DIFFS.includes(sd.drama)) sandboxDiffs.drama = sd.drama;
+      if (VALID_SANDBOX_DIFFS.includes(sd.mystery)) sandboxDiffs.mystery = sd.mystery;
+    }
+    const wu = JSON.parse(localStorage.getItem(WATCH_UPDATES_KEY) || 'null');
+    if (wu && typeof wu === 'object') {
+      if (typeof wu.app === 'boolean') watchUpdates.app = wu.app;
+      if (typeof wu.pc === 'boolean') watchUpdates.pc = wu.pc;
+    }
+  } catch (e) { }
+  const inBreachSandbox = () => scopeMode === 'sandbox' && sandboxWorld === 'breach';
+  const breachMovedMsg = cmdName =>
+    '⚔️ `' + (cmdName || 'breach') + '` has moved to the Breaching Sandbox! Switch to 🏝 Sandbox → ⚔️ Breaching Sandbox (or run `sandbox breach`) to use breaching commands.';
+  let sandboxData = null;
+  let sandboxRoom = null;
+  let sandboxUnlocked = new Set();
+  let sandboxDiscovered = new Set();
+  let appRoomBackup = null;
+  const sandboxStore = () => (typeof window !== 'undefined' && window.MoundSandboxStore) || (typeof A !== 'undefined' && A && A.flagStore) || null;
+  const sandboxMedia = () => (typeof window !== 'undefined' && window.MoundSandboxMedia) || null;
+  let pcShellsInfo = null;
+  let pcCwd = '';
+  let pcBusy = false;
+  let pcUpdateSeq = -1;
+  const pcSessionId = 'moundshell-' + Math.random().toString(36).slice(2, 10);
+
+  function availableShells() {
+    const out = [], seen = new Set();
+    const detected = pcShellsInfo && Array.isArray(pcShellsInfo.shells) ? pcShellsInfo.shells : [];
+    const byId = new Map(detected.map(s => [String(s.id || '').toLowerCase(), s]));
+    for (const def of DEFAULT_SHELLS) {
+      const hit = byId.get(def.id);
+      out.push(hit ? Object.assign({}, def, hit) : Object.assign({}, def));
+      seen.add(def.id);
+    }
+    for (const extra of detected) {
+      const id = String(extra && extra.id || '').toLowerCase();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      out.push(Object.assign({ icon: '💻', family: id === 'pwsh' ? 'powershell' : id === 'cmd' ? 'cmd' : id === 'zsh' ? 'zsh' : 'bash' }, extra));
+    }
+    return out;
+  }
+  const shellMeta = id => {
+    const want = String(id || shellType || 'bash').toLowerCase();
+    return availableShells().find(s => s.id === want) || DEFAULT_SHELLS[0];
+  };
+  const shellFamily = id => {
+    const want = String(id || shellType || 'bash').toLowerCase();
+    if (want === 'all') return 'all';
+    if (want === 'powershell' || want === 'pwsh') return 'powershell';
+    if (want === 'cmd') return 'cmd';
+    if (want === 'zsh') return 'zsh';
+    return 'bash';
+  };
+  const isWinFamily = id => { const f = shellFamily(id); return f === 'powershell' || f === 'cmd'; };
+  const roomShellId = id => shellFamily(id);
+  const shellDisplayName = id => shellMeta(id).name;
+
   /* Who the shell is signed in as. kali@pentest exists only while the Cyber Desktop's VM is running: with the VM off
      the shell is always moundshroud@moundshroud, and `pentest` says why it cannot switch. Turning the VM on never
      changes an open shell — a restart, or opening the shell again, signs in as kali@pentest. */
   let pentestUser = false, userTimer = null;
   const vmRunning = () => { try { return !!(typeof A !== 'undefined' && A.cyberExtras && A.cyberExtras.state && A.cyberExtras.state.running); } catch (e) { return false; } };
   const pentestActive = () => pentestUser && vmRunning();
-  const shellIdentity = () => pentestActive() ? 'kali@pentest' : 'moundshroud@moundshroud';
+  const shellIdentity = () => {
+    if (pentestActive()) return 'kali@pentest';
+    const st = sandboxStore();
+    const crown = (st && st.owns && st.owns('master_key')) ? '👑 ' : '';
+    if (scopeMode === 'sandbox') {
+      const badge = st && st.activeBadge ? st.activeBadge() : null;
+      if (badge && badge.id !== 'default') return crown + badge.label;
+      return crown + (sandboxWorld === 'mystery' ? 'detective@mystery' : 'moundshroud@sandbox');
+    }
+    if (st && st.activeBadge) {
+      const b = st.activeBadge();
+      if (b && b.id !== 'default') return crown + b.label;
+    }
+    return crown + 'moundshroud@moundshroud';
+  };
   /* what the app looks like on disk, so files that appear or change outside this shell can be pulled in */
   let known = new Map(), sig = '', timer = null, syncing = false, quietUntil = 0;
   const SYNC_MS = 8000;
@@ -38,19 +144,16 @@
     if (!out) return;
     const who = panel && panel.querySelector('#aeshellwho');
     if (who) who.textContent = shellIdentity();
-    const text = lines.map(line => line.t).join('\n');
-    /* only touch the DOM when the text really changed: rewriting the same text would drop a selection being copied */
-    if (out.dataset.text !== text) {
-      out.innerHTML = lines.map(line => '<span style="color:' +
-        (line.k === 'cmd' ? userColor : line.k === 'dim' ? '#8593a3' : '#cfe9d6') + '">' + esc(line.t) + '</span>').join('\n');
-      out.dataset.text = text;
-      out.scrollTop = out.scrollHeight;
-    }
+    MoundShellView.transcript(out, lines, userColor, esc);
   };
+  /* Every line the terminal prints is also kept in this log. `clear`, Ctrl+L and mcode's /new only wipe what is on the
+     screen or the conversation in mcode — never this — so mcode can still be told what this session has already run. */
+  const sessionLog = [];
+  const remember = line => { sessionLog.push(line); if (sessionLog.length > 400) sessionLog.splice(0, sessionLog.length - 400); };
   /* anything printed after a clear means the screen is worth keeping again */
-  const say = s => { screenCleared = false; lines.push({ k: 'out', t: String(s) }); };
-  const status = s => { screenCleared = false; lines.push({ k: 'dim', t: '  · ' + s }); };
-  const typed = s => { screenCleared = false; lines.push({ k: 'cmd', t: String(s) }); };
+  const say = s => { screenCleared = false; const line = { k: 'out', t: String(s) }; lines.push(line); remember(line); };
+  const status = s => { screenCleared = false; const line = { k: 'dim', t: '  · ' + s }; lines.push(line); remember(line); };
+  const typed = s => { screenCleared = false; const line = { k: 'cmd', t: String(s) }; lines.push(line); remember(line); };
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   /* The transcript outlives the window. Closing the shell and opening it again shows every line it had, exactly where
@@ -58,22 +161,44 @@
      than leaving a blank screen. */
   const MAX_SCROLLBACK = 5000;
   let savedLines = null, screenCleared = false;
-  const startingLines = () => [
-    'moundshell — bash against this app only. You start inside ~/app, so paths are web/js, lib, server.js …',
-    'Try: ls · ls -la web/js · cat server.js | head -20 · grep -rn "terminal" web/js · cd lib',
-    'mcode harness: /chat <question> · /code <task> · /swarm · /model · /tool · /rule · /whip · help',
-    'pentest switches this shell between moundshroud@moundshroud and kali@pentest — the Pentest user needs the Cyber VM running.',
-    '· The ❓ Help button (or typing help) opens every command in plain words, with a playground inside it.',
-    '· Your commits are kept at https://moundhub.com — open the Browser tab and type that address to browse them.',
-    '· `git status`, `git add -A`, `git commit -m "…"` and `git push` save what you made here; it appears on MoundHub.',
-    '· `browser` shows the libraries the Browser holds on this PC · `browser read 1` reads one · `breach 1` simulates\n  breaking into it on invented hosts, entirely inside this page.',
-    '· `paths` lists what a tester tries on a website (robots.txt, the .env, /login, the hidden staff folder) and\n  `paths <host>` prints the same list as addresses for a site on the Cyber Desktop\'s fake internet.',
-    '· Every fake website leaks its accounts at /dump/users.csv (names, e-mails, session IPs, passwords): `leaked <host>` prints the table.\n  Plug an IP into `nmap <ip>`, then `ssh user@<ip>` with the leaked password — the PC opens with its own files, work secrets and personal secrets.\n  `exit` comes back to this shell.',
-    '· `guide` walks you through that breach step by step — scope, recon, injection, a shell, root, the report — with\n  the exact commands for your target. guide next moves on; guide list shows the ladder.',
-    '· `juice start` runs OWASP Juice Shop on this PC and `juice guide` walks the site itself; `app` drives the whole\n  app (tabs, theme, notes, chat, settings, games) and `tools` runs every Toolkit tool from here.',
-    '· `langs` lists the languages this shell really runs: `python3 script.py`, `python3` (a >>> REPL), `node -e`, `sqlite3 "SELECT…"`\n  and Scheme/Prolog/Forth/BASIC — all inside sealed sandboxes in this page, never on the PC and never on the network.',
-    '· Every fake website, Browser library and Open Range PC hides a `FLAG{...}`: type  solve FLAG{...}  and it pays the\n  Cyber Desktop practice bank. `solve` alone says where the flags are; `range` lists endless practice PCs to breach.'
-  ].map(t => ({ k: t.startsWith('· The ❓') ? 'dim' : 'out', t }));
+  const startingLines = () => {
+    const fam = shellFamily();
+    const meta = shellMeta();
+    const header = scopeMode === 'pc'
+      ? 'moundshell — ' + meta.name + ' running on your whole PC (' + (pcCwd || (pcShellsInfo && pcShellsInfo.homeDir) || 'your home folder') + ').'
+      : fam === 'powershell'
+        ? 'moundshell — ' + meta.name + ' against this app only. You start inside C:\\app, so paths are web\\js, lib, server.js …'
+        : fam === 'cmd'
+          ? 'moundshell — ' + meta.name + ' against this app only. You start inside C:\\app, so paths are web\\js, lib, server.js …'
+          : 'moundshell — ' + (shellType === 'bash' ? 'bash' : meta.name) + ' against this app only. You start inside ~/app, so paths are web/js, lib, server.js …';
+    const tryLine = fam === 'powershell'
+      ? 'Try: Get-ChildItem · Get-Content server.js -TotalCount 20 · Select-String "terminal" web\\js\\moundshell.js · Get-Process | Sort-Object CPU -Descending · Set-Location lib'
+      : fam === 'cmd'
+        ? 'Try: dir · dir /s /b web\\js · type server.js · findstr /i "terminal" web\\js\\moundshell.js · tasklist · ipconfig · cd lib'
+        : fam === 'zsh'
+          ? 'Try: sw_vers · brew list · ls -la web/js · mdfind terminal · echo hi | pbcopy && pbpaste · setopt · whence -v ls · cd lib'
+          : fam === 'all'
+            ? 'Try: ls · dir · type server.js · Get-ChildItem · Get-Content server.js · findstr /i "terminal" web/js · sw_vers · grep -rn "terminal" web/js · cd lib'
+            : 'Try: ls · ls -la web/js · cat server.js | head -20 · grep -rn "terminal" web/js · cd lib';
+    return [
+      header,
+      tryLine,
+      'mcode harness: /chat <question> · /code <task> · /swarm · /model · /tool · /rule · /whip · help',
+      'pentest switches this shell between moundshroud@moundshroud and kali@pentest — the Pentest user needs the Cyber VM running.',
+      '· Use the Shell dropdown above to switch between Bash, PowerShell, Command Prompt, Zsh / macOS, POSIX sh, ⚡ MoundShell (all shells) and any other shell on this PC; toggle App only / Whole PC to control either this app or your whole PC.',
+      '· 🌐 MoundShell (all shells) is every shell at once: `ls` and `grep`, `dir` and `certutil`, `Get-ChildItem` and `Select-String`, `brew` and `sw_vers` all answer here, against the same files. `help` opens one manual listing every command from every shell.',
+      '· The ❓ Help button (or typing help) opens every command for the active shell in plain words, with a playground inside it.',
+      '· Your commits are kept at https://moundhub.com — open the Browser tab and type that address to browse them.',
+      '· `git status`, `git add -A`, `git commit -m "…"` and `git push` save what you made here; it appears on MoundHub.',
+      '· `browser` shows the libraries the Browser holds on this PC · `browser read 1` reads one · `breach 1` simulates\n  breaking into it on invented hosts, entirely inside this page.',
+      '· `paths` lists what a tester tries on a website (robots.txt, the .env, /login, the hidden staff folder) and\n  `paths <host>` prints the same list as addresses for a site on the Cyber Desktop\'s fake internet.',
+      '· Every fake website leaks its accounts at /dump/users.csv (names, e-mails, session IPs, passwords): `leaked <host>` prints the table.\n  Plug an IP into `nmap <ip>`, then `ssh user@<ip>` with the leaked password — the PC opens with its own files, work secrets and personal secrets.\n  `exit` comes back to this shell.',
+      '· `guide` walks you through that breach step by step — scope, recon, injection, a shell, root, the report — with\n  the exact commands for your target. guide next moves on; guide list shows the ladder.',
+      '· `juice start` runs OWASP Juice Shop on this PC and `juice guide` walks the site itself; `app` drives the whole\n  app (tabs, theme, notes, chat, settings, games) and `tools` runs every Toolkit tool from here.',
+      '· `langs` lists the languages this shell really runs: `python3 script.py`, `python3` (a >>> REPL), `node -e`, `sqlite3 "SELECT…"`\n  and Scheme/Prolog/Forth/BASIC — all inside sealed sandboxes in this page, never on the PC and never on the network.',
+      '· Every fake website, Browser library and Open Range PC hides a `FLAG{...}`: type  solve FLAG{...}  and it pays the\n  Cyber Desktop practice bank. `solve` alone says where the flags are; `range` lists endless practice PCs to breach.'
+    ].map(t => ({ k: t.startsWith('· The ❓') ? 'dim' : 'out', t }));
+  };
   /* clearing the screen never leaves it empty: the starting text is what a fresh shell shows */
   function resetScreen() {
     savedLines = null;
@@ -88,19 +213,25 @@
     let p = [];
     try {
       const v = room && room.cwdPath ? room.cwdPath() : [];
-      p = Array.isArray(v) ? v.slice() : String(v || '').split('/').filter(Boolean);
+      if (Array.isArray(v)) p = v.slice();
+      else p = String(v || '').replace(/^[A-Za-z]:/, '').replace(/\\/g, '/').split('/').filter(Boolean);
     } catch (e) { p = []; }
-    return p[0] === 'app' ? p.slice(1) : p;
+    return p[0] && (p[0].toLowerCase() === 'app' || p[0].toLowerCase() === 'sandbox') ? p.slice(1) : p;
+  };
+  const inAppCwd = () => {
+    try {
+      const v = room && room.cwdPath ? room.cwdPath() : [];
+      if (Array.isArray(v)) return String(v[0] || '').toLowerCase() === 'app';
+      const norm = String(v || '').replace(/^[A-Za-z]:/, '').replace(/\\/g, '/');
+      return /^\/?app(?:\/|$)/i.test(norm);
+    } catch (e) { return true; }
   };
   const promptText = () => {
     if (repl) return repl.prompt;
     if (pcSession) return pcSession.prompt();
     if (breach) return breach.prompt();
     if (mcode && mcode.open && mcode.open()) return mcode.prompt();
-    const parts = cwdParts();
-    const inApp = (() => { try { return Array.isArray(room.cwdPath()) ? room.cwdPath()[0] === 'app' : String(room.cwdPath()).startsWith('/app'); } catch (e) { return true; } })();
-    const shown = inApp ? '~/app' + (parts.length ? '/' + parts.join('/') : '')
-      : parts.length ? '/' + parts.join('/') : '~';
+    const fam = shellFamily();
     /* the prompt carries the network mode, so `ip a` is never the only way to see where traffic is pretending to go */
     const net = (() => {
       try {
@@ -108,8 +239,684 @@
         return (A.tor.on ? ' [tor]' : '') + (A.tor.vpn.on ? ' [vpn:' + A.tor.vpn.cc + ']' : '');
       } catch (e) { return ''; }
     })();
-    return shellIdentity() + ':' + shown + net + '$ ';
+    if (scopeMode === 'pc') {
+      const where = pcCwd || (pcShellsInfo && pcShellsInfo.homeDir) || '~';
+      if (fam === 'powershell') return 'PS ' + where + net + '> ';
+      if (fam === 'cmd') return where + net + '>';
+      const user = (pcShellsInfo && pcShellsInfo.user) || 'user';
+      const host = shellType === 'wsl' ? 'wsl' : ((pcShellsInfo && pcShellsInfo.hostname) || 'pc');
+      return fam === 'zsh' ? user + '@' + host + ' ' + where + net + ' % ' : user + '@' + host + ':' + where + net + '$ ';
+    }
+    const parts = cwdParts();
+    if (scopeMode === 'sandbox') {
+      const rootName = sandboxWorld === 'mystery' ? 'case' : 'sandbox';
+      if (fam === 'powershell') {
+        const winPath = 'C:\\' + rootName + (parts.length ? '\\' + parts.join('\\') : '');
+        return 'PS ' + winPath + net + '> ';
+      }
+      if (fam === 'cmd') {
+        const winPath = 'C:\\' + rootName + (parts.length ? '\\' + parts.join('\\') : '');
+        return winPath + net + '>';
+      }
+      const shown = '~/' + rootName + (parts.length ? '/' + parts.join('/') : '');
+      return fam === 'zsh' ? shellIdentity() + ' ' + shown + net + ' % ' : shellIdentity() + ':' + shown + net + '$ ';
+    }
+    const inApp = inAppCwd();
+    if (fam === 'powershell') {
+      const winPath = inApp ? 'C:\\app' + (parts.length ? '\\' + parts.join('\\') : '') : 'C:\\' + parts.join('\\');
+      return 'PS ' + winPath + net + '> ';
+    }
+    if (fam === 'cmd') {
+      const winPath = inApp ? 'C:\\app' + (parts.length ? '\\' + parts.join('\\') : '') : 'C:\\' + parts.join('\\');
+      return winPath + net + '>';
+    }
+    const shown = inApp ? '~/app' + (parts.length ? '/' + parts.join('/') : '')
+      : parts.length ? '/' + parts.join('/') : '~';
+    return fam === 'zsh' ? shellIdentity() + ' ' + shown + net + ' % ' : shellIdentity() + ':' + shown + net + '$ ';
   };
+
+  function renderShellSelect() {
+    const sel = wrap && wrap.querySelector ? wrap.querySelector('#aeshelltype') : null;
+    if (!sel) return;
+    shellType = MoundShellView.shellSelect(sel, availableShells(), shellType, scopeMode, esc);
+  }
+
+  function applyShellTheme() {
+    if (!panel) return;
+    const st = sandboxStore();
+    const active = st && st.activeTheme ? st.activeTheme() : null;
+    MoundShellView.theme(panel, active?.cls);
+  }
+
+  function syncChrome() {
+    if (!wrap) return;
+    const meta = shellMeta();
+    const fam = shellFamily();
+    const isPc = scopeMode === 'pc';
+    const isSb = scopeMode === 'sandbox';
+    const st = sandboxStore();
+    renderShellSelect();
+    applyShellTheme();
+    const badge = wrap.querySelector('#aeshellbadge');
+    if (badge) {
+      const dObj = sandboxWorld !== 'breach' && sandboxData && sandboxData.difficulty;
+      const dTag = dObj ? (' · ' + dObj.icon + ' ' + dObj.name) : '';
+      const sbName = sandboxWorld === 'mystery' ? 'Murder Mystery' : sandboxWorld === 'breach' ? 'Breaching Sandbox' : 'Drama PC';
+      badge.textContent = (meta.icon ? meta.icon + ' ' : '') + meta.name + ' · ' + (isPc ? 'Whole PC' : isSb ? ('Sandbox · ' + sbName + dTag) : 'App only');
+      badge.classList.toggle('aeshell-badge-pc', isPc);
+      badge.classList.toggle('aeshell-badge-sb', isSb);
+    }
+    const watchBtn = wrap.querySelector('#aeshellwatch');
+    if (watchBtn) {
+      const showWatch = !isSb;
+      watchBtn.hidden = !showWatch;
+      watchBtn.style.display = showWatch ? '' : 'none';
+      if (showWatch) {
+        const modeKey = isPc ? 'pc' : 'app';
+        const on = !!watchUpdates[modeKey];
+        watchBtn.textContent = (on ? '🔔 ' : '🔕 ') + (isPc ? 'PC updates: ' : 'App changes: ') + (on ? 'ON' : 'OFF');
+        watchBtn.setAttribute('aria-pressed', String(on));
+        watchBtn.classList.toggle('on', on);
+        watchBtn.title = isPc
+          ? (on ? 'Live PC update notices (files, drives, network & app) are ON — click to hide them' : 'Live PC update notices are OFF — click to show them again')
+          : (on ? 'Live app file-change notices are ON — click to hide them' : 'Live app file-change notices are OFF — click to show them again');
+      }
+    }
+    const scopeBtn = wrap.querySelector('#aeshellscope');
+    if (scopeBtn) {
+      scopeBtn.textContent = '📦 App only';
+      scopeBtn.setAttribute('aria-pressed', String(scopeMode === 'app'));
+      scopeBtn.classList.toggle('on', scopeMode === 'app');
+    }
+    const sbBtn = wrap.querySelector('#aeshellscope-sandbox');
+    if (sbBtn) {
+      sbBtn.setAttribute('aria-pressed', String(isSb));
+      sbBtn.classList.toggle('on', isSb);
+    }
+    const pcBtn = wrap.querySelector('#aeshellscope-pc');
+    if (pcBtn) {
+      pcBtn.setAttribute('aria-pressed', String(isPc));
+      pcBtn.classList.toggle('on', isPc);
+      pcBtn.classList.toggle('aeshell-scope-pc', isPc);
+    }
+    const sbBar = wrap.querySelector('#aeshellsandboxbar');
+    if (sbBar) {
+      sbBar.hidden = !isSb;
+      sbBar.style.display = isSb ? 'flex' : 'none';
+      const wDrama = sbBar.querySelector('[data-sbworld="drama"]');
+      const wMyst = sbBar.querySelector('[data-sbworld="mystery"]');
+      const wBreach = sbBar.querySelector('[data-sbworld="breach"]');
+      const isBreachW = sandboxWorld === 'breach';
+      if (wDrama) wDrama.classList.toggle('on', sandboxWorld === 'drama');
+      if (wMyst) wMyst.classList.toggle('on', sandboxWorld === 'mystery');
+      if (wBreach) wBreach.classList.toggle('on', isBreachW);
+      MoundShellSandboxControls.render(sbBar, {
+        available: !isBreachW,
+        seed: sandboxSeeds[sandboxWorld],
+        difficulty: sandboxDiffs[sandboxWorld],
+        rolled: sandboxData?.difficulty
+      });
+      const ptsEl = sbBar.querySelector('#aeshellpts');
+      if (ptsEl) {
+        const pts = st && st.points ? st.points() : 0;
+        const found = (st && sandboxData) ? st.foundFlagsFor(sandboxWorld, sandboxData.seed).size : 0;
+        const tot = (sandboxData && sandboxData.flags) ? sandboxData.flags.length : 0;
+        ptsEl.textContent = '🚩 ' + pts + ' pts' + (tot ? ' (' + found + '/' + tot + ' found)' : '');
+      }
+    }
+    const desc = wrap.querySelector('#aeshelldesc');
+    if (desc) {
+      desc.innerHTML = isPc
+        ? '<b>' + esc(meta.name) + '</b> running on <b>your whole PC</b> · real files, programs &amp; commands · Ctrl+C stops a running command'
+        : isSb
+          ? '<b>' + esc(meta.name) + ' Sandbox</b> · ' + (sandboxWorld === 'mystery'
+            ? '🩸 <b>Murder Mystery</b> — inspect files &amp; photos, then <code>accuse &lt;name&gt;</code>'
+            : sandboxWorld === 'breach'
+              ? '⚔️ <b>Breaching Sandbox</b> — <code>breach</code>, <code>targets</code>, <code>range</code>, <code>guide</code>, <code>paths</code>, <code>juice</code>, <code>solve</code>'
+              : '🔥 <b>Drama PC</b> — <code>open &lt;photo&gt;</code>, <code>unlock &lt;vault&gt; &lt;pw&gt;</code>, <code>flag FLAG{...}</code>')
+          : '<b>' + esc(meta.name) + '</b>, with this app as the only disk · your repositories live at <b>https://moundhub.com</b> — open the Browser or run git here';
+    }
+    const foot = wrap.querySelector('#aeshellfoot');
+    if (foot) {
+      foot.textContent = isPc
+        ? 'Whole PC mode (' + meta.name + '): commands execute directly on your computer with your user account. Toggle PC updates on/off in the toolbar.'
+        : isSb
+          ? (sandboxWorld === 'breach'
+            ? 'Breaching Sandbox (' + meta.name + '): simulated engagements against fake websites, Browser libraries, Open Range PCs & Juice Shop — isolated from App & Whole PC modes.'
+            : 'Sandbox mode (' + meta.name + ' · Seed #' + (sandboxSeeds[sandboxWorld] || 0) + '): full fake PC with 20+ viewable photos, locked vaults & every shell. Spend Flag Points on The Hidden Wiki → Flag Bazaar!')
+          : 'App only mode (' + meta.name + '): mounted on ~/app only. Toggle App changes on/off in the toolbar; nothing outside this app can be touched.';
+    }
+    if (inp) {
+      inp.placeholder = isPc
+        ? meta.name + ' (Whole PC): run any command on your PC · Tab completes · updates on|off · Ctrl+C stops · Ctrl+L clears'
+        : isSb
+          ? (sandboxWorld === 'mystery'
+            ? 'Murder Mystery Sandbox: case · suspects · open Evidence_Photos/... · unlock ... · accuse <name> · flag FLAG{...} · shop · Tab completes'
+            : sandboxWorld === 'breach'
+              ? 'Breaching Sandbox: breach [target|web|virus|current|juice] · targets · range · guide · paths · solve FLAG{...} · Tab completes'
+              : 'Drama PC Sandbox: ls -la · open Pictures/CameraRoll/... · exif ... · unlock ... · flag FLAG{...} · shop · Tab completes')
+          : fam === 'all'
+            ? 'MoundShell (all shells): ls · cat · grep · dir · type · findstr · Get-ChildItem · Get-Process · brew · sw_vers — every shell’s commands in one terminal · Tab completes · help lists them all'
+            : fam === 'powershell'
+            ? 'PowerShell: Get-ChildItem, Get-Content, Select-String, Get-Process … · Tab completes · mcode: /chat, /code, /swarm, help · ↑ history · Ctrl+L clears · Ctrl+T toggles'
+            : fam === 'cmd'
+              ? 'Command Prompt: dir, type, findstr, tasklist, ipconfig, certutil … · Tab completes · mcode: /chat, /code, /swarm, help · ↑ history · Ctrl+L clears · Ctrl+T toggles'
+              : fam === 'zsh'
+                ? 'zsh (macOS): sw_vers, brew, mdfind, pbcopy, setopt, ls, cat, grep … · Tab completes · mcode: /chat, /code, /swarm, help · ↑ history · Ctrl+L clears · Ctrl+T toggles'
+                : 'bash: ls, cat, grep … · Tab completes · mcode harness: /chat, /code, /swarm, /model, help · ↑ history · / then Enter lists every mcode command · Ctrl+L clears · Ctrl+T opens or hides · Esc closes';
+    }
+    const resetBtn = wrap.querySelector('#aeshellreset');
+    const reloadBtn = wrap.querySelector('#aeshellreload');
+    if (resetBtn) resetBtn.style.display = (isPc || isSb) ? 'none' : '';
+    if (reloadBtn) reloadBtn.style.display = (isPc || isSb) ? 'none' : '';
+    const who = panel && panel.querySelector('#aeshellwho');
+    if (who) who.textContent = shellIdentity();
+    if (promptEl) promptEl.textContent = promptText();
+  }
+
+  function buildSandboxRoom(shId, filesObj, relParts) {
+    const rShell = roomShellId(shId);
+    const isWin = isWinFamily(shId);
+    const prefixed = {};
+    for (const [k, v] of Object.entries(filesObj || {})) {
+      const clean = String(k || '').replace(/^\/+/, '');
+      prefixed[clean.startsWith('sandbox/') ? clean : 'sandbox/' + clean] = v;
+    }
+    const built = window.TerminalPuzzles.buildCustomFileRoom({
+      shell: rShell,
+      files: prefixed,
+      title: sandboxData ? sandboxData.title : 'MoundShell Sandbox PC',
+      brief: '',
+      difficulty: 'insane',
+      machine: machineInfo(),
+      history: () => hist.slice()
+    });
+    built.run('cd sandbox');
+    if (Array.isArray(relParts) && relParts.length) {
+      const sub = relParts.join(isWin ? '\\' : '/');
+      built.run('cd ' + sub);
+    }
+    if (built.cmds) {
+      built.cmds.history = () => hist.map((cmd, i) => String(i + 1).padStart(5) + '  ' + cmd).join('\n');
+    }
+    wireBrowserCommands(built);
+    return built;
+  }
+
+  function normalizeSandboxDiff(val) {
+    const raw = String(val == null ? '' : val).trim().toLowerCase();
+    const map = { '1': 'easy', '2': 'normal', '3': 'hard', '4': 'expert', rand: 'random', r: 'random' };
+    const norm = map[raw] || raw;
+    return VALID_SANDBOX_DIFFS.includes(norm) ? norm : null;
+  }
+
+  function buildBreachSandboxData() {
+    return {
+      world: 'breach',
+      seed: 0,
+      title: 'Breaching Sandbox',
+      summary: 'Simulated red-team breaching range for fake websites, Browser libraries, Open Range PCs & OWASP Juice Shop.',
+      files: {
+        'BREACH_README.txt': [
+          '========================================================================',
+          '  ⚔️  MOUNDSHELL BREACHING SANDBOX',
+          '========================================================================',
+          '',
+          'All in-app breaching & pentest range commands live here, isolated from',
+          'App only and Whole PC modes:',
+          '',
+          '  breach [n|host|web|virus|current]  start a simulated breach engagement',
+          '  breach juice                       launch OWASP Juice Shop target',
+          '  breach end                         leave the active breach range',
+          '  targets                            list all breachable sites & libraries',
+          '  range                              list endless Open Range practice PCs',
+          '  guide [target]                     step-by-step guided breach walkthrough',
+          '  paths [host]                       suggest endpoints & wordlists to probe',
+          '  solve FLAG{...}                    submit breach / website flags to Practice Bank',
+          '  browser breach <host>              breach a Cyber Desktop Browser site',
+          '',
+          'Inside an active breach: nmap · whatweb · gobuster · nikto · curl · sqlmap · shell · sudo -l · loot · hint',
+          '========================================================================'
+        ].join('\n')
+      },
+      vaults: {},
+      media: [],
+      flags: []
+    };
+  }
+
+  function leaveActiveBreach() {
+    if (breach || breachItem || walk.on) {
+      breach = null;
+      breachItem = null;
+      walk = { on: false, step: 0 };
+      syncTargetHelp();
+    }
+  }
+
+  function setWatchUpdates(mode, enabled, opts) {
+    const o = opts || {};
+    const key = mode === 'pc' ? 'pc' : 'app';
+    const next = enabled === undefined ? !watchUpdates[key] : !!enabled;
+    watchUpdates[key] = next;
+    try { localStorage.setItem(WATCH_UPDATES_KEY, JSON.stringify(watchUpdates)); } catch (e) { }
+    if (key === 'pc' && next) {
+      pcUpdateSeq = -1;
+      if (scopeMode === 'pc') syncFromDisk();
+    } else if (key === 'app' && next && scopeMode === 'app') {
+      syncFromDisk();
+    }
+    syncChrome();
+    if (!o.silent) {
+      const label = key === 'pc' ? 'PC update notices' : 'App change notices';
+      const where = key === 'pc' ? 'Whole PC mode' : 'App only mode';
+      status((next ? '🔔 ' : '🔕 ') + label + ' turned ' + (next ? 'ON' : 'OFF') + ' for ' + where + '.');
+      paint();
+    }
+    return next;
+  }
+
+  function loadSandboxWorld(world, seed, opts) {
+    const o = opts || {};
+    const w = world === 'mystery' ? 'mystery' : world === 'breach' ? 'breach' : 'drama';
+    if (w !== 'breach') leaveActiveBreach();
+    sandboxWorld = w;
+    try { localStorage.setItem(SANDBOX_WORLD_KEY, sandboxWorld); } catch (e) { }
+    if (w === 'breach') {
+      sandboxData = buildBreachSandboxData();
+      sandboxUnlocked = new Set();
+      sandboxDiscovered = new Set();
+      sandboxRoom = buildSandboxRoom(shellType, sandboxData.files, []);
+      if (scopeMode === 'sandbox') {
+        room = sandboxRoom;
+        snapshot = flat(room.snapshot().tree);
+      }
+      if (!o.silent) {
+        status('⚔️ Loaded Breaching Sandbox — all in-app breaching & pentest range commands are active here.');
+        status('Start with `targets`, `range`, `breach web`, `breach current`, `guide`, or `cat BREACH_README.txt`.');
+        paint();
+      }
+      syncChrome();
+      return sandboxData;
+    }
+    /* the seed typed or pasted is the seed used: only values outside 1..999999 are folded back into range */
+    if (seed != null) {
+      const n = Math.abs(parseInt(seed, 10)) || 48219;
+      sandboxSeeds[w] = (n % 999999) || 1;
+    }
+    if (o.difficulty != null) {
+      const nd = normalizeSandboxDiff(o.difficulty);
+      if (nd) sandboxDiffs[w] = nd;
+    }
+    try {
+      localStorage.setItem(SANDBOX_SEEDS_KEY, JSON.stringify(sandboxSeeds));
+      localStorage.setItem(SANDBOX_DIFF_KEY, JSON.stringify(sandboxDiffs));
+    } catch (e) { }
+    const builder = w === 'mystery'
+      ? (typeof window !== 'undefined' && window.MoundSandboxMystery)
+      : (typeof window !== 'undefined' && window.MoundSandboxDrama);
+    if (!builder || !builder.build) {
+      status('Sandbox world engine is still loading.');
+      return null;
+    }
+    sandboxData = builder.build(sandboxSeeds[w], sandboxDiffs[w]);
+    /* the world reports the seed it really used, so the seed pill, the footer and the seed box always agree */
+    if (sandboxData && sandboxData.seed) {
+      sandboxSeeds[w] = sandboxData.seed;
+      try { localStorage.setItem(SANDBOX_SEEDS_KEY, JSON.stringify(sandboxSeeds)); } catch (e) { }
+    }
+    sandboxUnlocked = new Set();
+    sandboxDiscovered = new Set();
+    sandboxRoom = buildSandboxRoom(shellType, sandboxData.files, []);
+    if (scopeMode === 'sandbox') {
+      room = sandboxRoom;
+      snapshot = flat(room.snapshot().tree);
+    }
+    /* Seed-based Local AI enrichment: runs seamlessly in the background when a local LLM is configured,
+       injecting brand-new seed-cached drama/mystery files without blocking the instant sandbox boot! */
+    const activeSeed = sandboxData.seed;
+    const activeDataRef = sandboxData;
+    if (typeof builder.enrichWithAI === 'function') {
+      builder.enrichWithAI(activeDataRef).then(added => {
+        if (!added || sandboxData !== activeDataRef || sandboxData.seed !== activeSeed) return;
+        const aiFiles = {};
+        for (const [k, v] of Object.entries(activeDataRef.files || {})) {
+          if (k.includes('AI_') || k.includes('00_BREAKING') || k.includes('00_Detective') || k.includes('anonymous_witness')) {
+            aiFiles['sandbox/' + k] = v;
+          }
+        }
+        if (sandboxRoom && sandboxRoom.applyFiles && Object.keys(aiFiles).length) {
+          try { sandboxRoom.applyFiles(aiFiles, []); } catch (e) { }
+        }
+        if (scopeMode === 'sandbox' && !o.silent) {
+          status('🤖 Local AI generated bespoke Seed #' + activeSeed + ' story files & twists! (Cached for this seed)');
+          paint();
+        }
+        syncChrome();
+      }).catch(() => { });
+    }
+    if (!o.silent) {
+      const dObj = sandboxData.difficulty || { icon: '🟡', name: 'Normal', isRandom: false };
+      const diffTxt = dObj.isRandom ? ('🎲 Random → ' + dObj.icon + ' ' + dObj.name) : (dObj.icon + ' ' + dObj.name);
+      if (w === 'mystery') {
+        const bonus = sandboxData.solveBonus || 5;
+        status('🩸 Loaded Murder Mystery Sandbox (Seed #' + sandboxData.seed + ' · ' + diffTxt + ') — ' + sandboxData.title);
+        status('Victim: ' + sandboxData.victim.name + ' · TOD: ' + sandboxData.todWindow + ' · 7 suspects · ' + sandboxData.media.length + ' evidence photos · ' + Object.keys(sandboxData.files).length + ' files.');
+        status('Start with `case`, `suspects`, `ls`, or `open Evidence_Photos/01_Crime_Scene_Floorplan.png`. Accuse the killer with `accuse <name>` (+' + bonus + ' pts)! Change difficulty anytime with `difficulty <easy|normal|hard|expert|random>`.');
+      } else {
+        status('🔥 Loaded Drama PC Sandbox (Seed #' + sandboxData.seed + ' · ' + diffTxt + ') — ' + sandboxData.title);
+        status(sandboxData.summary);
+        status(Object.keys(sandboxData.files).length + ' files · ' + sandboxData.media.length + ' viewable photos (each hides a FLAG{...}) · ' + Object.keys(sandboxData.vaults).length + ' locked vaults · ' + sandboxData.flags.length + ' total flags (+1 pt each)!');
+        status('Start with `cat README_START_HERE.txt`, `ls -la`, `open Pictures/CameraRoll/IMG_4801_rooftop_champagne.jpg`, or `shop` to visit The Hidden Wiki Flag Bazaar! Change difficulty anytime with `difficulty <easy|normal|hard|expert|random>`.');
+      }
+      paint();
+    }
+    syncChrome();
+    return sandboxData;
+  }
+
+  function setSandboxWorld(world, opts) {
+    const w = world === 'mystery' ? 'mystery' : world === 'breach' ? 'breach' : 'drama';
+    loadSandboxWorld(w, w === 'breach' ? null : sandboxSeeds[w], opts);
+    if (inp && !(opts && opts.noFocus)) inp.focus();
+    return sandboxData;
+  }
+
+  function setSandboxDifficulty(diff, opts) {
+    const norm = normalizeSandboxDiff(diff);
+    if (!norm) return null;
+    loadSandboxWorld(sandboxWorld, sandboxSeeds[sandboxWorld], Object.assign({}, opts, { difficulty: norm }));
+    if (inp && !(opts && opts.noFocus)) inp.focus();
+    return sandboxData;
+  }
+
+  /* Jump to any seed the user types or pastes: a plain number, "Seed #12345", or any text (which becomes a stable
+     number, so the same words always open the same world). */
+  function jumpToSeed(value) {
+    const text = String(value == null ? '' : value).trim();
+    if (!text) return null;
+    const digits = text.replace(/[^0-9]/g, '');
+    let n = digits ? parseInt(digits, 10) : 0;
+    if (!n) {
+      let h = 2166136261;
+      for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      n = (h % 999999) + 1;
+    }
+    loadSandboxWorld(sandboxWorld, n);
+    return sandboxData;
+  }
+
+  async function seedPrompt() {
+    if (typeof A.prompt !== 'function') return;
+    const cur = sandboxSeeds[sandboxWorld] || 0;
+    const value = await A.prompt('Sandbox seed', String(cur), { title: 'Jump to a seed' });
+    if (value == null) return;
+    if (!String(value).trim()) return;
+    await setScope('sandbox', { silent: true });
+    jumpToSeed(value);
+  }
+
+  function scrambleSandbox(opts) {
+    const st = sandboxStore();
+    const nextSeed = (st && st.nextUniqueSeed)
+      ? st.nextUniqueSeed(sandboxWorld)
+      : Math.floor(100000 + Math.random() * 899999);
+    return loadSandboxWorld(sandboxWorld, nextSeed, opts);
+  }
+
+  let notepad = null;
+  function openNotes() {
+    notepad ||= MoundShellNotepad.create({
+      getHost: () => panel || wrap,
+      refocus: () => inp?.focus(),
+      escape: esc
+    });
+    return notepad.open();
+  }
+
+  async function openHiddenWikiStore() {
+    try {
+      if (typeof A !== 'undefined' && A && A.tor && !A.tor.on) {
+        if (typeof A.tor.set === 'function') A.tor.set(true);
+        else A.tor.on = true;
+      }
+    } catch (e) { }
+    const wikiHost = (typeof A !== 'undefined' && A && A.hiddenWiki && A.hiddenWiki.host) || 'hiddenwiki.onion';
+    const url = 'https://' + wikiHost + '/flag-store';
+    try {
+      if (typeof browserCommand === 'function') {
+        await browserCommand('open ' + url);
+        return '🏴 Opened The Hidden Wiki Flag Bazaar (' + url + ') in the Cyber Browser! Spend your Flag Points on forensics tools, shell themes, dark-web handles, and Practice Bank cashouts.';
+      }
+    } catch (e) { }
+    return '🏴 Hidden Wiki Flag Bazaar URL: ' + url + ' (enable Tor & open in Cyber Desktop → Browser).';
+  }
+
+  function buildAppRoom(shId, filesObj, relParts) {
+    const rShell = roomShellId(shId);
+    const isWin = isWinFamily(shId);
+    const built = window.TerminalPuzzles.buildCustomFileRoom({
+      shell: rShell,
+      files: filesObj,
+      title: 'Moundshroud app',
+      brief: '',
+      difficulty: 'insane',
+      machine: machineInfo(),
+      history: () => hist.slice()
+    });
+    built.run('cd app');
+    if (!inAppCwdFor(built)) built.run(isWin ? 'cd C:\\app' : 'cd /app');
+    if (Array.isArray(relParts) && relParts.length) {
+      const sub = relParts.join(isWin ? '\\' : '/');
+      built.run('cd ' + sub);
+    }
+    if (built.cmds) {
+      built.cmds.history = () => hist.map((cmd, i) => String(i + 1).padStart(5) + '  ' + cmd).join('\n');
+    }
+    wireBrowserCommands(built);
+    return built;
+  }
+  function inAppCwdFor(targetRoom) {
+    try {
+      const v = targetRoom && targetRoom.cwdPath ? targetRoom.cwdPath() : [];
+      if (Array.isArray(v)) return String(v[0] || '').toLowerCase() === 'app';
+      const norm = String(v || '').replace(/^[A-Za-z]:/, '').replace(/\\/g, '/');
+      return /^\/?app(?:\/|$)/i.test(norm);
+    } catch (e) { return false; }
+  }
+
+  async function fetchPcShells(force) {
+    try {
+      const r = await fetch('/api/pcshell/shells' + (force ? '?refresh=1' : ''), { cache: 'no-store' });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (d && Array.isArray(d.shells)) {
+        pcShellsInfo = d;
+        if (!pcCwd && d.homeDir) pcCwd = d.homeDir;
+        renderShellSelect();
+        return d;
+      }
+    } catch (e) { }
+    return pcShellsInfo;
+  }
+
+  function setShell(nextId, opts) {
+    const o = opts || {};
+    const list = availableShells();
+    const want = String(nextId || 'bash').toLowerCase();
+    const found = list.find(s => s.id === want);
+    if (!found) return false;
+    const changed = shellType !== found.id;
+    shellType = found.id;
+    try { localStorage.setItem(SHELL_KEY, shellType); } catch (e) { }
+    helpShellObject = null;
+    commandCache = { room: null, text: '' };
+    if (room && window.TerminalPuzzles && window.TerminalPuzzles.buildCustomFileRoom) {
+      const curParts = cwdParts();
+      const curFiles = flat(room.snapshot().tree).files;
+      try {
+        if (scopeMode === 'sandbox') {
+          sandboxRoom = buildSandboxRoom(shellType, curFiles, curParts);
+          room = sandboxRoom;
+        } else {
+          room = buildAppRoom(shellType, curFiles, curParts);
+          appRoomBackup = room;
+        }
+        snapshot = flat(room.snapshot().tree);
+      } catch (e) {
+        status('Could not switch room to ' + found.name + ': ' + String(e && e.message || e));
+      }
+    }
+    if (changed && !o.silent) {
+      const where = scopeMode === 'pc' ? (pcCwd || (pcShellsInfo && pcShellsInfo.homeDir) || 'your PC')
+        : scopeMode === 'sandbox' ? (isWinFamily() ? 'C:\\' + (sandboxWorld === 'mystery' ? 'case' : 'sandbox') : '~/' + (sandboxWorld === 'mystery' ? 'case' : 'sandbox'))
+        : (isWinFamily() ? 'C:\\app' : '~/app');
+      const modeName = scopeMode === 'pc' ? 'Whole PC' : scopeMode === 'sandbox' ? 'Sandbox' : 'App only';
+      status('Switched to ' + (found.icon ? found.icon + ' ' : '') + found.name + ' (' + modeName + ' · ' + where + ')' +
+        (scopeMode === 'pc' && found.available === false ? ' — not installed on this PC' : ''));
+      paint();
+    }
+    syncChrome();
+    if (inp && !o.noFocus) inp.focus();
+    return true;
+  }
+
+  async function setScope(nextScope, opts) {
+    const o = opts || {};
+    const want = nextScope === 'pc' ? 'pc' : nextScope === 'sandbox' ? 'sandbox' : 'app';
+    if (want === scopeMode && !o.force) { syncChrome(); return scopeMode; }
+    /* preserve app room when leaving App mode */
+    if (scopeMode === 'app' && room) appRoomBackup = room;
+    if (want === 'pc') {
+      leaveActiveBreach();
+      if (!pcShellsInfo) await fetchPcShells(false);
+      if (!pcCwd) pcCwd = (pcShellsInfo && (pcShellsInfo.homeDir || pcShellsInfo.appDir)) || '';
+      scopeMode = 'pc';
+      pcUpdateSeq = -1;
+      if (watchUpdates.pc) syncFromDisk();
+      if (!o.silent) {
+        const meta = shellMeta();
+        status('Switched to 🖥 Whole PC mode (' + meta.name + (pcCwd ? ' · ' + pcCwd : '') + ') — commands now run directly on your PC. PC updates: ' + (watchUpdates.pc ? 'ON' : 'OFF') + ' (toggle in toolbar or `updates on|off`).');
+        status('MoundShell commands (help, app, browser, tor, vpn, virus, updates, /chat, /code) still work here. Breaching commands live in 🏝 Sandbox → ⚔️ Breaching Sandbox.');
+        if (meta.available === false) status('Note: ' + meta.name + ' is not installed on this PC — pick another shell from the dropdown.');
+        paint();
+      }
+    } else if (want === 'sandbox') {
+      if (pcBusy) killPcCommand();
+      scopeMode = 'sandbox';
+      if (!sandboxData || !sandboxRoom) {
+        loadSandboxWorld(sandboxWorld, sandboxWorld === 'breach' ? null : sandboxSeeds[sandboxWorld], { silent: o.silent });
+      } else {
+        /* ensure sandboxRoom matches current shell family */
+        const curFiles = flat(sandboxRoom.snapshot().tree).files;
+        sandboxRoom = buildSandboxRoom(shellType, curFiles, []);
+        room = sandboxRoom;
+        snapshot = flat(room.snapshot().tree);
+        if (!o.silent) {
+          const meta = shellMeta();
+          if (sandboxWorld === 'breach') {
+            status('Switched to 🏝 Sandbox mode (' + meta.name + ' · ⚔️ Breaching Sandbox).');
+            status('Run `breach`, `targets`, `range`, `guide`, `paths`, `juice`, or `solve FLAG{...}` safely here.');
+          } else {
+            status('Switched to 🏝 Sandbox mode (' + meta.name + ' · ' + (sandboxData ? sandboxData.title : 'Sandbox PC') + ' · Seed #' + (sandboxSeeds[sandboxWorld] || 0) + ').');
+            status('All commands in every shell, photo viewer (`open <photo>`), vaults (`unlock`), and `flag FLAG{...}` work here — nothing touches real disk!');
+          }
+          paint();
+        }
+      }
+    } else {
+      leaveActiveBreach();
+      if (pcBusy) killPcCommand();
+      scopeMode = 'app';
+      if (appRoomBackup) {
+        room = appRoomBackup;
+        snapshot = flat(room.snapshot().tree);
+      }
+      if (watchUpdates.app) syncFromDisk();
+      if (!o.silent) {
+        const meta = shellMeta();
+        status('Switched to 📦 App only mode (' + meta.name + ' · only this app is mounted · App changes: ' + (watchUpdates.app ? 'ON' : 'OFF') + ', toggle in toolbar or `updates on|off`).');
+        paint();
+      }
+    }
+    commandCache = { room: null, text: '' };
+    syncChrome();
+    if (inp && !o.noFocus) inp.focus();
+    return scopeMode;
+  }
+
+  /* one real command on this PC, in one named shell */
+  async function pcExec(shell, line) {
+    const r = await fetch('/api/pcshell/exec', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: pcSessionId, shell, command: line, cwd: pcCwd || undefined })
+    });
+    const d = await r.json().catch(() => ({ ok: false, output: 'shell: no reply from the PC shell server.' }));
+    if (d && d.cwd) pcCwd = d.cwd;
+    return d || { ok: false, output: '' };
+  }
+  /* a shell's own way of saying "that is not a command here" */
+  const NOT_A_COMMAND = {
+    powershell: /is not recognized as the name of a cmdlet|CommandNotFoundException|term '[^']*' is not recognized|Parameter cannot be processed|A parameter cannot be found|ParameterBindingException/i,
+    cmd: /is not recognized as an internal or external command/i,
+    bash: /command not found|: not found$/m,
+    zsh: /command not found/i
+  };
+  /* The combined shell, on the real PC: run the line in the first shell that understands it — PowerShell (which also
+     answers dir, ls, cd and the common CMD tools), then Command Prompt, then Bash/WSL. The first shell's error is kept
+     if none of them knows the command, so the message names the shell you actually typed into. */
+  /* Commands whose home is a POSIX shell: these are tried in Bash first on the real PC, because `ls -la` is not a
+     PowerShell parameter problem the user wants to read, and `grep -rn` is not a cmdlet. */
+  const UNIX_HEADS = new Set(['ls', 'cat', 'grep', 'egrep', 'fgrep', 'rg', 'find', 'head', 'tail', 'sed', 'awk', 'cut', 'tr',
+    'sort', 'uniq', 'wc', 'nl', 'tac', 'paste', 'chmod', 'chown', 'chgrp', 'du', 'df', 'tree', 'nano', 'vi', 'vim', 'which',
+    'man', 'sudo', 'apt', 'apt-get', 'ip', 'ss', 'dig', 'host', 'lsof', 'ps', 'kill', 'pgrep', 'pkill', 'touch', 'rmdir', 'ln',
+    'stat', 'file', 'rev', 'xxd', 'strings', 'diff', 'cmp', 'make', 'gcc', 'python', 'python3', 'node', 'npm', 'git', 'ssh',
+    'scp', 'rsync', 'systemctl', 'journalctl', 'crontab', 'env', 'printenv', 'export', 'alias', 'bash', 'sh']);
+  async function runPcCombined(line) {
+    const installed = new Set(((pcShellsInfo && pcShellsInfo.shells) || []).filter(s => s && s.available !== false).map(s => String(s.id || '').toLowerCase()));
+    const head = String(line || '').trim().split(/\s+/)[0].toLowerCase().replace(/^(?:\.{0,2}\/)/, '');
+    const order = (UNIX_HEADS.has(head) || /^-\.|^-[a-z]+$/.test(head) ? ['bash', 'zsh', 'sh', 'powershell', 'cmd'] : ['powershell', 'cmd', 'bash', 'zsh', 'sh'])
+      .filter(id => !installed.size || installed.has(id));
+    let first = null;
+    for (const shell of order) {
+      let d;
+      try { d = await pcExec(shell, line); } catch (e) { return shell + ': ' + String(e && e.message || e); }
+      const text = String(d && d.output != null ? d.output : (d && d.error ? d.error : ''));
+      const unknown = d && d.ok === false && !text ? false : NOT_A_COMMAND[shell] ? NOT_A_COMMAND[shell].test(text) : false;
+      if (!first) first = text;
+      if (!unknown) return text;
+    }
+    return first != null && first !== '' ? first : 'shell: no shell on this PC could run that line.';
+  }
+  async function runPcCommand(line) {
+    pcBusy = true;
+    try {
+      if (String(shellType).toLowerCase() === 'all') return await runPcCombined(line);
+      const d = await pcExec(shellType, line);
+      return String(d && d.output != null ? d.output : (d && d.error ? d.error : ''));
+    } catch (e) {
+      return shellType + ': ' + String(e && e.message || e);
+    } finally {
+      pcBusy = false;
+    }
+  }
+
+  function killPcCommand() {
+    if (!pcBusy) return false;
+    pcBusy = false;
+    try {
+      fetch('/api/pcshell/kill', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: pcSessionId })
+      }).catch(() => { });
+    } catch (e) { }
+    say('^C');
+    paint();
+    if (promptEl) promptEl.textContent = promptText();
+    return true;
+  }
 
   /* the whole in-memory tree as flat paths, so a command can be diffed against what was there before it */
   function flat(tree) {
@@ -314,12 +1121,14 @@
   }
 
   const appDirs = new Set();
-  const RESCAN = /\b(?:grep|egrep|fgrep|rg|ag|ack)\b[^|;&]*\s-[A-Za-z]*[rR]|\b(?:find|du|tree|tar|zip|wc|ls)\b[^|;&]*\s-[A-Za-z]*[rR]/;
+  const RESCAN = /\b(?:grep|egrep|fgrep|rg|ag|ack)\b[^|;&]*\s-[A-Za-z]*[rR]|\b(?:find|mdfind|du|tar|zip|wc|ls)\b[^|;&]*\s-[A-Za-z]*[rR]|\bmdfind\b|\b(?:get-childitem|gci|select-string|sls)\b[^|;&]*\s-r(?:ecurse)?\b|\b(?:dir|findstr)\b[^|;&]*\s\/s\b/i;
   /* before a command runs, make sure the files it will read are actually here (a batch may still be on its way) */
   async function ensureLoaded(line) {
     if (!pending.size || !room) return;
     const text = String(line);
-    const tokens = text.split(/[\s|;&<>()"'`=]+/).map(t => t.replace(/^\.?\/+/, '').replace(/^app\//, '').replace(/\/+$/, '')).filter(Boolean);
+    const tokens = text.split(/[\s|;&<>()"'`=]+/)
+      .map(t => t.replace(/\\/g, '/').replace(/^[A-Za-z]:\/?/, '').replace(/^\.?\/+/, '').replace(/^app\//i, '').replace(/\/+$/, ''))
+      .filter(Boolean);
     const wanted = new Set();
     /* a file named outright is always fetched, whichever other part of the line asks for a whole tree */
     for (const t of tokens) if (pending.has(t)) wanted.add(t);
@@ -1041,7 +1850,10 @@
        search.moundshroud.example, moundhub.com, current tab, imported pages, reference libraries) answers here */
     if (['read', 'cat', 'source', 'src', 'open', 'go', 'breach', 'pentest'].includes(sub)) {
       const targetArg = tail || (/^(?:read|cat|source|src)$/.test(sub) ? 'current' : '');
-      if (sub === 'breach' || sub === 'pentest') return await startBreach(targetArg);
+      if (sub === 'breach' || sub === 'pentest') {
+        if (!inBreachSandbox()) return breachMovedMsg('browser ' + sub);
+        return await startBreach(targetArg);
+      }
       const item = browserPick(items, targetArg);
       if (item) {
         if (sub === 'read' || sub === 'cat') return await readPage(item, false);
@@ -1253,6 +2065,25 @@
     return out.join('\n');
   }
 
+  /* `breach <target>` prints this once, so an engagement never starts with the learner guessing which commands the
+     range answers to: every one of them, in the order an engagement uses them. */
+  const BREACH_MANUAL = [
+    'BREACH COMMANDS — everything the range answers to',
+    '  status · objectives   the checklist: every step still open, with the exact command for this target',
+    '  hint                  only the next command, nothing else',
+    '  targets               every host and address in scope here',
+    '  libraries · target <n|slug>   your own offline libraries · switch this engagement to one',
+    '  exploit               the whole chain, step by step',
+    '  map · depth           the campaign ladder · the floor you are on and how far it goes',
+    '  loot · report         secrets collected so far · findings with severity, evidence and the fix',
+    '  guide · guide next    the guided walkthrough · its next move on this target',
+    '  note <text>           keep a note with the engagement (loot shows it)',
+    '  next · reset-target   close a finished floor · rebuild this floor with fresh secrets',
+    '  shell                 work on the box once a webshell is uploaded (exit drops back out)',
+    '  nmap · whatweb · gobuster · nikto · curl · sqlmap · strings · unzip   the tools that do the work',
+    '  breach help · breach end   every breach form · leave the range and go back to the mound shell'
+  ].join('\n');
+
   async function startBreach(want) {
     const TP = window.TerminalPlayground;
     if (!TP || !TP.makePentest || !TP.setPentestLibraries) return 'The range engine is still loading — try again in a moment.';
@@ -1260,6 +2091,8 @@
     let asked = String(want == null ? '' : want).trim();
     /* `breach current` targets whatever website is open in the Cyber Desktop browser */
     if (/^(?:current|@current|active|here)$/i.test(asked)) asked = currentBrowserUrl() || 'web';
+    /* the real OWASP Juice Shop is the one target that is an actual program: `breach juice` hands it to the shop */
+    if (/^(?:juice|juice-shop|juice-sh\.op|juice-shop\.local)$/i.test(asked)) return await juiceBreach();
     /* check if `asked` refers to ANY Cyber Desktop browser website: fake site, trapped fake-virus site, custom domain,
        simulated IP, search.moundshroud.example, or moundhub.com */
     const explicitWeb = /^(?:web|virus|trapped|malware|portal|search)\b/i.test(asked) || isHubTarget(asked) ||
@@ -1285,15 +2118,17 @@
         TP.setPentestLibraries([{ title: fake.brand + ' · ' + fake.host, name: fake.host, host: fake.host, ip: targetIp, html, cyberSite: at.hub ? null : fake }]);
         breach = TP.makePentest(rangeOptions());
         breachItem = { title: fake.brand + ' (' + fake.host + ')', host: fake.host, site: fake };
-        syncTargetHelp();
         const opened = breach.run('target 1');
+        /* asked after the target is chosen: the site's own tier decides whether 🎯 Target help exists here */
+        syncTargetHelp();
         return 'BREACH RANGE · ' + fake.brand + ' · ' + fake.host + ' (' + (targetIp || '10.10.10.5') + ')\n' +
           (at.hub ? '  simulated engagement targeting a local mirror of MoundHub\n'
             : '  a generated site from the Cyber Desktop\'s fake internet: its front page, accounts, .env, APIs and backend are mapped here\n') +
           '\n' + opened + '\n\n' +
           'Every host, account, key, endpoint and fake box behind this site is invented in memory — no socket is opened and\n' +
-          'nothing is contacted. Its staff area is reachable, and the deploy secret is waiting behind it.\n' +
-          'Type guide for the walkthrough · help for the range commands · exit leaves the range.';
+          'nothing is contacted. Its staff area is reachable, and the deploy secret is waiting behind it.\n\n' +
+          BREACH_MANUAL + '\n\n' +
+          targetHelpLine();
       }
       if (explicitWeb) {
         return 'breach: “' + asked + '” could not be resolved.\nTry `breach web`, `breach virus`, `breach <host>`, or `targets`.';
@@ -1318,15 +2153,16 @@
     TP.setPentestLibraries(libraries);
     breach = TP.makePentest(rangeOptions());
     breachItem = item;
-    syncTargetHelp();
     const opened = breach.run('target ' + item.n);
+    syncTargetHelp();
     return 'BREACH RANGE · ' + item.title + '\n' +
       (html ? '  front page: the page you imported, read from this app (' + fmtBytes(html.length) + ')\n' : '  front page: invented, because a bundled reference library has no single page file\n') +
       '\n' + opened + '\n\n' +
       'A simulation on your own offline copy: every host, user, password, endpoint and fake box behind the page is\n' +
       'invented and lives inside this page — no socket is opened, no site or network is contacted, and the library\n' +
-      'file is never changed.\n' +
-      'Type guide for the full walkthrough · help for the range commands · exit leaves the range · browser lists the\nlibraries again.';
+      'file is never changed.\n\n' +
+      BREACH_MANUAL + '\n\n' +
+      targetHelpLine().replace(/\.$/, '') + ' · browser lists the libraries again.';
   }
 
   async function breachCommand(arg) {
@@ -1342,10 +2178,12 @@
         'breach web [n]            a site from the Cyber Desktop\'s fake internet (random if no number)',
         'breach virus [n]          a site picked at random from the Cyber Desktop browser',
         'breach current            the website currently open in the Cyber Desktop browser',
+        'breach juice              the real OWASP Juice Shop on this PC (starts it, opens the Browser tab)',
         'breach end                leave the range and return to the mound shell',
         '',
-        'Inside the range: nmap · whatweb · gobuster · nikto · curl · sqlmap · shell · sudo -l · loot · hint · targets · help',
-        'Every command explained for THIS target: 🎯 Target help in the shell toolbar, or Help → 🎯 This target.',
+        'Inside the range: nmap · whatweb · gobuster · nikto · curl · sqlmap · shell · sudo -l · loot · hint · targets · help (opens the help window)',
+        'Easy and medium targets also get 🎯 Target help in the toolbar (Help → 🎯 This target): every command explained for THIS target.',
+        'Hard and extreme targets switch that page off on purpose — use status, hint, loot and guide instead.',
         'Everything is invented and runs inside this page; nothing is sent anywhere.'].join('\n');
     }
     return await startBreach(words);
@@ -2165,7 +3003,7 @@ ${state('')}`);
      into, and it must never be pointed at anything else. */
   const juiceSteps = () => [
     { t: 'Get it running and find the map', lines: [
-      'The shop is a real server on this PC, mirrored into the Cyber tab by a small proxy.',
+      'The shop is a real server on this PC, mirrored into the Browser tab by a small proxy.',
       'juice start                        boots it (the first launch builds its database)',
       'juice open                         shows it in the Browser tab',
       'The score board is the map of every challenge, at  #/score-board  — but the menu does not',
@@ -2212,6 +3050,31 @@ ${state('')}`);
       'evidence, impact in business words, the fix, and how the fix will be retested.',
       'juice stop                         shuts the shop down when you are done'] }
   ];
+  /* `breach juice` targets the one real program in the range: it boots the shop, opens it in the Browser tab, and
+     hands the engagement to the real checks (juice pentest) and the real walkthrough (juice guide). Nothing here is
+     simulated for this target, so it never pretends a drawing is the shop. */
+  async function juiceBreach() {
+    breach = null; breachItem = null; syncTargetHelp();
+    const st = await juiceCall('/api/juiceshop/start', {});
+    const url = (st && st.url) || 'http://127.0.0.1:3018/';
+    if (st && st.up) {
+      try { if (A.lib && A.lib.init) await A.lib.init(); if (A.lib && A.lib.openUrl) A.lib.openUrl(url, 'OWASP Juice Shop'); } catch (err) { }
+    }
+    return [
+      'BREACH RANGE · OWASP Juice Shop · ' + (st && st.up ? url : 'starting'),
+      '  the real program on this PC (127.0.0.1:3017, framed on 3018) — not a drawn site: this one answers for real',
+      '  ' + (st && st.up ? 'It is up and open in the Browser tab. Sign in, then break it.'
+        : 'It is starting; the first launch builds its database, up to a minute. Run `juice` to check.'),
+      '',
+      '  juice pentest        attack the running shop and print the findings report',
+      '  juice guide [n]      the walkthrough: login SQLi, XSS, IDOR, path traversal, tokens',
+      '  juice open           bring it back in the Browser tab',
+      '  juice stop           shut it down when you are done',
+      '',
+      'The rest of the range is simulated; this target is a real local server that exists to be broken into.',
+      'Never point these techniques at a site you do not own or have written permission to test.'
+    ].join('\\n');
+  }
   async function juiceCall(path, body) {
     try {
       const r = await fetch(path, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
@@ -2221,7 +3084,7 @@ ${state('')}`);
   async function juiceCommand(rest) {
     const w = argvOf(rest), sub = (w[0] || 'status').toLowerCase();
     const line = st => st && st.up
-      ? 'Juice Shop is running at ' + st.url + '  (shown in the Cyber tab; the server itself is on 127.0.0.1:3017)'
+      ? 'Juice Shop is running at ' + st.url + '  (open it with  juice open ; the server itself is on 127.0.0.1:3017)'
       : st && st.starting ? 'Juice Shop is starting… the first launch builds its database, up to a minute.'
       : st && st.installed === false ? 'Juice Shop is not installed in the runtime folder.'
       : 'Juice Shop is not running.  juice start  boots it.';
@@ -2233,6 +3096,7 @@ ${state('')}`);
         '  juice open            show it in the Browser tab',
         '  juice pentest         attack the running shop from here and print the findings report',
         '  juice guide [n]       the walkthrough for the site itself: login SQLi, XSS, IDOR, traversal, tokens',
+        '  breach juice          target the real shop from the breach range (boots it, opens the Browser)',
         '',
         'Juice Shop is deliberately vulnerable and local. Attack it freely; never point these techniques at',
         'a site you do not own or have written permission to test.'].join('\n');
@@ -3112,6 +3976,71 @@ ${state('')}`);
         'To open a full interactive shell on this site\'s simulated box, run:  breach ' + s.host + '\n' + simNote;
     };
 
+    /* Windows PowerShell & CMD networking commands mapped to every Cyber Desktop browser website too */
+    const origIwr = orig('invoke-webrequest');
+    C['invoke-webrequest'] = a => {
+      const at = resolveFromArgs(a);
+      if (!at || !at.site) return origIwr ? origIwr(a) : C.curl(a);
+      const s = at.site, r = serveTarget(at, 'GET'), body = String(r.body == null ? '' : r.body);
+      return [
+        'StatusCode        : ' + (r.status || 200),
+        'StatusDescription : ' + ({ 200: 'OK', 302: 'Found', 403: 'Forbidden', 404: 'Not Found' }[r.status] || 'OK'),
+        'Content           : ' + body.slice(0, 4000),
+        'RawContentLength  : ' + body.length,
+        'Headers           : {[Content-Type, ' + (r.type || 'text/html') + ']}',
+        'Uri               : https://' + s.host + (at.path || '/'),
+        simNote
+      ].join('\n');
+    };
+    C.iwr = a => C['invoke-webrequest'](a);
+
+    const origIrm = orig('invoke-restmethod');
+    C['invoke-restmethod'] = a => {
+      const at = resolveFromArgs(a);
+      if (!at || !at.site) return origIrm ? origIrm(a) : '';
+      const r = serveTarget(at, 'GET');
+      return String(r.body == null ? '' : r.body);
+    };
+    C.irm = a => C['invoke-restmethod'](a);
+
+    const origTestConn = orig('test-connection');
+    C['test-connection'] = a => {
+      const at = resolveFromArgs(a);
+      if (!at || !at.site) return origTestConn ? origTestConn(a) : C.ping(a);
+      return C.ping(a);
+    };
+    const origTnc = orig('test-netconnection');
+    C['test-netconnection'] = a => {
+      const at = resolveFromArgs(a);
+      if (!at || !at.site) return origTnc ? origTnc(a) : '';
+      const s = at.site, port = flagVal(a, ['-Port', '-port']) || '443';
+      return ['ComputerName           : ' + s.host,
+        'RemoteAddress          : ' + (s.ip || '127.0.0.1'),
+        'RemotePort             : ' + port,
+        'PingSucceeded          : True',
+        'TcpTestSucceeded       : True',
+        simNote].join('\n');
+    };
+    C.tnc = a => C['test-netconnection'](a);
+
+    const origResolveDns = orig('resolve-dnsname');
+    C['resolve-dnsname'] = a => {
+      const at = resolveFromArgs(a);
+      if (!at || !at.site) return origResolveDns ? origResolveDns(a) : '';
+      const s = at.site;
+      return 'Name                           Type   TTL   Section    IPAddress\n' +
+        '----                           ----   ---   -------    ---------\n' +
+        s.host.padEnd(30) + ' A      300   Answer     ' + (s.ip || '127.0.0.1') + '\n' + simNote;
+    };
+
+    const origTracert = orig('tracert');
+    C.tracert = a => {
+      const at = resolveFromArgs(a);
+      if (!at || !at.site) return origTracert ? origTracert(a) : '';
+      return C.traceroute(a);
+    };
+    C.pathping = a => C.tracert(a);
+
     /* ---- the sanctuary rule: every site tool in this shell refuses church websites -------------------------- */
     /* A church site answers no scan, no dump, no lookup and no shell. The command is not run at all: the bells
        ring for thirty seconds instead. Random `web`/`virus` picks were already moved to an ordinary site by
@@ -3253,18 +4182,19 @@ ${state('')}`);
 
   /* the room's own tree, in the shape the Python and file runners read */
   function langContext() {
-    let ctx = { shell: 'bash', tree: {}, cwd: [], home: ['home', 'moundshroud'] };
+    const rShell = roomShellId();
+    let ctx = { shell: rShell, tree: {}, cwd: [], home: ['home', 'moundshroud'] };
     try {
       if (room && room.snapshot) {
         const snap = room.snapshot();
-        const cwd = Array.isArray(snap.cwd) ? snap.cwd.slice() : String(snap.cwd || '').split('/').filter(Boolean);
-        ctx = { shell: 'bash', tree: snap.tree || {}, cwd, home: ['home', shellIdentity()] };
+        const cwd = Array.isArray(snap.cwd) ? snap.cwd.slice() : String(snap.cwd || '').replace(/^[A-Za-z]:/, '').replace(/\\/g, '/').split('/').filter(Boolean);
+        ctx = { shell: rShell, tree: snap.tree || {}, cwd, home: ['home', shellIdentity()] };
       }
     } catch (e) { }
     /* `python3 x.py > out.txt` writes into this shell's own tree, and `node a.js && echo ok` hands the shell half back */
     ctx.write = (path, text, append) => writeShellFile(path, text, append);
     ctx.shellRun = line => {
-      try { return room ? String(room.run(line) || '') : ''; } catch (e) { return 'bash: ' + String(e && e.message || e); }
+      try { return room ? String(room.run(line) || '') : ''; } catch (e) { return shellType + ': ' + String(e && e.message || e); }
     };
     /* after a shell half of a && chain ran, the language half must see the files it just wrote */
     ctx.refresh = () => {
@@ -3291,6 +4221,446 @@ ${state('')}`);
     return ctx;
   }
 
+  function resolveSandboxPath(arg) {
+    const clean = String(arg || '').trim().replace(/^["']|["']$/g, '').replace(/\\/g, '/');
+    if (!clean) return '';
+    if (clean.startsWith('~/')) return clean.replace(/^~\/(?:sandbox\/|case\/)?/i, '');
+    if (/^\/(?:sandbox|case)\//i.test(clean)) return clean.replace(/^\/(?:sandbox|case)\//i, '');
+    if (clean.startsWith('/')) return clean.replace(/^\/+/, '');
+    const cur = cwdParts();
+    const parts = cur.concat(clean.split('/'));
+    const out = [];
+    for (const p of parts) {
+      if (!p || p === '.') continue;
+      if (p === '..') out.pop();
+      else out.push(p);
+    }
+    return out.join('/');
+  }
+
+  function findSandboxMedia(arg) {
+    if (!sandboxData || !Array.isArray(sandboxData.media)) return null;
+    const rel = resolveSandboxPath(arg).toLowerCase();
+    const bare = String(arg || '').trim().replace(/^["']|["']$/g, '').split(/[\\/]/).pop().toLowerCase();
+    return sandboxData.media.find(m =>
+      String(m.path || '').toLowerCase() === rel ||
+      String(m.filename || '').toLowerCase() === bare ||
+      String(m.path || '').toLowerCase().endsWith('/' + rel)
+    ) || null;
+  }
+
+  function findSandboxVault(arg) {
+    if (!sandboxData || !sandboxData.vaults) return null;
+    const rel = resolveSandboxPath(arg).toLowerCase();
+    const bare = String(arg || '').trim().replace(/^["']|["']$/g, '').split(/[\\/]/).pop().toLowerCase();
+    for (const [k, v] of Object.entries(sandboxData.vaults)) {
+      if (k.toLowerCase() === rel || k.toLowerCase().endsWith('/' + bare) || k.split('/').pop().toLowerCase() === bare) return v;
+    }
+    return null;
+  }
+
+  function unlockVaultEntry(vault) {
+    sandboxUnlocked.add(vault.path);
+    sandboxData.files[vault.path] = vault.decrypted;
+    if (room && room.applyFiles) {
+      try { room.applyFiles({ ['sandbox/' + vault.path]: vault.decrypted }, []); } catch (e) { }
+    }
+    return '🔓 DECRYPTED: ' + vault.path + '\n\n' + vault.decrypted;
+  }
+
+  async function sandboxCommand(rawLine) {
+    const trimmed = String(rawLine || '').trim();
+    const sp = trimmed.search(/\s/);
+    const cmd = (sp < 0 ? trimmed : trimmed.slice(0, sp)).toLowerCase();
+    const rest = sp < 0 ? '' : trimmed.slice(sp + 1).trim();
+    const st = sandboxStore();
+    const med = sandboxMedia();
+
+    /* Global commands available in any scope mode */
+    if (cmd === 'sandbox') {
+      const sub = rest.toLowerCase();
+      if (!sub || sub === 'on') { await setScope('sandbox'); return ''; }
+      if (sub === 'off' || sub === 'app') { await setScope('app'); return ''; }
+      if (sub === 'drama' || sub === 'flags') { await setScope('sandbox', { silent: true }); setSandboxWorld('drama'); return ''; }
+      if (sub === 'mystery' || sub === 'murder') { await setScope('sandbox', { silent: true }); setSandboxWorld('mystery'); return ''; }
+      if (sub === 'breach' || sub === 'pentest' || sub === 'range') { await setScope('sandbox', { silent: true }); setSandboxWorld('breach'); return ''; }
+      if (sub === 'scramble' || sub === 'random' || sub === 'randomize') { await setScope('sandbox', { silent: true }); scrambleSandbox(); return ''; }
+      if (sub.startsWith('seed ')) {
+        const value = sub.slice(5).trim();
+        if (!value) return 'Usage: sandbox seed <number or any text>';
+        await setScope('sandbox', { silent: true });
+        jumpToSeed(value);
+        return '';
+      }
+      if (sub === 'shop' || sub === 'store' || sub === 'bazaar') return await openHiddenWikiStore();
+      return 'Sandbox commands:\n' +
+        '  sandbox drama       open Drama PC Sandbox (24 photos, 8 vaults, 44 flags)\n' +
+        '  sandbox mystery     open Murder Mystery Sandbox (7 suspects, 20 evidence photos)\n' +
+        '  sandbox breach      open Breaching Sandbox (breach, targets, range, guide, paths, juice, solve)\n' +
+        '  sandbox scramble    randomize a brand-new seed with fresh cast, passwords & flags\n' +
+        '  sandbox seed <N|text>  jump to any seed — a number, or any words (the same words open the same world)\n' +
+        '  sandbox shop        open The Hidden Wiki Flag Bazaar to spend Flag Points\n' +
+        '  sandbox off         return to App only mode';
+    }
+    if (cmd === 'shop' || cmd === 'store' || cmd === 'bazaar') {
+      return await openHiddenWikiStore();
+    }
+    if (cmd === 'notes' || cmd === 'note') {
+      await openNotes();
+      return '';
+    }
+    if (cmd === 'theme') {
+      if (!st) return 'theme: Flag Store still loading.';
+      if (!rest) {
+        const cur = st.activeTheme();
+        return 'Active MoundShell theme: ' + cur.name + '\nAvailable: default, amber, crimson, matrix, cyberpunk, void, solar, ice (unlock on The Hidden Wiki → Flag Bazaar with `shop`).';
+      }
+      const res = st.equipTheme(rest);
+      applyShellTheme();
+      return res.message;
+    }
+    if (cmd === 'badge' || cmd === 'handle') {
+      if (!st) return 'badge: Flag Store still loading.';
+      if (!rest) {
+        const cur = st.activeBadge();
+        return 'Active handle: ' + cur.label + '\nChoices: default, ghost, detective, shadow, viper (unlock on The Hidden Wiki → Flag Bazaar with `shop`).';
+      }
+      const res = st.equipBadge(rest);
+      syncChrome();
+      return res.message;
+    }
+
+    if (scopeMode !== 'sandbox' || !sandboxData) return null;
+
+    /* Photo Viewer & EXIF Forensics (supports Linux xdg-open, macOS open, Windows start, PowerShell Invoke-Item/ii, view, img, display, preview, eog, feh, sxiv) */
+    if (cmd === 'open' || cmd === 'xdg-open' || cmd === 'start' || cmd === 'invoke-item' || cmd === 'ii' || cmd === 'view' || cmd === 'img' || cmd === 'display' || cmd === 'preview' || cmd === 'eog' || cmd === 'feh' || cmd === 'sxiv') {
+      if (!rest) {
+        return 'Usage: ' + cmd + ' <path-to-file-or-photo>\nExplore the filesystem with `ls -la`, `cd`, `find`, or `tree` to discover files and hidden photos.';
+      }
+      const m = findSandboxMedia(rest);
+      if (m) {
+        sandboxDiscovered.add(m.path);
+        const opened = med && med.openViewer ? med.openViewer(m, [m], {
+          onSubmitFlag: code => {
+            if (!st) return { ok: false, message: 'Store loading.' };
+            const r = st.submitFlag(code, sandboxData.world, sandboxData.seed, sandboxData.flags);
+            syncChrome();
+            return r;
+          }
+        }) : false;
+        return (opened ? '📸 Opened Photo Forensics Viewer: ' + m.path + '  (Use 🔍 Loupe, ◐ Boost, 📐 Edges, RGB channels, Brightness/Contrast sliders, or 🟣 UV to spot the hidden flag!)\n' : '') +
+          'Caption: ' + (m.caption || '') + '\nCaptured: ' + (m.exifDate || '') + ' · Camera: ' + (m.camera || '') +
+          (m.gps ? '\nGPS: ' + m.gps : '') + (m.clue ? '\nForensic Clue: ' + m.clue : '');
+      }
+      const rel = resolveSandboxPath(rest);
+      if (sandboxData.files[rel] != null) return sandboxData.files[rel];
+      return cmd + ': cannot open \'' + rest + '\': No such file or photo.';
+    }
+
+    if (cmd === 'exif' || cmd === 'exiftool') {
+      if (!rest) return 'Usage: exif <photo-path>';
+      const m = findSandboxMedia(rest);
+      if (!m) return 'exif: \'' + rest + '\' is not a recognized image file.';
+      return [
+        '======== EXIF / METADATA DUMP ========',
+        'File Path:    ' + m.path,
+        'Dimensions:   960 x 640 (sRGB)',
+        'Camera Model: ' + (m.camera || 'iPhone 16 Pro'),
+        'Date/Time:    ' + (m.exifDate || 'Unknown'),
+        'GPS Coords:   ' + (m.gps || 'Not tagged'),
+        'Caption:      ' + (m.caption || '—'),
+        'Comment:      ' + (m.exifComment || 'Visual watermark embedded — run `open ' + m.path + '` to inspect.'),
+        m.clue ? ('Lead:         ' + m.clue) : '',
+        '======================================'
+      ].filter(Boolean).join('\n');
+    }
+
+    if (cmd === 'unlock' || cmd === 'decrypt') {
+      const parts = rest.match(/(?:"[^"]*"|'[^']*'|\S+)/g) || [];
+      if (parts.length < 2) {
+        const locked = Object.values(sandboxData.vaults || {}).filter(v => !sandboxUnlocked.has(v.path));
+        return 'Usage: unlock <vault-file> <password>\nLocked vaults remaining (' + locked.length + '):\n' +
+          (locked.length ? locked.map(v => '  ' + v.path + '  (Hint: ' + v.hint + ')').join('\n') : '  (all vaults unlocked!)');
+      }
+      const target = parts[0].replace(/^["']|["']$/g, '');
+      const pass = parts.slice(1).join(' ').replace(/^["']|["']$/g, '');
+      const v = findSandboxVault(target);
+      if (!v) return 'unlock: no encrypted vault at \'' + target + '\'.';
+      if (sandboxUnlocked.has(v.path)) return 'Vault ' + v.path + ' is already unlocked:\n\n' + v.decrypted;
+      if (pass.toLowerCase() !== String(v.password).toLowerCase()) {
+        return '✗ Wrong password for ' + v.path + '.\nHint: ' + v.hint;
+      }
+      return unlockVaultEntry(v);
+    }
+
+    if (cmd === 'flag' || (cmd === 'submit' && !breach)) {
+      if (!st) return 'flag: Flag Store still loading.';
+      const res = st.submitFlag(rest, sandboxData.world, sandboxData.seed, sandboxData.flags);
+      syncChrome();
+      const found = st.foundFlagsFor(sandboxData.world, sandboxData.seed).size;
+      const tot = sandboxData.flags.length;
+      return res.message + (res.ok ? '\nProgress on Seed #' + sandboxData.seed + ': ' + found + '/' + tot + ' flags · Type `shop` to spend points on The Hidden Wiki!' : '');
+    }
+
+    if (cmd === 'flags') {
+      if (!st) return 'flags: Flag Store still loading.';
+      const found = st.foundFlagsFor(sandboxData.world, sandboxData.seed);
+      const tot = sandboxData.flags.length;
+      return [
+        '🚩 FLAG POINTS BALANCE: ' + st.points() + ' pts  (Total earned: ' + st.state().totalEarned + ' · Multiplier: ' + st.state().multiplier + 'x)',
+        'Seed #' + sandboxData.seed + ' (' + sandboxData.world + '): ' + found.size + ' / ' + tot + ' flags redeemed',
+        found.size ? 'Found on this seed:\n  ' + [...found].join('\n  ') : 'No flags redeemed on this seed yet — open photos (`open <photo>`) or unlock vaults (`unlock`)!',
+        'Spend Flag Points anytime on The Hidden Wiki → Flag Bazaar (`shop`).'
+      ].join('\n');
+    }
+
+    /* Flag Bazaar Unlockable Power Tools */
+    if (cmd === 'gallery') {
+      if (!st || !st.owns('gallery_pro')) {
+        return '🔒 `gallery` (Photo Contact Sheet Wall) is locked! Unlock it for 4 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      const foundList = sandboxData.media.filter(m => sandboxDiscovered.has(m.path));
+      if (!foundList.length) {
+        return '📸 Your Photo Contact Sheet is empty — find photos in the files first and open them with `open <path>` to pin them to your forensic wall!';
+      }
+      if (med && med.openGallery) {
+        med.openGallery(foundList, {
+          onSubmitFlag: code => { const r = st.submitFlag(code, sandboxData.world, sandboxData.seed, sandboxData.flags); syncChrome(); return r; }
+        });
+      }
+      return '📸 Opened Photo Contact Sheet (' + foundList.length + ' discovered photo' + (foundList.length === 1 ? '' : 's') + ' / ' + sandboxData.media.length + ' on disk).';
+    }
+
+    if (cmd === 'radar') {
+      if (!st || !st.owns('flag_radar')) {
+        return '🔒 `radar` (Folder Flag Radar) is locked! Unlock it for 5 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      const found = st.foundFlagsFor(sandboxData.world, sandboxData.seed);
+      const byFolder = new Map();
+      for (const f of sandboxData.flags) {
+        const dir = f.folder || '.';
+        if (!byFolder.has(dir)) byFolder.set(dir, { total: 0, left: 0 });
+        const rec = byFolder.get(dir);
+        rec.total++;
+        if (!found.has(f.code.toUpperCase())) rec.left++;
+      }
+      const rows = [...byFolder.entries()].sort((a, b) => b[1].left - a[1].left).map(([dir, r]) => {
+        const icon = r.left === 0 ? '✅ CLEAR' : r.left >= 4 ? '🔥 HOT  ' : '📡 WARM ';
+        return '  ' + icon + '  ' + dir.padEnd(32) + '  ' + r.left + ' unfound / ' + r.total + ' total';
+      });
+      return '📡 FOLDER FLAG RADAR — Seed #' + sandboxData.seed + '\n' + rows.join('\n');
+    }
+
+    if (cmd === 'crack') {
+      if (!st || !st.owns('crack_kit')) {
+        return '🔒 `crack` (Vault Password Cracker) is locked! Unlock it for 3 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      if (!rest) return 'Usage: crack <vault-file>';
+      const v = findSandboxVault(rest);
+      if (!v) return 'crack: no locked vault found at \'' + rest + '\'.';
+      return '🗝️ Running dictionary attack on ' + v.path + '...\n  [████████████████████] 100% — KEY RECOVERED: "' + v.password + '"\n\n' + unlockVaultEntry(v);
+    }
+
+    if (cmd === 'masterkey') {
+      if (!st || !st.owns('master_key')) {
+        return '🔒 `masterkey` requires the Zero-Day Master Key (25 Flag Points on The Hidden Wiki → Flag Bazaar — `shop`).';
+      }
+      if (!rest) return 'Usage: masterkey <vault-file>';
+      const v = findSandboxVault(rest);
+      if (!v) return 'masterkey: no locked vault found at \'' + rest + '\'.';
+      return '👑 ZERO-DAY MASTER KEY BYPASS APPLIED!\n\n' + unlockVaultEntry(v);
+    }
+
+    if (cmd === 'autodecode') {
+      if (!st || !st.owns('autodecode')) {
+        return '🔒 `autodecode` is locked! Unlock it for 6 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      if (!rest) return 'Usage: autodecode <file>';
+      const rel = resolveSandboxPath(rest);
+      const raw = sandboxData.files[rel];
+      if (raw == null) return 'autodecode: file not found: ' + rest;
+      const txt = raw.trim();
+      if (/^[0-9a-fA-F\s]+$/.test(txt) && txt.replace(/\s+/g, '').length >= 16) {
+        const bytes = txt.replace(/\s+/g, '').match(/.{1,2}/g) || [];
+        return '⚡ Auto-detected HEX encoding:\n' + bytes.map(b => String.fromCharCode(parseInt(b, 16))).join('');
+      }
+      if (/^[A-Za-z0-9+/=\r\n]+$/.test(txt) && txt.length >= 16) {
+        try {
+          const dec = typeof Buffer !== 'undefined' ? Buffer.from(txt, 'base64').toString('utf8') : decodeURIComponent(escape(atob(txt)));
+          if (/[\x20-\x7e]{8,}/.test(dec)) return '⚡ Auto-detected BASE64 encoding:\n' + dec;
+        } catch (e) { }
+      }
+      const r13 = txt.replace(/[a-zA-Z]/g, c => { const b = c <= 'Z' ? 65 : 97; return String.fromCharCode(((c.charCodeAt(0) - b + 13) % 26) + b); });
+      return '⚡ Auto-decoded ROT13:\n' + r13;
+    }
+
+    if (cmd === 'triage') {
+      if (!st || !st.owns('forensics_pro')) {
+        return '🔒 `triage` (Executive Triage Suite) is locked! Unlock it for 8 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      const locked = Object.values(sandboxData.vaults || {}).map(v => '  [' + (sandboxUnlocked.has(v.path) ? 'OPEN' : 'LOCK') + '] ' + v.path);
+      const dots = Object.keys(sandboxData.files).filter(p => /(?:^|\/)\./.test(p)).map(p => '  ' + p);
+      const encoded = Object.keys(sandboxData.files).filter(p => /\.(?:b64|hex)$|rot13/i.test(p)).map(p => '  ' + p);
+      return [
+        '🧰 EXECUTIVE FORENSIC TRIAGE REPORT — ' + sandboxData.title + ' (Seed #' + sandboxData.seed + ')',
+        'Total files: ' + Object.keys(sandboxData.files).length + ' · Photos: ' + sandboxData.media.length + ' · Vaults: ' + locked.length,
+        '',
+        'Encrypted Vaults:\n' + (locked.join('\n') || '  (none)'),
+        '',
+        'Hidden Dotfiles & Folders:\n' + (dots.slice(0, 15).join('\n') || '  (none)'),
+        '',
+        'Encoded Blobs:\n' + (encoded.join('\n') || '  (none)')
+      ].join('\n');
+    }
+
+    /* Flag Bazaar tools: a file fingerprinter, a vault sweep and a photo atlas */
+    if (cmd === 'hash') {
+      if (!st || !st.owns('hash_lens')) {
+        return '🔒 `hash` (Hash Lens Fingerprinter) is locked! Unlock it for 7 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      if (!rest) return 'Usage: hash <file>';
+      const rel = resolveSandboxPath(rest);
+      const raw = sandboxData.files[rel];
+      if (raw == null) return 'hash: file not found: ' + rest;
+      if (typeof crypto === 'undefined' || !crypto.subtle) return 'hash: this browser cannot fingerprint files.';
+      const buf = new TextEncoder().encode(String(raw));
+      const hex = async alg => [...new Uint8Array(await crypto.subtle.digest(alg, buf))].map(b => b.toString(16).padStart(2, '0')).join('');
+      const [s1, s2] = await Promise.all([hex('SHA-1'), hex('SHA-256')]);
+      return ['🧮 HASH LENS — ' + rel, '  bytes:   ' + buf.length, '  SHA-1:   ' + s1, '  SHA-256: ' + s2,
+        '  (fingerprint it again after a change: a different digest means the file was edited)'].join('\n');
+    }
+
+    if (cmd === 'vaults') {
+      if (!st || !st.owns('vault_sonar')) {
+        return '🔒 `vaults` (Vault Sonar Sweep) is locked! Unlock it for 10 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      const list = Object.values(sandboxData.vaults || {});
+      if (!list.length) return '🔊 Vault Sonar: no encrypted vaults on this seed.';
+      const open = list.filter(v => sandboxUnlocked.has(v.path)).length;
+      return ['🔊 VAULT SONAR SWEEP — ' + sandboxData.title + ' (Seed #' + sandboxData.seed + ')',
+        open + ' of ' + list.length + ' vaults open', ''].concat(list.map(v =>
+        '  [' + (sandboxUnlocked.has(v.path) ? 'OPEN' : 'LOCK') + '] ' + v.path + '\n         hint: ' + v.hint)).join('\n');
+    }
+
+    if (cmd === 'exifall' || cmd === 'photoatlas') {
+      if (!st || !st.owns('exif_pro')) {
+        return '🔒 `exifall` (Photo Metadata Atlas) is locked! Unlock it for 6 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+      }
+      const found = st.foundFlagsFor(sandboxData.world, sandboxData.seed);
+      const rows = sandboxData.media.map((m, i) => '  ' + String(i + 1).padStart(2) + '. ' + (m.path + '                                   ').slice(0, 44) +
+        '  ' + (m.exifDate || '—') + '  ' + (m.camera || '—') +
+        '  ' + (m.gps ? '📍 ' + m.gps : 'no GPS') +
+        '  ' + (m.flag && found.has(String(m.flag).toUpperCase()) ? '✅ flag found' : m.flag ? '🟣 flag hidden' : ''));
+      return ['📍 PHOTO METADATA ATLAS — ' + sandboxData.media.length + ' photos (Seed #' + sandboxData.seed + ')', ''].concat(rows).join('\n');
+    }
+
+    if (cmd === 'difficulty' || cmd === 'diff') {
+      const curD = sandboxData.difficulty || { icon: '🟡', name: 'Normal', id: 'normal', isRandom: false, desc: '' };
+      if (!rest) {
+        return [
+          '🎚️ SANDBOX DIFFICULTY (' + (sandboxWorld === 'mystery' ? 'Murder Mystery' : 'Drama PC') + ')',
+          '  Current: ' + (curD.isRandom ? ('🎲 Random → ' + curD.icon + ' ' + curD.name) : (curD.icon + ' ' + curD.name)) + (curD.desc ? ' — ' + curD.desc : ''),
+          '  Choices: easy (1) · normal (2) · hard (3) · expert (4) · random',
+          '  Usage:   difficulty <easy|normal|hard|expert|random>'
+        ].join('\n');
+      }
+      const norm = normalizeSandboxDiff(rest);
+      if (!norm) return 'difficulty: unknown level "' + rest + '". Choose: easy, normal, hard, expert, or random.';
+      const loaded = setSandboxDifficulty(norm, { silent: true });
+      const nd = loaded && loaded.difficulty ? loaded.difficulty : { icon: '🟡', name: 'Normal', isRandom: false, desc: '' };
+      return '🎚️ Difficulty set to ' + (nd.isRandom ? ('🎲 Random → ' + nd.icon + ' ' + nd.name) : (nd.icon + ' ' + nd.name)) +
+        ' for ' + (sandboxWorld === 'mystery' ? 'Murder Mystery' : 'Drama PC') + ' (Seed #' + sandboxSeeds[sandboxWorld] + ').\n' +
+        '  ' + (nd.desc || '');
+    }
+
+    if (cmd === 'skeletonkey') {
+      if (!st || !st.owns('skeleton_key')) {
+        return '🔒 `skeletonkey` needs The Skeleton Key — the final relic of the Flag Bazaar (300 Flag Points, `shop`).';
+      }
+      if (!rest) return 'Usage: skeletonkey <vault-file>';
+      const v = findSandboxVault(rest);
+      if (!v) return 'skeletonkey: no locked vault found at \'' + rest + '\'.';
+      return '🗝️ THE SKELETON KEY TURNS — every pin falls at once.\n\n' + unlockVaultEntry(v);
+    }
+
+    /* Murder Mystery Detective Commands */
+    if (sandboxData.world === 'mystery') {
+      if (cmd === 'case') return sandboxData.files['CASE_BRIEFING.txt'] || '';
+      if (cmd === 'suspects') {
+        return '🩸 SUSPECTS IN CASE ' + sandboxData.caseNo + ' (' + sandboxData.setting.name + ')\n' +
+          'Victim: ' + sandboxData.victim.name + ' · TOD: ' + sandboxData.todWindow + '\n\n' +
+          sandboxData.suspects.map((s, i) =>
+            '  ' + (i + 1) + '. ' + s.name + '  [' + s.role + ']  (' + s.badgeId + ')\n' +
+            '     Alibi: "' + s.statedAlibi + '"\n' +
+            '     Files: Suspects/' + s.last + '/  ·  Photo: Evidence_Photos/Suspect_' + String(i + 1).padStart(2, '0') + '_' + s.last + '.png'
+          ).join('\n\n') +
+          '\n\nWhen ready, run: accuse <suspect name>';
+      }
+      if (cmd === 'clues' || cmd === 'board') {
+        const found = st ? st.foundFlagsFor('mystery', sandboxData.seed).size : 0;
+        return [
+          '🕵️ DETECTIVE CASE BOARD — ' + sandboxData.caseNo + ' (Seed #' + sandboxData.seed + ')',
+          'Victim:          ' + sandboxData.victim.name + ' (' + sandboxData.todWindow + ')',
+          'Vaults Unlocked: ' + sandboxUnlocked.size + ' / ' + Object.keys(sandboxData.vaults).length,
+          'Bonus Flags:     ' + found + ' / ' + sandboxData.flags.length,
+          'Key Evidence Folders:',
+          '  Security/Keycard_Access.csv · Security/WiFi_Router_DHCP.csv · Security/CCTV_Motion_Index.log',
+          '  Forensics/Autopsy_Report.txt · Forensics/DNA_And_Fibers.txt',
+          '  Victim_PC/Blackmail_Ledger.vault · Victim_PC/Secret_Safe_Contents.vault',
+          '  Evidence_Photos/ (20 photos — run `open Evidence_Photos/02_CCTV_Hallway_TOD.jpg`)',
+          '  Suspects/<LastName>/ (check 04_Alibi_Check.txt for every suspect!)'
+        ].join('\n');
+      }
+      if (cmd === 'timeline' || cmd === 'contradictions') {
+        if (!st || !st.owns('case_radar')) {
+          return '🔒 `' + cmd + '` (Detective Wiretap & Timeline) is locked! Unlock it for 4 Flag Points on The Hidden Wiki → Flag Bazaar (`shop`).';
+        }
+        return cmd === 'timeline'
+          ? '🕵️ RECONSTRUCTED CRIME TIMELINE (' + sandboxData.caseNo + ')\n' + sandboxData.timeline.map(l => '  ' + l).join('\n')
+          : '🕵️ CROSS-REFERENCED ALIBI CONTRADICTIONS (' + sandboxData.caseNo + ')\n' + sandboxData.contradictions.map(l => '  ' + l).join('\n');
+      }
+      if (cmd === 'accuse') {
+        if (!rest) return 'Usage: accuse <suspect name>  (run `suspects` to see all 7 suspects)';
+        const q = rest.toLowerCase();
+        const picked = sandboxData.suspects.find(s =>
+          s.name.toLowerCase() === q || s.last.toLowerCase() === q || s.first.toLowerCase() === q || s.name.toLowerCase().includes(q)
+        );
+        if (!picked) return 'No suspect matches "' + rest + '". Run `suspects` to see the 7 suspects.';
+        if (picked.isKiller) {
+          const baseBonus = sandboxData.solveBonus || 5;
+          const win = st ? st.awardMysteryWin(sandboxData.seed, picked.name, baseBonus) : { awarded: baseBonus, points: baseBonus };
+          syncChrome();
+          return [
+            '========================================================================',
+            '  ⚖️  CASE SOLVED!  ' + picked.name.toUpperCase() + ' ARRESTED FOR MURDER!',
+            '========================================================================',
+            'Case:    ' + sandboxData.caseNo + ' · ' + sandboxData.setting.name,
+            'Killer:  ' + picked.name + ' (' + picked.role + ')',
+            'Weapon:  ' + sandboxData.weapon.name,
+            'Motive:  ' + picked.motive,
+            '',
+            'PROVEN EVIDENCE CHAIN:',
+            ...sandboxData.contradictions.map(c => '  ✓ ' + c),
+            '',
+            win.already
+              ? 'You already claimed the bonus for Seed #' + sandboxData.seed + '. Click 🎲 Scramble (or `sandbox scramble`) for a brand-new randomized murder mystery!'
+              : '🚩 BONUS AWARDED: +' + win.awarded + ' Flag Points! (Balance: ' + win.points + ' pts) — spend them on The Hidden Wiki (`shop`) or click 🎲 Scramble for a brand-new case!',
+            '========================================================================'
+          ].join('\n');
+        }
+        return [
+          '✗ ACCUSATION REJECTED — ' + picked.name + ' (' + picked.role + ') IS NOT THE KILLER!',
+          'Why their alibi held up:',
+          '  ' + picked.alibiProof,
+          'Note: Yes, they had a juicy secret (' + picked.redHerring + '), but that was a red herring!',
+          'Keep cross-referencing Security/Keycard_Access.csv, WiFi_Router_DHCP.csv, and Evidence_Photos/!'
+        ].join('\n');
+      }
+    }
+
+    return null;
+  }
+
   async function exec(raw) {
     if (busy) return;
     const line = String(raw == null ? '' : raw);
@@ -3315,7 +4685,7 @@ ${state('')}`);
       if (promptEl) promptEl.textContent = promptText();
       return out;
     }
-    if (line.trim() === 'clear') { resetScreen(); return; }
+    if (/^(?:clear|cls|clear-host)$/i.test(line.trim())) { resetScreen(); return; }
     /* `pentest` switches between the Pentest user and moundshroud@moundshroud. It only exists inside the Cyber VM:
        with the VM off there is no kali@pentest to become, and the shell stays moundshroud@moundshroud. */
     const pentestCall = /^pentest(?:\s+([\s\S]*))?$/i.exec(line.trim());
@@ -3380,8 +4750,8 @@ ${state('')}`);
     }
     /* ---- real languages: python3, pip, node, sqlite3 and the built-in interpreters ------------------------- */
     /* The sandboxes are real interpreters, so they need a line to finish: the shell waits here and prints the
-       program's output. The range's own webshell (a fake Linux box) is exempt — there, python3 belongs to the box. */
-    if (!(mcode && mcode.open && mcode.open()) && typeof window.ShellLangs !== 'undefined') {
+       program's output. In Whole-PC mode, languages run natively on the PC instead. The range's own webshell is exempt. */
+    if ((scopeMode === 'app' || scopeMode === 'sandbox') && !(mcode && mcode.open && mcode.open()) && typeof window.ShellLangs !== 'undefined') {
       const word = (line.trim().split(/\s+/)[0] || '').toLowerCase();
       /* `python3 … | grep x` and `echo … && python3 x.py` are still language lines: the runner handles the pipe,
          the redirect and the && chain itself, so the shell never swallows half a line */
@@ -3480,24 +4850,102 @@ ${state('')}`);
     /* the Browser and the breach range: `browser …` reads the offline libraries on this PC, `breach …` starts a
        simulated engagement against one of them. Both are answered here, and while a range is open every other line
        belongs to it (until `exit`, which leaves the range and returns to bash). */
+    /* `help` opens the same Help Terminal the sandboxes use: every command, in the simplest words, with a playground
+       inside it and a fullscreen button for both. It answers in every mode of this shell — including inside a breach
+       range and its webshell — so it sits before the range takes the line. Only mcode keeps it: while the harness is
+       open it owns every line. In an engagement it opens 🎯 This target, because that page now carries everything the
+       range's own help screen used to print. `help <command>` still opens that command's page. */
+    const helpCall = /^help(?:\s+([\s\S]*))?$/i.exec(line.trim());
+    if (helpCall) {
+      hist.push(line); hi = hist.length;
+      const topic = (helpCall[1] || '').trim();
+      const wantTarget = !!breach && !topic && !targetHelpOff();
+      const note = wantTarget ? 'Help window opened at 🎯 This target: every command this engagement answers to, what each does here, and what to try next.' :
+        topic ? 'Help window opened at the page for “' + topic + '”.' :
+          breach ? 'Help window opened. 🎯 This target is switched off on this target’s difficulty (' + targetTierNow() + '): the range’s own status, hint and guide still walk you through it in here.' :
+            'Help window opened: every command, explained as simply as possible, with a playground inside it. Type `help <command>` for one command’s full page.';
+      say(note);
+      paint();
+      if (promptEl) promptEl.textContent = promptText();
+      openManual(wantTarget ? 'target' : topic);
+      return note;
+    }
+    /* Toggle live app-change / PC-update notices on or off in App only and Whole PC modes */
+    const updCall = /^updates(?:\s+([\s\S]*))?$/i.exec(line.trim());
+    if (updCall && scopeMode !== 'sandbox' && !breach && !pcSession) {
+      hist.push(line); hi = hist.length;
+      const arg = (updCall[1] || '').trim().toLowerCase();
+      const modeKey = scopeMode === 'pc' ? 'pc' : 'app';
+      const label = modeKey === 'pc' ? 'PC update notices' : 'App change notices';
+      let text = '';
+      if (!arg || arg === 'status') {
+        text = (watchUpdates[modeKey] ? '🔔 ' : '🔕 ') + label + ' are currently ' + (watchUpdates[modeKey] ? 'ON' : 'OFF') + '.\nUsage: updates on | updates off | updates toggle';
+      } else if (arg === 'on' || arg === 'true' || arg === '1' || arg === 'enable') {
+        setWatchUpdates(modeKey, true, { silent: true });
+        text = '🔔 ' + label + ' turned ON.';
+      } else if (arg === 'off' || arg === 'false' || arg === '0' || arg === 'disable' || arg === 'mute') {
+        setWatchUpdates(modeKey, false, { silent: true });
+        text = '🔕 ' + label + ' turned OFF.';
+      } else if (arg === 'toggle') {
+        const next = setWatchUpdates(modeKey, !watchUpdates[modeKey], { silent: true });
+        text = (next ? '🔔 ' : '🔕 ') + label + ' turned ' + (next ? 'ON' : 'OFF') + '.';
+      } else {
+        text = 'Usage: updates [on|off|toggle]';
+      }
+      if (text) say(text);
+      paint();
+      if (promptEl) promptEl.textContent = promptText();
+      return text;
+    }
     const pathsCall = /^(?:paths|wordlist|try)(?:\s+([\s\S]*))?$/i.exec(line.trim());
     if (pathsCall) {
       hist.push(line); hi = hist.length;
       let text = '';
-      try { text = pathsCommand((pathsCall[1] || '').trim()); }
-      catch (e) { text = 'paths: ' + String(e && e.message || e); }
+      if (!inBreachSandbox()) text = breachMovedMsg(line.trim().split(/\s+/)[0].toLowerCase());
+      else {
+        try { text = pathsCommand((pathsCall[1] || '').trim()); }
+        catch (e) { text = 'paths: ' + String(e && e.message || e); }
+      }
       if (text) say(String(text).replace(/\n$/, ''));
       paint();
       if (promptEl) promptEl.textContent = promptText();
       return text;
     }
-    /* every fake website, Browser library and Open Range PC hides a FLAG{...}: `solve` pays it into the bank */
+    /* every fake website, Browser library and Open Range PC hides a FLAG{...}: `solve` pays it into the bank.
+       In Sandbox mode, Sandbox flags (from Drama PC / Murder Mystery) are checked first so `flag FLAG{...}` & `flags`
+       award Flag Points for The Hidden Wiki Flag Bazaar; breach/website `solve` lives in the Breaching Sandbox! */
     const solveCall = /^(?:solve|submit|flag|flags)(?:\s+([\s\S]*))?$/i.exec(line.trim());
     if (solveCall) {
       hist.push(line); hi = hist.length;
+      const kw = line.trim().split(/\s+/)[0].toLowerCase();
+      const arg = (solveCall[1] || '').trim();
+      if (scopeMode === 'sandbox' && sandboxData && sandboxWorld !== 'breach' && !breach) {
+        if (kw === 'flags' || (!arg && kw === 'flag')) {
+          const text = await sandboxCommand('flags');
+          if (text) say(String(text).replace(/\n$/, ''));
+          paint();
+          if (promptEl) promptEl.textContent = promptText();
+          return text;
+        }
+        const isSandboxFlag = !!(arg && sandboxData.flags && sandboxData.flags.some(f => String(f.code || f).toUpperCase() === arg.toUpperCase()));
+        if (isSandboxFlag || (kw === 'flag' && !(typeof A !== 'undefined' && A.cyberFlags))) {
+          const text = await sandboxCommand('flag ' + arg);
+          if (text) say(String(text).replace(/\n$/, ''));
+          paint();
+          if (promptEl) promptEl.textContent = promptText();
+          return text;
+        }
+      }
+      if (!inBreachSandbox()) {
+        const text = breachMovedMsg(kw);
+        say(text);
+        paint();
+        if (promptEl) promptEl.textContent = promptText();
+        return text;
+      }
       busy = true;
       let text = '';
-      try { text = await solveCommand((solveCall[1] || '').trim()); }
+      try { text = await solveCommand(arg); }
       catch (e) { text = 'solve: ' + String(e && e.message || e); }
       finally { busy = false; }
       if (text) say(String(text).replace(/\n$/, ''));
@@ -3509,8 +4957,11 @@ ${state('')}`);
     if (rangeCall) {
       hist.push(line); hi = hist.length;
       let text = '';
-      try { text = rangeCommand((rangeCall[1] || '').trim()); }
-      catch (e) { text = 'range: ' + String(e && e.message || e); }
+      if (!inBreachSandbox()) text = breachMovedMsg('range');
+      else {
+        try { text = rangeCommand((rangeCall[1] || '').trim()); }
+        catch (e) { text = 'range: ' + String(e && e.message || e); }
+      }
       if (text) say(String(text).replace(/\n$/, ''));
       paint();
       if (promptEl) promptEl.textContent = promptText();
@@ -3534,7 +4985,10 @@ ${state('')}`);
       hist.push(line); hi = hist.length;
       busy = true;
       let text = '';
-      try { text = await breachCommand((breachCall[1] || '').trim()); }
+      try {
+        if (!inBreachSandbox()) text = breachMovedMsg('breach');
+        else text = await breachCommand((breachCall[1] || '').trim());
+      }
       catch (e) { text = 'breach: ' + String(e && e.message || e); }
       finally { busy = false; }
       if (text) say(String(text).replace(/\n$/, ''));
@@ -3542,14 +4996,16 @@ ${state('')}`);
       if (promptEl) promptEl.textContent = promptText();
       return text;
     }
-    /* the walkthrough is answered here too, so it works from inside the range, from a webshell, or before the range
-       is even open (it opens one on your newest library) */
+    /* the walkthrough is answered here too, inside the Breaching Sandbox */
     const guideCall = /^(?:walkthrough|walk|guide|tutorial)(?:\s+([\s\S]*))?$/i.exec(line.trim());
     if (guideCall) {
       hist.push(line); hi = hist.length;
       busy = true;
       let text = '';
-      try { text = await guideCommand((guideCall[1] || '').trim()); }
+      try {
+        if (!inBreachSandbox()) text = breachMovedMsg(line.trim().split(/\s+/)[0].toLowerCase());
+        else text = await guideCommand((guideCall[1] || '').trim());
+      }
       catch (e) { text = 'guide: ' + String(e && e.message || e); }
       finally { busy = false; }
       if (text) say(String(text).replace(/\n$/, ''));
@@ -3580,16 +5036,21 @@ ${state('')}`);
       if (promptEl) promptEl.textContent = promptText();
       return text;
     }
-    /* how hard a site is, from its own content — any site in the fake internet, onion or clearnet */
+    /* how hard a site is, from its own content — any site in the fake internet, onion or clearnet
+       (when in Sandbox mode with no arg or a sandbox difficulty keyword, route to Sandbox difficulty instead!) */
     const diffCall = /^difficulty(?:\s+([\s\S]*))?$/i.exec(line.trim());
     if (diffCall) {
-      hist.push(line); hi = hist.length;
-      let text = '';
-      try { text = difficultyCommand((diffCall[1] || '').trim()); } catch (e) { text = 'difficulty: ' + String(e && e.message || e); }
-      if (text) say(String(text).replace(/\n$/, ''));
-      paint();
-      if (promptEl) promptEl.textContent = promptText();
-      return text;
+      const diffArg = (diffCall[1] || '').trim();
+      const isSbDiff = scopeMode === 'sandbox' && !breach && !pcSession && (!diffArg || !!normalizeSandboxDiff(diffArg));
+      if (!isSbDiff) {
+        hist.push(line); hi = hist.length;
+        let text = '';
+        try { text = difficultyCommand(diffArg); } catch (e) { text = 'difficulty: ' + String(e && e.message || e); }
+        if (text) say(String(text).replace(/\n$/, ''));
+        paint();
+        if (promptEl) promptEl.textContent = promptText();
+        return text;
+      }
     }
     /* Tor and the fake VPN: the two commands that change what every other command means in this shell */
     const netCall = /^(tor|vpn)(?:\s+([\s\S]*))?$/i.exec(line.trim());
@@ -3602,8 +5063,22 @@ ${state('')}`);
       if (promptEl) promptEl.textContent = promptText();
       return text;
     }
-    /* the app itself, Juice Shop, anti-malware and the Toolkit's tools are answered here, so they never fall through to bash */
-    const extCall = /^(app|moundshroud|shroud|targets|juice|juiceshop|tool|tools|toolkit|secrets|strings|hashdir|checksums|rg|fd|jq|sd|virus|antivirus|av|malware)(?:\s+([\s\S]*))?$/i.exec(line.trim());
+    /* Sandbox commands (open, exif, unlock, flag, flags, accuse, case, suspects, sandbox, shop, theme, badge, gallery, radar, crack, autodecode, triage, timeline, contradictions) */
+    if (!breach && !pcSession && !(mcode && mcode.open && mcode.open())) {
+      const sbOut = await sandboxCommand(line);
+      if (sbOut !== null) {
+        hist.push(line); hi = hist.length;
+        if (sbOut) say(String(sbOut).replace(/\n$/, ''));
+        paint();
+        if (promptEl) promptEl.textContent = promptText();
+        return sbOut;
+      }
+    }
+    /* the app itself, Juice Shop, anti-malware and the Toolkit's tools are answered here, so they never fall through */
+    const extRe = scopeMode === 'pc'
+      ? /^(app|moundshroud|shroud|targets|juice|juiceshop|tool|tools|toolkit|secrets|hashdir|checksums|virus|antivirus|av|malware)(?:\s+([\s\S]*))?$/i
+      : /^(app|moundshroud|shroud|targets|juice|juiceshop|tool|tools|toolkit|secrets|strings|hashdir|checksums|rg|fd|jq|sd|virus|antivirus|av|malware)(?:\s+([\s\S]*))?$/i;
+    const extCall = extRe.exec(line.trim());
     if (extCall) {
       const name = extCall[1].toLowerCase(), arg = (extCall[2] || '').trim();
       hist.push(line); hi = hist.length;
@@ -3611,8 +5086,8 @@ ${state('')}`);
       let text = '';
       try {
         if (name === 'app' || name === 'moundshroud' || name === 'shroud') text = await appCommand(arg);
-        else if (name === 'targets') text = await targetsCommand(arg);
-        else if (name === 'juice' || name === 'juiceshop') text = await juiceCommand(arg);
+        else if (name === 'targets') text = inBreachSandbox() ? await targetsCommand(arg) : breachMovedMsg('targets');
+        else if (name === 'juice' || name === 'juiceshop') text = inBreachSandbox() ? await juiceCommand(arg) : breachMovedMsg(name);
         else if (name === 'virus' || name === 'antivirus' || name === 'av' || name === 'malware') text = virusCommand(arg);
         else if (name === 'tool' || name === 'tools' || name === 'toolkit') text = await toolsCommand(arg);
         else if (name === 'rg' || name === 'fd' || name === 'jq' || name === 'sd') text = await microCommand(name, arg);
@@ -3624,37 +5099,30 @@ ${state('')}`);
       if (promptEl) promptEl.textContent = promptText();
       return text;
     }
-    /* `help` opens the same Help Terminal the sandboxes use: every command, in the simplest words, with a
-       playground inside it and a fullscreen button for both. `help <command>` stays inline. */
-    /* `help` opens the Help Terminal on its start page; `help <command>` opens that command's page, so the git and
-       harness commands this shell adds can be found by name as well as by searching the window. */
-    const helpCall = /^help(?:\s+([\s\S]*))?$/i.exec(line.trim());
-    if (helpCall) {
-      hist.push(line); hi = hist.length;
-      const topic = (helpCall[1] || '').trim();
-      const note = topic ? 'Help window opened at the page for “' + topic + '”.' :
-        'Help window opened: every command, explained as simply as possible, with a playground inside it. Type `help <command>` for one command’s full page.';
-      say(note);
-      paint();
-      if (promptEl) promptEl.textContent = promptText();
-      openManual(topic);
-      return note;
-    }
     hist.push(line); hi = hist.length;
     busy = true;
     let output = '';
     try {
-      await ensureLoaded(line);
-      const git = gitCommand(line);
-      if (git !== null) {
-        /* a git command changes the Repositories store, never the files: there is nothing to diff or save back */
-        output = git;
-      } else {
+      if (scopeMode === 'pc') {
+        output = await runPcCommand(line);
+      } else if (scopeMode === 'sandbox') {
         const net = netOverride(line);
-        try { output = net != null ? net : room.run(line); } catch (e) { output = 'bash: ' + String(e && e.message || e); }
-        const before = snapshot;
+        try { output = net != null ? net : room.run(line); } catch (e) { output = shellType + ': ' + String(e && e.message || e); }
         snapshot = flat(room.snapshot().tree);
-        await persist(before, snapshot);
+      } else {
+        await ensureLoaded(line);
+        const git = gitCommand(line);
+        if (git !== null) {
+          /* a git command changes the Repositories store, never the files: there is nothing to diff or save back */
+          output = git;
+        } else {
+          const real = await realNetOverride(line);
+          const net = real != null ? null : netOverride(line);
+          try { output = real != null ? real : net != null ? net : room.run(line); } catch (e) { output = shellType + ': ' + String(e && e.message || e); }
+          const before = snapshot;
+          snapshot = flat(room.snapshot().tree);
+          await persist(before, snapshot);
+        }
       }
     } catch (e) {
       output = (output ? output + '\n' : '') + 'shell: ' + String(e && e.message || e);
@@ -3664,6 +5132,7 @@ ${state('')}`);
     if (output) say(String(output).replace(/\n$/, ''));
     paint();
     if (promptEl) promptEl.textContent = promptText();
+    return output;
   }
 
   function history(step) {
@@ -3690,21 +5159,45 @@ ${state('')}`);
     open();
   }
 
-  /* Target help is offered only during an engagement. The toolbar button and the help window's own page both ask this
-     one question, so they can never disagree about whether there is a target to explain. */
+  /* Target help is offered only during an engagement — and not on the two hardest tiers, where working the target
+     out is the exercise: the 🎯 page is switched off there, while the rest of the help window keeps working. Every
+     answer comes from the live snapshot, so a switched target, a rebuilt site or PC, or a deeper floor is reflected
+     the next time the page is painted. */
+  const TARGET_HELP_OFF = /^(?:hard|extreme)$/i;
+  function targetTierNow() {
+    const s = breach && breach.snapshot ? breach.snapshot() : null;
+    const sec = (s && s.sec) || {};
+    return String(sec.difficulty || (s && s.difficulty) || '');
+  }
+  function targetHelpOff() { return !!breach && TARGET_HELP_OFF.test(targetTierNow()); }
+  /* the toolbar button, the help window's nav button and the host callback all ask this one question, so they can
+     never disagree about whether the page exists right now */
+  function targetHelpReady() { return !!breach && !targetHelpOff(); }
   function syncTargetHelp() {
     const button = wrap && wrap.querySelector ? wrap.querySelector('#aeshelltargethelp') : null;
     if (!button) return;
-    button.hidden = !breach;
-    button.style.display = breach ? '' : 'none';
+    const on = targetHelpReady();
+    button.hidden = !on;
+    button.style.display = on ? '' : 'none';
+  }
+  /* one line in the engagement's own banner: whether 🎯 Target help exists here, and when it does not, why */
+  function targetHelpLine() {
+    return targetHelpReady()
+      ? 'Type guide for the walkthrough · help for the range commands · exit leaves the range · 🎯 Target help is in the toolbar.'
+      : 'Type guide for the walkthrough · help for the range commands · exit leaves the range.\n' +
+      '🎯 Target help is switched off on this ' + (targetTierNow() || 'hard') + ' target — the hardest tiers are worked out with status, hint, loot and guide.';
   }
 
   function close() {
     if (!wrap) return;
+    if (pcBusy) killPcCommand();
     if (timer) clearInterval(timer);
     if (userTimer) clearInterval(userTimer);
     userTimer = null;
     timer = null; known = new Map(); sig = ''; syncing = false;
+    try { tabComplete && tabComplete.destroy && tabComplete.destroy(); } catch (e) { }
+    try { const m = sandboxMedia(); m && m.closeViewer && m.closeViewer(); } catch (e) { }
+    tabComplete = null;
     try { mcode && mcode.close && mcode.close(); } catch (e) { }
     try { manual && manual.close && manual.close(); } catch (e) { }
     manual = null;
@@ -3737,41 +5230,127 @@ ${state('')}`);
     } catch (e) { return null; }
   }
 
-  /* pull in anything another window, the editor, or a build changed while this shell was open */
+  function formatFileDelta(added, modified, removed) {
+    const parts = [];
+    if (added.length) parts.push(added.length + ' added');
+    if (modified.length) parts.push(modified.length + ' modified');
+    if (removed.length) parts.push(removed.length + ' removed');
+    const items = [
+      ...added.map(p => '+' + p),
+      ...modified.map(p => '~' + p),
+      ...removed.map(p => '-' + p)
+    ];
+    const shown = items.slice(0, 5).join(', ');
+    const extra = items.length > 5 ? ' (+' + (items.length - 5) + ' more)' : '';
+    return parts.join(', ') + (shown ? ': ' + shown + extra : '');
+  }
+
+  /* pull in anything another window, the editor, a build, or the PC itself changed while this shell was open:
+     - Sandbox mode: completely isolated (no real disk/PC notices)
+     - App only mode: reports changes to the app (added, modified & removed files) and refreshes them
+     - Whole PC mode: reports all PC updates (watched PC folders + cwd, drives, network, OS & app changes) */
   async function syncFromDisk() {
-    if (!room || busy || syncing) return;
-    if (Date.now() < quietUntil) return;   /* the change is this shell's own write, already applied */
+    if (scopeMode === 'sandbox') return;
+    if (busy || pcBusy || syncing) return;
+    if (scopeMode === 'app' && !room) return;
+    if (scopeMode === 'app' && Date.now() < quietUntil) return;   /* the change is this shell's own write, already applied */
     syncing = true;
     try {
-      const next = await currentSig();
-      if (!next || next === sig) return;
-      const list = await metaList();
-      if (!list) return;
-      const fresh = new Map(list.filter(f => f.text !== false).map(f => [f.rel, f.at]));
-      const changed = list.filter(f => f.text !== false && (!known.has(f.rel) || known.get(f.rel) !== f.at));
-      const gone = [...known.keys()].filter(rel => !fresh.has(rel));
-      known = fresh; sig = next;
-      if (!changed.length && !gone.length) return;
-      let refreshed = 0;
-      const batch = changed.filter(f => f.rel in overlay.files ? false : !overlay.removed.includes(f.rel)).map(f => f.rel);
-      if (batch.length) {
-        const r = await post('shellfiles', { files: batch.slice(0, 200) });
-        const incoming = {};
-        for (const [rel, text] of Object.entries((r && r.files) || {})) {
-          const key = PREFIX + rel;
-          if (snapshot.files[key] === text) continue;
-          incoming[key] = text;
-          snapshot.files[key] = text;
-          refreshed++;
-        }
-        if (Object.keys(incoming).length) room.applyFiles(incoming, []);
+      let printed = false;
+
+      if (scopeMode === 'pc' && !watchUpdates.pc) return;
+      if (scopeMode === 'pc') {
+        try {
+          const qs = '?since=' + encodeURIComponent(String(pcUpdateSeq)) + (pcCwd ? '&cwd=' + encodeURIComponent(pcCwd) : '');
+          const r = await fetch('/api/pcshell/updates' + qs, { cache: 'no-store' });
+          const d = await r.json();
+          if (d && d.ok) {
+            if (typeof d.seq === 'number') pcUpdateSeq = d.seq;
+            const list = Array.isArray(d.updates) ? d.updates : [];
+            if (list.length) {
+              const fileEvents = [];
+              const sysEvents = [];
+              for (const u of list) {
+                if (u.kind === 'file') fileEvents.push(u);
+                else sysEvents.push(u);
+              }
+              for (const u of sysEvents) {
+                say('  · PC update — ' + u.summary);
+                printed = true;
+              }
+              if (fileEvents.length) {
+                const seen = new Set();
+                const unique = [];
+                for (const fe of fileEvents) {
+                  const p = (fe.detail && fe.detail.path) || fe.summary;
+                  if (!seen.has(p)) {
+                    seen.add(p);
+                    const tag = fe.detail && fe.detail.action === 'removed' ? '-' : '~';
+                    unique.push(tag + p);
+                  }
+                }
+                const shown = unique.slice(0, 5).join(', ');
+                const extra = unique.length > 5 ? ' (+' + (unique.length - 5) + ' more)' : '';
+                say('  · PC updated — ' + unique.length + ' file' + (unique.length === 1 ? '' : 's') + ': ' + shown + extra);
+                printed = true;
+              }
+            }
+          }
+        } catch (e) { }
       }
-      const removed = gone.map(rel => PREFIX + rel).filter(key => key in snapshot.files);
-      for (const key of removed) { delete snapshot.files[key]; refreshed++; }
-      if (removed.length) room.applyFiles({}, removed);
-      if (refreshed) {
-        snapshot = flat(room.snapshot().tree);
-        say('  · app changed on disk — refreshed ' + refreshed + ' file' + (refreshed === 1 ? '' : 's'));
+
+      /* App-on-disk delta check: active in App only mode (and also catches deep app edits in Whole PC mode) */
+      if (Date.now() >= quietUntil) {
+        const next = await currentSig();
+        if (next && next !== sig) {
+          const list = await metaList();
+          if (list) {
+            const fresh = new Map(list.filter(f => f.text !== false).map(f => [f.rel, f.at]));
+            const added = list.filter(f => f.text !== false && !known.has(f.rel)).map(f => f.rel);
+            const modified = list.filter(f => f.text !== false && known.has(f.rel) && known.get(f.rel) !== f.at).map(f => f.rel);
+            const gone = [...known.keys()].filter(rel => !fresh.has(rel));
+            known = fresh; sig = next;
+            if (added.length || modified.length || gone.length) {
+              const targetRoom = scopeMode === 'app' ? room : appRoomBackup;
+              const changedRels = added.concat(modified).filter(rel => !(rel in overlay.files) && !overlay.removed.includes(rel));
+              let refreshed = 0;
+              if (targetRoom && changedRels.length) {
+                const r = await post('shellfiles', { files: changedRels.slice(0, 200) });
+                const incoming = {};
+                for (const [rel, text] of Object.entries((r && r.files) || {})) {
+                  const key = PREFIX + rel;
+                  if (scopeMode === 'app' && snapshot.files[key] === text) continue;
+                  incoming[key] = text;
+                  if (scopeMode === 'app') snapshot.files[key] = text;
+                  refreshed++;
+                }
+                if (Object.keys(incoming).length) targetRoom.applyFiles(incoming, []);
+              }
+              const removedKeys = gone.map(rel => PREFIX + rel);
+              if (targetRoom && removedKeys.length) {
+                const toDrop = scopeMode === 'app' ? removedKeys.filter(key => key in snapshot.files) : removedKeys;
+                for (const key of toDrop) {
+                  if (scopeMode === 'app') delete snapshot.files[key];
+                  refreshed++;
+                }
+                if (toDrop.length) targetRoom.applyFiles({}, toDrop);
+              }
+              if (scopeMode === 'app' && refreshed) {
+                snapshot = flat(room.snapshot().tree);
+                if (watchUpdates.app) {
+                  say('  · app changed on disk — ' + formatFileDelta(added, modified, gone));
+                  printed = true;
+                }
+              } else if (scopeMode === 'pc' && watchUpdates.pc) {
+                say('  · PC update (app) — ' + formatFileDelta(added, modified, gone));
+                printed = true;
+              }
+            }
+          }
+        }
+      }
+
+      if (printed) {
         paint();
         if (promptEl) promptEl.textContent = promptText();
       }
@@ -3875,6 +5454,7 @@ ${state('')}`);
      the shell is brought back, exactly like minimizing any other window */
   function minimize() {
     if (!wrap) return;
+    try { tabComplete && tabComplete.close && tabComplete.close(); } catch (e) { }
     minimized = true;
     wrap.hidden = true;
     if (typeof A !== 'undefined' && A.toast) A.toast('moundshell minimized — Ctrl+T brings it back.', 3500);
@@ -3888,11 +5468,14 @@ ${state('')}`);
 
   function onDocKey(e) {
     if (!wrap || minimized) return;
-    /* Ctrl+C interrupts a running mcode /code or /swarm turn even if focus left the input box (unless text is selected to copy) */
-    if (e.ctrlKey && !e.altKey && !e.metaKey && String(e.key).toLowerCase() === 'c' && mcode && mcode.interrupt &&
-      ((mcode.busy && mcode.busy()) || (mcode.whipping && mcode.whipping()))) {
+    /* Ctrl+C interrupts a running Whole-PC command or mcode turn (unless text is selected to copy) */
+    if (e.ctrlKey && !e.altKey && !e.metaKey && String(e.key).toLowerCase() === 'c') {
       const sel = window.getSelection ? String(window.getSelection()) : '';
-      if (!sel && mcode.interrupt()) {
+      if (!sel && pcBusy && killPcCommand()) {
+        e.preventDefault(); e.stopPropagation();
+        return;
+      }
+      if (!sel && mcode && mcode.interrupt && ((mcode.busy && mcode.busy()) || (mcode.whipping && mcode.whipping())) && mcode.interrupt()) {
         e.preventDefault(); e.stopPropagation();
         paint();
         if (promptEl) promptEl.textContent = promptText();
@@ -3900,6 +5483,12 @@ ${state('')}`);
       }
     }
     if (e.key !== 'Escape') return;
+    /* close an open Tab completion menu before anything else */
+    if (tabComplete && tabComplete.isOpen && tabComplete.isOpen()) {
+      e.preventDefault(); e.stopPropagation();
+      tabComplete.close();
+      return;
+    }
     /* the help window has its own Escape: it closes itself, not the shell behind it */
     if (document.querySelector('dialog.tpg-manual[open]')) return;
     /* an open arrow-key list takes Escape first: it closes the list, not the whole shell */
@@ -3991,7 +5580,8 @@ ${state('')}`);
     'The real computer this app runs on is not visible from here: only ~/app exists.',
     'SEARCH RESULTS come from a real read-only search of this shell. When they are given, answer from them, name the full path relative to ~/app (for example web/js/core.js), and never invent a file or a path.',
     'If the search found nothing, say so plainly instead of guessing a path.',
-    'You cannot run a command in /chat: for anything that needs one, say to use /code <task>.',
+    'WHAT THIS TERMINAL HAS DONE is attached to every message: the shell you are talking to, and the last commands typed here with the first line each answered. It is live, not remembered, and it survives /new and a cleared screen — treat it as the true state of the session, and say plainly when the terminal has not run anything yet.',
+    'You can look at this shell before answering: reply with one RUN: <command> line, and only read-only commands (ls, cat, head, tail, grep, find, wc, pwd, git status/log/diff, targets, leaked, nmap, whatweb, curl without saving, status, hint, guide) are ever run — anything that would write, create, delete, build, install or start something is refused, so never plan work here: for that, say to use /code <task>.',
     'This shell maps every web, recon, and security command (curl, wget, ping, dig, nslookup, host, whois, traceroute, nmap, masscan, whatweb, nikto, gobuster, ffuf, dirb, sqlmap, hydra, wpscan, openssl, nc, ssh, lynx, subfinder, tshark, searchsploit, tool, paths, browser, virus, breach, guide) to EVERY website in the Cyber Desktop browser — including all generated fake websites, every site that may carry an injected script (which site is never announced: find it with `virus scan <site>`, nikto, whatweb or gobuster; `virus clean` ends the pop-ups), Cyber Mail phishing sites, custom domains, `search.moundshroud.example`, offline libraries, and `current` (the open browser tab). MoundHub (moundhub.com) is your own repository store and is deliberately not a target. Answer questions about it freely, and be clear that every host, account, file and flag is invented, no socket is opened, and nothing outside this app is reachable.'
   ].join(' ');
   async function appLookup(question) {
@@ -4055,6 +5645,73 @@ ${state('')}`);
   /* A message only counts as pointing mcode at the engagement when it names the range, a target or a tool. The range's
      next-step hint is only handed over then: on every line it turned a passing remark into an order to solve it. */
   const POINTS_AT_RANGE = /\b(?:range|target|targets|breach|engagement|scan|nmap|gobuster|nikto|whatweb|sqlmap|curl|wget|exploit|enum|loot|flag|objective|attack|penetrat|hint|continue|carry\s+on|keep\s+going|go\s+on|proceed|resume|next\s+step|what\s+next)\b|https?:\/\/|[\w-]+\.(?:com|net|org|io|dev|local)\b/i;
+  const briefCut = (text, n) => {
+    const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    return t.length > n ? t.slice(0, n - 1) + '\u2026' : t;
+  };
+  /* The terminal's own history, one block per command with the first line it answered. Read from the session log rather
+     than from the screen, so a clear, Ctrl+L or /new never makes mcode forget what has already been run here — in /chat
+     and /code alike. */
+  function transcriptBrief(count = 8) {
+    const blocks = [];
+    for (const line of sessionLog) {
+      if (line.k === 'cmd') blocks.push({ cmd: line.t, out: [] });
+      else if (blocks.length && line.t && line.t.trim()) blocks[blocks.length - 1].out.push(line.t);
+    }
+    const runs = blocks.filter(b => b.cmd).slice(-count);
+    if (!runs.length) return '';
+    const out = ['Recently typed in this terminal (newest last):'];
+    for (const b of runs) {
+      const first = b.out.find(x => String(x).trim());
+      out.push('  ' + briefCut(b.cmd, 150) + (first ? '\n      \u2192 ' + briefCut(first, 160) : ''));
+    }
+    return out.join('\n');
+  }
+  /* Outside a range mcode still gets this shell's own state: which shell it is talking to, where it is, and what has
+     just been run. Inside one, rangeBrief adds the breach stage on top of the same transcript. */
+  function shellBrief() {
+    let where = scopeMode === 'pc' ? (pcCwd || 'PC home') : (isWinFamily() ? 'C:\\app' : '~/app');
+    if (scopeMode === 'app') {
+      try {
+        const parts = cwdParts();
+        where = isWinFamily()
+          ? 'C:\\app' + (parts.length ? '\\' + parts.join('\\') : '')
+          : '~/app' + (parts.length ? '/' + parts.join('/') : '');
+      } catch (e) { }
+    }
+    const kind = pcSession
+      ? 'a leaked PC\u2019s own shell (' + pcSession.pc.hostname + ')'
+      : shellDisplayName() + (scopeMode === 'pc' ? ' on the user\u2019s whole PC' : ' in the app shell');
+    const out = ['SHELL · ' + kind + ' · cwd ' + where + (breach ? ' · inside a range' : '')];
+    const transcript = transcriptBrief();
+    if (transcript) out.push(transcript);
+    return out.join('\n').slice(0, 3000);
+  }
+  /* What mcode is told about an open range on every turn: the target and its floor, which objectives are ticked,
+     whether a session is open, and the last commands this terminal ran with the first line each answered. Without it
+     a turn began mid-engagement with no idea which stage the breach was at, and the terminal's own history had to be
+     guessed from the last few lines. Everything here is read from the live range, never remembered. */
+  function rangeBrief() {
+    if (!breach) return '';
+    let s = null;
+    try { s = breach.snapshot ? breach.snapshot() : null; } catch (e) { s = null; }
+    if (!s) return '';
+    const cut = briefCut;
+    const objs = Array.isArray(s.objectives) ? s.objectives : [];
+    const ticked = objs.filter(obj => obj.done).length;
+    const out = ['BREACH RANGE · ' + (s.brand || 'target') + ' · ' + (s.host || '') + (s.ip ? ' (' + s.ip + ')' : '') +
+      ' · floor ' + (s.depth || 1) + (s.difficulty ? ' · ' + s.difficulty : ''),
+    'Stage: ' + ticked + '/' + objs.length + ' objectives ticked · ' + (s.rooted ? 'root already obtained' : 'root not obtained yet') +
+      (s.remote ? ' · a webshell/ssh session is open right now (exit leaves it)' : ' · at the web app, no session open')];
+    if (objs.length) {
+      out.push('Objectives:');
+      objs.forEach((obj, i) => out.push('  ' + (obj.done ? '[x] ' : '[ ] ') + (i + 1) + '. ' + cut(obj.text, 120)));
+    }
+    /* the transcript, one block per command: what has already been tried here and what it answered */
+    const transcript = transcriptBrief();
+    if (transcript) out.push(transcript);
+    return out.join('\n').slice(0, 3000);
+  }
   /* What /code is told this shell can run, read from the two places that really decide it: the bash room's command
      table and the moundshell's own command catalogue. Because it is read from the live tables, the list can never
      drift from what actually works here — mcode never has to guess at a command, or invent one that does not exist. */
@@ -4159,12 +5816,63 @@ ${state('')}`);
     ].filter(x => x !== '').join('\n');
   }
 
+  /* Real network commands, answered by this PC when internet access is switched on in Settings. The fake internet is
+     never mixed in: a command aimed at a fake website, a fake PC, the dark web or an Open Range host stays simulated,
+     and so does everything while a breach is running. Whole PC mode already runs the real commands itself. */
+  const REAL_NET_HEAD = /^(?:ipconfig|ip|ifconfig|iwconfig|route|arp|netstat|getmac|netsh|ping|ping6|tracert|traceroute|tracepath|nslookup|dig|host|curl|wget)$/i;
+  let realNetHosts = null;
+  function realNetHostsSet() {
+    if (realNetHosts) return realNetHosts;
+    realNetHosts = new Set();
+    try {
+      const web = (A && A.cyberWeb) || null;
+      (web && web.all ? web.all() : []).forEach(s => { if (s && s.host) realNetHosts.add(String(s.host).toLowerCase()); });
+      (web && web.dark ? web.dark() : []).forEach(s => { if (s && s.host) realNetHosts.add(String(s.host).toLowerCase()); });
+      (web && web.mailHosts ? web.mailHosts() : []).forEach(h => realNetHosts.add(String(h).toLowerCase()));
+    } catch (e) { }
+    return realNetHosts;
+  }
+  /* does this line name anything inside the fake internet? */
+  function namesFakeHost(line) {
+    const text = String(line || '');
+    try { if (A.cyberWeb && A.cyberWeb.isDarkHost && A.cyberWeb.isDarkHost(text)) return true; } catch (e) { }
+    const hosts = text.match(/\b(?:[a-z0-9][a-z0-9-]*\.)+[a-z]{2,24}\b/gi) || [];
+    if (!hosts.length) return false;
+    const known = realNetHostsSet();
+    return hosts.some(h => {
+      const host = String(h).toLowerCase().replace(/\.$/, '');
+      if (/\.(?:onion|example|internal|lab|local|test|invalid)$/.test(host)) return true;
+      if (/(?:^|\.)(?:moundshroud|moundhub|hiddenwiki|flagbazaar)\.[a-z]/.test(host)) return true;
+      return known.has(host);
+    });
+  }
+  async function realNetOverride(line) {
+    const bare = String(line || '').trim();
+    if (!bare || scopeMode !== 'app' || breach) return null;
+    /* the server holds the internet switch: it answers "off" and the simulated answer is used instead, so this is
+       right even when the Settings page has just been toggled and the page has not refreshed its copy yet */
+    const head = bare.split(/\s+/)[0].toLowerCase();
+    if (!REAL_NET_HEAD.test(head)) return null;
+    if (namesFakeHost(bare)) return null;
+    try {
+      const r = await fetch('/api/net/real', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ line: bare }) });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (!d || d.ok !== true || typeof d.output !== 'string') return null;
+      return d.output;
+    } catch (e) { return null; }
+  }
+
   /* Lines the shell answers differently depending on the network mode: the same commands the player already types. */
   function netOverride(line) {
     const bare = String(line || '').trim();
     if (!bare || !A.tor) return null;
     const t = A.tor;
-    if (/^(?:ip\s+(?:a|addr|address|route)|ifconfig|iwconfig)\s*$/.test(bare)) {
+    /* the combined shell keeps its own `ipconfig`: the Windows command reports the machine, and the tunnel is still
+       visible with `ip a` */
+    const keepWindowsIpconfig = shellFamily() === 'all';
+    if (/^(?:ip\s+(?:a|addr|address|route)|ifconfig|iwconfig)\s*$/.test(bare) ||
+      (!keepWindowsIpconfig && (t.on || (t.vpn && t.vpn.on)) && /^(?:ipconfig(?:\s+\/all)?|get-netipaddress|get-netipconfiguration)\s*$/i.test(bare))) {
       const v = t.vpn;
       const out = ['1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536', '    inet 127.0.0.1/8 scope host lo',
         '2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500', '    inet ' + t.homeIp() + '/24 brd ' + t.homeIp().replace(/\.\d+$/, '.255') + ' scope global eth0'];
@@ -4172,7 +5880,7 @@ ${state('')}`);
       if (t.on) out.push('4: socks5 127.0.0.1:9050 (tor) · circuit ' + t.hops().map(h => h.ip).join(' → '));
       return out.join('\n');
     }
-    if (/^(?:curl|wget)\s+(?:-\w+\s+)*(?:https?:\/\/)?(?:ifconfig\.me|ipinfo\.io|ip\.me|icanhazip\.com|myip\.online)(?:\/\S*)?\s*$/i.test(bare)) return t.publicIp();
+    if (/^(?:curl|wget|invoke-webrequest|iwr|invoke-restmethod|irm)\s+(?:-\w+\s+)*(?:https?:\/\/)?(?:ifconfig\.me|ipinfo\.io|ip\.me|icanhazip\.com|myip\.online)(?:\/\S*)?\s*$/i.test(bare)) return t.publicIp();
     /* an onion only resolves inside a circuit, exactly as on a real machine */
     if (netOnionOf(bare)) {
       if (!t.on && /^(?:tor|vpn)\b/i.test(bare) === false) return 'resolve: .onion: no route to host (no Tor circuit — run `tor on` first)';
@@ -4256,6 +5964,53 @@ ${state('')}`);
     if (room) commandCache = { room, text };
     return text;
   }
+  /* ---- /chat's read-only hands ----------------------------------------------------------------------------------------- */
+  /* /chat is the answer-only side of mcode, but it still has to be able to look: a question about a file, a range or a
+     website is answered from this terminal, not from the model's memory. So it may run commands from this list, and only
+     these. Nothing here writes, builds, installs, deletes, starts a service or leaves the page — a read command that can
+     be talked into a write (find -delete, sort -o, curl -o, git commit) is caught by the flag checks below. */
+  const READ_COMMANDS = new Set([
+    'ls', 'dir', 'pwd', 'cat', 'head', 'tail', 'wc', 'grep', 'egrep', 'fgrep', 'find', 'file', 'stat', 'du', 'df', 'tree',
+    'sort', 'uniq', 'cut', 'tr', 'diff', 'cmp', 'echo', 'which', 'whereis', 'type', 'whoami', 'id', 'uname', 'hostname',
+    'date', 'uptime', 'ps', 'env', 'printenv', 'history', 'realpath', 'basename', 'dirname', 'readlink',
+    'md5sum', 'sha1sum', 'sha256sum', 'base64', 'rev', 'nl', 'less', 'more', 'help', 'alias', 'man', 'ip', 'ss',
+    'ifconfig', 'netstat', 'git',
+    'targets', 'current', 'browser', 'leaked', 'userdump', 'siteusers', 'paths', 'status', 'loot', 'hint', 'guide',
+    'nmap', 'whatweb', 'gobuster', 'nikto', 'curl', 'wget', 'dig', 'nslookup', 'host', 'whois', 'ping', 'traceroute'
+  ]);
+  /* shell syntax that can turn a read into a write or a second command */
+  const WRITE_SYNTAX = /[<>]|`|\$\(|\$\[|\$\{|;|&&|\|\||\r|\n/;
+  /* Why this line may not run in /chat, or '' when it may. One reason only: what it was about to do that is not reading. */
+  function readOnlyProblem(line) {
+    const text = String(line == null ? '' : line).replace(/\r?\n/g, ' ').trim();
+    if (!text) return 'it is empty';
+    if (WRITE_SYNTAX.test(text)) return 'it redirects, substitutes or chains commands, and /chat only reads';
+    for (const piece of text.split('|')) {
+      const words = piece.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return 'it has an empty pipe';
+      const cmd = words[0].toLowerCase();
+      if (!READ_COMMANDS.has(cmd)) return '`' + cmd + '` is not a read-only command in /chat';
+      const rest = words.slice(1).join(' ');
+      if (cmd === 'find' && /(?:^|\s)-(?:delete|exec|execdir|ok|okdir|fprint|fprintf|fls)\b/.test(rest)) return 'find may not delete files or run another command';
+      if (cmd === 'sort' && /(?:^|\s)-o\b/.test(rest)) return 'sort may not write a file';
+      if (cmd === 'tree' && /(?:^|\s)-o\b/.test(rest)) return 'tree may not write a file';
+      if (/^(?:curl|wget)$/.test(cmd) && /(?:^|\s)(?:-o\b|-O\b|--output\b|-d\b|--data\b|-X\b|--request\b|-T\b|--upload-file\b|-F\b|--form\b|--post-data\b)/.test(rest)) return 'curl and wget may only fetch a page to read, never save it or post to it';
+      if (cmd === 'git') {
+        const sub = (words[1] || '').toLowerCase();
+        if (!['status', 'log', 'diff', 'show', 'branch', 'tag', 'remote', 'rev-parse', 'ls-files', 'blame', 'shortlog', 'describe'].includes(sub)) {
+          return 'git in /chat is read-only: status, log, diff, show, branch, tag, remote, ls-files, blame';
+        }
+        if (['branch', 'tag'].includes(sub) && words.slice(2).some(w => /^-(?:d|D|c|C|m|M|f)\b/.test(w))) return 'git may not create, move or delete anything here';
+      }
+    }
+    return '';
+  }
+  /* Runs one line for /chat, or answers with the reason it will not be run. */
+  async function chatRead(command) {
+    const why = readOnlyProblem(command);
+    if (why) return { ok: false, text: 'Not run in /chat: ' + why + '. /chat only looks at things \u2014 use /code for work that changes something.' };
+    try { return { ok: true, text: await mcodeShell(command) }; } catch (e) { return { ok: false, text: String(e && e.message || e) }; }
+  }
   function buildMcode() {
     const TP = window.TerminalPlayground;
     if (!TP || !TP.mcode || !TP.mcode.create) return null;
@@ -4299,44 +6054,71 @@ ${state('')}`);
           on: onCrack => A.mcodeWhip.on({ onCrack, host: wrap, target: () => (mcode && mcode.open()) ? out : null }),
           off: () => A.mcodeWhip.off()
         } : null,
-        context: () => ({
-          key: 'mound-shell', real: true, location: 'Moundshroud app shell (this app’s own files)', shellName: 'bash',
-          chatHint: 'Ask about any bash command, or about any file in this app — I look it up in this shell and give you the path.',
-          chat: 'The Moundshroud app source tree is mounted at ~/app, and this shell already starts inside it.\n' +
-            'Use paths relative to ~/app: server.js, lib/, web/, web/js/, desktop/, tests/. Do NOT prefix them with app/ — there is no app/app folder.\n' +
-            'You can run any bash command in this shell, and every app file is on the disk. ' +
-            'This shell can only read and change files inside ~/app (the app itself). Nothing outside it exists here, and the real computer this app runs on is not reachable.\n' +
-            'This shell also carries a simulated breach range, entirely in this page: `targets` lists the offline pages the Browser holds and the generated fake-internet sites; `breach <n>` or `breach web <n|host>` starts an engagement; inside it nmap, whatweb, gobuster, nikto, curl, sqlmap, shell, sudo -l, status, loot, hint, report and guide all work, and every bash command (ls, cat, echo, python, git, grep …) still works there too. Every host, account, file and flag is invented, no socket is opened, and nothing outside this app is reachable.',
-          breach: true,
-          /* every command this shell really answers to, handed to /code so it knows the whole inventory — and just a
-             leaked PC's own commands while mcode is sitting in that machine's shell */
-          commands: pcSession ? PC_COMMANDS + '  (this is ' + pcSession.pc.hostname + '\u2019s own shell: only these, and exit leaves it)' : commandBrief(),
-          task: '', plan: 'Ask a question, or /code <task> to let mcode work on this app’s files or the simulated breach range in this shell. It can only touch the app and the in-page simulation, never the rest of the PC.'
-        }),
-        /* What the shell can tell mcode before it plans: the open range's objectives and the exact next step, so a
-           turn never starts blind and guesses at commands the range already spells out. It is handed over only when
-           the message points at the range: on every other line it turned a greeting into an order to start scanning. */
+        context: () => {
+          const isPc = scopeMode === 'pc';
+          const shName = shellDisplayName();
+          const rootLbl = isWinFamily() ? 'C:\\app' : '~/app';
+          return {
+            key: 'mound-shell', real: true,
+            location: isPc
+              ? 'Whole PC (' + shName + (pcCwd ? ' · ' + pcCwd : '') + ')'
+              : 'Moundshroud app shell (' + shName + ', this app’s own files)',
+            shellName: shName,
+            chatHint: 'Ask about any ' + shName + ' command, or about any file in this app — I look it up in this shell and give you the path.',
+            chat: isPc
+              ? 'You are running inside MoundShell in Whole-PC mode using ' + shName + ' (cwd: ' + (pcCwd || 'user home') + ').\n' +
+                'Commands run directly on the user’s computer in ' + shName + '. MoundShell’s own commands (app, browser, breach, targets, tor, vpn, virus, tools, help) also work here.'
+              : 'The Moundshroud app source tree is mounted at ' + rootLbl + ', and this ' + shName + ' shell already starts inside it.\n' +
+                'Use paths relative to ' + rootLbl + ': server.js, lib/, web/, web/js/, desktop/, tests/. Do NOT prefix them with app/ — there is no app/app folder.\n' +
+                'You can run any ' + shName + ' command in this shell, and every app file is on the disk. ' +
+                'This shell can only read and change files inside ' + rootLbl + ' (the app itself). Nothing outside it exists here unless the user switches to Whole-PC mode.\n' +
+                'This shell also carries a simulated breach range, entirely in this page: `targets` lists the offline pages the Browser holds and the generated fake-internet sites; `breach <n>` or `breach web <n|host>` starts an engagement; inside it nmap, whatweb, gobuster, nikto, curl, sqlmap, shell, sudo -l, status, loot, hint, report and guide all work, and every ' + shName + ' command still works there too. Every host, account, file and flag is invented, no socket is opened, and nothing outside this app is reachable.',
+            breach: true,
+            /* every command this shell really answers to, handed to /code so it knows the whole inventory — and just a
+               leaked PC's own commands while mcode is sitting in that machine's shell */
+            commands: pcSession ? PC_COMMANDS + '  (this is ' + pcSession.pc.hostname + '\u2019s own shell: only these, and exit leaves it)' : commandBrief(),
+            task: '',
+            plan: isPc
+              ? 'Ask a question, or /code <task> to let mcode work on your PC using ' + shName + '.'
+              : 'Ask a question, or /code <task> to let mcode work on this app’s files or the simulated breach range in this ' + shName + ' shell.'
+          };
+        },
+        /* What the shell can tell mcode before it plans. Inside a range the stage is handed over on every turn — the
+           target, its floor, which objectives are ticked and what the terminal has already run — so mcode always knows
+           where the breach stands. The range's exact next step is added only when the message points at the engagement:
+           on every other line it turned a greeting into an order to start scanning. */
         shellState: request => {
-          if (!breach || !POINTS_AT_RANGE.test(String(request || ''))) return '';
-          const out = [];
-          try { out.push(String(breach.run('status'))); } catch (e) { }
-          try { out.push(String(breach.run('hint'))); } catch (e) { }
+          const out = [breach ? rangeBrief() : shellBrief()];
+          if (breach && POINTS_AT_RANGE.test(String(request || ''))) {
+            try { out.push(String(breach.run('hint'))); } catch (e) { }
+          }
           return out.filter(Boolean).join('\n\n');
         },
-        recent: () => lines.slice(-40).map(line => line.t),
+        recent: () => sessionLog.slice(-40).map(line => line.t),
         /* the harness rewrites one line in place while an arrow-key list is open, so the newest line is handed back */
         write: text => { say(text); paint(); return lines[lines.length - 1]; },
         /* mcode gets the command's real output back, not a promise: that is why the harness used to sit silent here.
            It is the same shell the user types into, so a task can also start and work the simulated breach range. */
         shell: command => mcodeShell(command),
-        refresh: paint,
+        /* /chat may look through this shell, read-only: the guard above refuses everything that would change anything */
+        chatShell: command => chatRead(command),
+        /* mcode's own lines change while a turn runs (an approval question, a menu): the prompt follows them, so the
+           terminal says choose ↑ ↓ · Enter while it is waiting for the user. */
+        refresh: () => { paint(); if (promptEl) promptEl.textContent = promptText(); },
         visible: () => !!mcode && mcode.open(),
         save: () => { try { localStorage.setItem('aeshell_mcode_seen', String(Date.now())); } catch (e) { } },
+        /* /chat and /code ask before a command runs — the setting is in /help and remembered in this browser */
+        confirm: true,
+        /* the /help setting: ask before a command runs. Remembered in this browser, so the answer sticks across reloads. */
+        settingsStore: {
+          load: () => { try { return JSON.parse(localStorage.getItem('aeshell_mcode_confirm') || 'null'); } catch (e) { return null; } },
+          save: value => { try { localStorage.setItem('aeshell_mcode_confirm', JSON.stringify(value)); } catch (e) { } }
+        },
         sleep,
         /* /chat gets a read-only look at this app before it answers; /code already drives this same shell. */
         lookup: appLookup,
         instructions: CHAT_BRIEF,
-        helpExtra: 'In this shell, /chat also searches the app\u2019s own files (read-only) before it answers and names the path it found. /code is the agent here: a plain line is a normal message and it waits for you, so point it at the target or the file you are working on (\u201cwork the range\u201d, \u201cfix this file\u201d) and watch it start. /code can work the simulated breach range too: targets lists every target, breach <n> or breach web <n|host> starts one, and status, loot, report and guide all return text.',
+        helpExtra: 'In this shell, /chat also searches the app\u2019s own files (read-only) before it answers and names the path it found, and it may run read-only commands here (ls, cat, grep, find, git status, nmap, status, hint \u2026) to answer from what the terminal really shows. Nothing runs until you say so: the command is shown in the terminal and you pick with \u2191 \u2193 \u2014 yes, no, or your own reply, which goes straight to the agent. /code asks the same way before every command. The first item under /help turns the questions off and on (/confirm off and /confirm on do the same), and the answer is remembered in this browser. It never writes, builds, installs, deletes or adds a file \u2014 /code is for that. /code is the agent here: a plain line is a normal message and it waits for you, so point it at the target or the file you are working on (\u201cwork the range\u201d, \u201cfix this file\u201d) and watch it start. /code can work the simulated breach range too: targets lists every target, breach <n> or breach web <n|host> starts one, and status, loot, report and guide all return text.',
 
       });
     } catch (e) { return null; }
@@ -4433,6 +6215,7 @@ ${state('')}`);
       if (['rg', 'fd', 'jq', 'sd'].includes(first)) return finish(await microCommand(first, rest));
       if (['solve', 'submit', 'flag', 'flags'].includes(first)) return finish(await solveCommand(rest));
       if (first === 'range') return finish(rangeCommand(rest));
+      if (scopeMode === 'pc') return finish(await runPcCommand(line));
     } catch (e) { return finish('shell: ' + String(e && e.message || e)); }
     return runSync(line);
   }
@@ -4493,26 +6276,32 @@ ${state('')}`);
     manualRoom = null;
     if (!room || !window.TerminalPuzzles || !window.TerminalPuzzles.buildCustomFileRoom) return;
     try {
+      const rShell = roomShellId();
       const current = flat(room.snapshot().tree), files = {};
       for (const [rel, text] of Object.entries(current.files)) files[rel] = text;
-      manualRoom = window.TerminalPuzzles.buildCustomFileRoom({ shell: 'bash', files, title: 'Help playground (copy)', brief: '', difficulty: 'insane', machine: machineInfo() });
+      manualRoom = window.TerminalPuzzles.buildCustomFileRoom({ shell: rShell, files, title: 'Help playground (copy)', brief: '', difficulty: 'insane', machine: machineInfo(), history: () => hist.slice() });
       manualRoom.run('cd app');
-      if (!String(manualRoom.cwdPath()).startsWith('/app')) manualRoom.run('cd /app');
+      if (!inAppCwdFor(manualRoom)) manualRoom.run(isWinFamily() ? 'cd C:\\app' : 'cd /app');
       wireBrowserCommands(manualRoom);
     } catch (e) { manualRoom = null; }
   }
   function runHelp(raw) {
     if (!manualRoom) return 'The help playground is not ready yet — close this window and open Help again.';
     let output = '';
-    try { output = manualRoom.run(String(raw == null ? '' : raw)); } catch (e) { output = 'bash: ' + String(e && e.message || e); }
+    try { output = manualRoom.run(String(raw == null ? '' : raw)); } catch (e) { output = shellType + ': ' + String(e && e.message || e); }
     return String(output == null ? '' : output);
   }
   function helpPrompt() {
     let parts = [];
     try {
       const v = manualRoom && manualRoom.cwdPath ? manualRoom.cwdPath() : [];
-      parts = (Array.isArray(v) ? v.slice() : String(v || '').split('/').filter(Boolean)).filter(p => p !== 'app');
+      parts = (Array.isArray(v) ? v.slice() : String(v || '').replace(/^[A-Za-z]:/, '').replace(/\\/g, '/').split('/').filter(Boolean))
+        .filter(p => p.toLowerCase() !== 'app');
     } catch (e) { parts = []; }
+    const fam = shellFamily();
+    if (fam === 'powershell') return 'PS C:\\app' + (parts.length ? '\\' + parts.join('\\') : '') + '> ';
+    if (fam === 'cmd') return 'C:\\app' + (parts.length ? '\\' + parts.join('\\') : '') + '>';
+    if (fam === 'zsh') return 'moundshroud@moundshroud ~/app' + (parts.length ? '/' + parts.join('/') : '') + ' % ';
     return 'moundshroud@moundshroud:~/app' + (parts.length ? '/' + parts.join('/') : '') + '$ ';
   }
 
@@ -4525,183 +6314,356 @@ ${state('')}`);
      shell instead of bash's commands alone. The help window's playground is only a copy of the app's files, so these
      pages offer Copy to my terminal instead of a Run button. */
   function moundshellCommands() {
+    const activeName = shellDisplayName();
     const git = (name, syntax, description, options, examples, aliases) => ({
       name, chapter: 'Git in the moundshell', syntax, description, options: options || [],
       examples: examples || [], aliases: aliases || [], runnable: false,
-      added: 'Git here is this app’s own repository store, not a .git folder on a disk and not the git program: it reads and writes the Repositories tab, so only the verbs listed in this chapter work, and no real repository is touched.'
+      added: 'Git here is this app’s own repository store (MoundHub), not a .git folder on disk: in App-only mode it reads and writes the Repositories tab. In Whole-PC mode, real `git` runs on your PC.'
     });
-    const harness = (name, syntax, description, examples, aliases, native) => ({
-      name, chapter: 'mcode harness', syntax, description: [description], options: [],
+    const harness = (name, syntax, description, options, examples, aliases, native) => ({
+      name, chapter: 'mcode harness', syntax, description: Array.isArray(description) ? description : [description], options: options || [],
       examples: examples || [], aliases: aliases || [], runnable: false,
-      added: native ? '' : 'This belongs to the mcode harness built into the moundshell, not to bash: it is read by the harness before the shell sees the line.'
+      added: native ? '' : 'This belongs to the mcode harness built into the moundshell, not to ' + activeName + ': it is read by the harness before the shell sees the line.'
     });
-    /* the Browser's own offline pages, and the simulated range that runs on them */
-    const own = (name, syntax, description, examples, aliases) => ({
-      name, chapter: 'Browser & the breach range', syntax, description: [description], options: [],
+    const own = (name, syntax, description, options, examples, aliases, chapter) => ({
+      name, chapter: chapter || 'Browser & the breach range', syntax,
+      description: Array.isArray(description) ? description : [description], options: options || [],
       examples: examples || [], aliases: aliases || [], runnable: false,
-      added: 'This belongs to the moundshell, not to bash: it reads the pages your Browser holds on this computer and, in the breach range, simulates an engagement against one of them entirely inside the page. Nothing is sent and no real site is touched.'
+      added: 'Built into MoundShell (works across Bash, Zsh, PowerShell, and Command Prompt — in both App-only and Whole-PC modes).'
+    });
+    const lang = (name, syntax, description, options, examples, aliases) => ({
+      name, chapter: 'Languages in the moundshell', syntax,
+      description: Array.isArray(description) ? description : [description], options: options || [],
+      examples: examples || [], aliases: aliases || [], runnable: false,
+      added: 'In App-only mode these run inside sealed in-page sandboxes against ~/app files; in Whole-PC mode your PC’s own installed runtimes answer.'
     });
     return [
+      /* ---- MoundShell Controls, Shell Switcher & Scope Mode ---- */
+      own('shell switcher', 'Toolbar dropdown: Bash / PowerShell / CMD / Zsh / POSIX sh / WSL', [
+        'Switch MoundShell between every OS shell type at any time using the Shell dropdown in the top bar. Your current folder, files, history, git state, and mcode session carry over cleanly when you switch.',
+        'Every shell’s native syntax, flags, aliases, pipelines, and Help manual activate immediately when chosen.'
+      ], [
+        ['🐧 Bash / Linux', 'POSIX/Linux shell with pipes, redirections, loops, functions, and Unix tools (prompt ends with $)'],
+        ['🪟 PowerShell', 'Object-pipeline Windows shell with cmdlets (Get-ChildItem, Where-Object, Sort-Object, Select-Object, aliases like gci/gc/sls)'],
+        ['⌨️ Command Prompt', 'Classic Windows CMD shell with /switches (dir /s /b, findstr /i /n, tasklist, icacls, certutil, %VAR% expansion)'],
+        ['🍎 Zsh / macOS', 'macOS Zsh shell (% prompt) with Zsh builtins (setopt, print, whence, pushd/popd) and macOS tools (brew, sw_vers, pbcopy/pbpaste, mdfind, mdls, sysctl, diskutil, launchctl, shasum, md5)'],
+        ['🐚 POSIX sh', 'Portable Bourne/POSIX shell syntax'],
+        ['🌐 MoundShell (all shells)', 'Every command from every shell at once — bash, POSIX sh, Zsh/macOS, Command Prompt and PowerShell — on one terminal and one set of files'],
+        ['⚡ pwsh / WSL', 'Automatically added when PowerShell 7 or WSL is installed on your PC']
+      ], [['help', 'open the Help window for whichever shell is active']], ['shells', 'dropdown'], 'MoundShell modes & shortcuts'),
+      own('moundshell all shells', 'Shell dropdown → 🌐 MoundShell (all shells)', [
+        'One terminal that answers to every shell at the same time. `ls`, `cat`, `grep`, `sed` and `awk` are there, so are `dir`, `type`, `copy`, `del`, `tasklist`, `ipconfig` and `certutil` from Command Prompt, every PowerShell cmdlet (`Get-ChildItem`, `Get-Process`, `Select-String`, `ConvertTo-Json`), and the macOS tools (`sw_vers`, `brew`, `pbcopy`, `mdfind`, `mdls`, `diskutil`). Type `help` and the window lists every command from every shell, with the shells that know each one.',
+        'It works in all three modes: App only (this app’s files), Whole PC (your real computer — the line runs in the first of PowerShell, Command Prompt or Bash that understands it), and the Sandbox (Drama PC and Murder Mystery, where every command, photo, vault, flag and accusation works).',
+        'Where two shells use the same word differently, the line you type decides: `type notes.txt` reads the file while `type ls` describes the command, `find "patch" notes.txt` searches text while `find . -name "*.txt"` walks the tree, and `sort /r` and `tree /f` use their Command Prompt switches.'
+      ], [
+        ['🌐 MoundShell (all shells)', 'the combined shell — every command in one place'],
+        ['ls / dir / Get-ChildItem', 'the same folder, listed three ways'],
+        ['type notes.txt / find . -name "*.txt"', 'same word, the path you give picks the shell’s meaning']
+      ], [['help', 'the combined manual: every command from every shell']], ['all shells', 'combined shell', 'moundshell mode'], 'MoundShell modes & shortcuts'),
+      own('app only vs whole pc', 'Toolbar toggle: 📦 App only  ⇄  🖥 Whole PC', [
+        'Toggle whether MoundShell operates strictly on the Moundshroud app source tree (App only) or directly on your real computer (Whole PC).',
+        'In App-only mode, commands see only ~/app (or C:\\app in PowerShell/CMD) and edits are backed up automatically. In Whole-PC mode, commands run directly on your PC with full filesystem access, live OS processes, real clipboard (pbcopy/pbpaste), and built-in cross-platform shims (tree, free, lscpu, ip, ss, dig, jq, rev, shasum, md5, mdfind, sw_vers, etc.) whenever a tool is missing from Windows.'
+      ], [
+        ['📦 App only', 'Safe sandbox mounted on Moundshroud’s source files only; nothing outside the app can be touched'],
+        ['🖥 Whole PC', 'Runs real commands on your computer in the selected shell; preserves cwd and variables across turns'],
+        ['Ctrl+C', 'Cancels a long-running Whole-PC command (or stops mcode)'],
+        ['Ctrl+L', 'Clears the terminal screen (same as clear / cls / Clear-Host)'],
+        ['Ctrl+T', 'Opens or hides the MoundShell drawer from anywhere in Moundshroud'],
+        ['↑ / ↓', 'Cycles through your command history'],
+        ['Shift+Enter', 'Inserts a newline for multiline scripts without running yet'],
+        ['Esc', 'Closes the Help window or minimizes the shell']
+      ], [['clear', 'clear the terminal output'], ['cls', 'Windows alias to clear the terminal output'], ['Clear-Host', 'PowerShell cmdlet to clear the screen']], ['scope', 'whole pc', 'shortcuts', 'keys'], 'MoundShell modes & shortcuts'),
+
+      /* ---- Git in MoundShell ---- */
       git('git', 'git <subcommand>', [
         'git in the moundshell writes to the repository store behind MoundHub (https://moundhub.com, in the Browser), not to a hidden .git folder. A commit made here is waiting there, and git push records the push.',
-        'These are the only git commands this shell has; anything else prints the list. MoundHub › Settings can export a repository for another PC.'
+        'In Whole-PC mode, your PC’s real git executable runs against real repositories instead.'
       ], [
         ['init [name]', 'make a repository for this app'],
         ['status', 'what changed since the newest commit'],
         ['add -A | <path>', 'stage your changes'],
         ['commit -m "message"', 'save a commit on MoundHub'],
-        ['push', 'push the newest commit (to origin, when it has a URL)'],
+        ['push', 'push the newest commit (to origin on MoundHub)'],
         ['log --oneline', 'the commit history'],
-        ['branch | remote -v | diff', 'the branch, the remote, and what changed']
-      ], [['git help', 'the short list of git commands in this shell']], ['git help', 'git --help']),
-      git('git init', 'git init [name]', [
-        'Makes a new repository for this app and records it on MoundHub. It starts on branch main with no commits yet.'
-      ], [], [['git init my-project', 'create a repository called my-project']], ['init']),
-      git('git status', 'git status', [
-        'Shows what has changed since the newest commit: files you staged, files that changed, and files this shell created. Only the repository\u2019s own files and the files this shell changed are listed.'
-      ], [], [['git status', 'staged, changed and new files']], ['status']),
-      git('git add', 'git add -A | git add <path>', [
-        'Stages changes so the next commit records them. git add -A stages everything this shell changed; git add web/js/core.js stages one file.'
-      ], [['-A', 'stage every change this shell made'], ['--all', 'the same as -A']],
-        [['git add -A', 'stage everything this shell changed'], ['git add web/js/core.js', 'stage one file']], ['add']),
-      git('git commit', 'git commit -m "message"', [
-        'Saves the staged changes as a commit on MoundHub. -m is the message; -a also stages changes to files the repository already holds.'
-      ], [['-m "message"', 'the commit message'], ['-a', 'stage tracked changes first'], ['--allow-empty', 'permitted when nothing changed']],
-        [['git commit -m "first commit"', 'save a first commit'], ['git commit -am "fix the header"', 'stage and commit in one step']], ['commit']),
-      git('git push', 'git push', [
-        'Pushes the newest commit strictly to MoundHub (https://moundhub.com) in the app\u2019s browser. External git hosts are blocked here.'
-      ], [['origin', 'the MoundHub remote (https://moundhub.com/moundshroud/<repo>.git)']],
-        [['git push', 'push the newest commit to MoundHub']], ['push']),
-      git('git log', 'git log [--oneline]', [
-        'Lists commits, newest first. --oneline prints one line per commit.'
-      ], [['--oneline', 'one line per commit']], [['git log --oneline', 'compact history']], ['log']),
-      git('git branch', 'git branch', [
-        'Prints the branch this repository is on. The shell\u2019s git does not create branches; make and switch them from the MoundHub page.'
-      ], [], [['git branch', 'the current branch']], ['branch']),
-      git('git remote', 'git remote [-v] | git remote add origin <moundhub-url>', [
-        'Shows the MoundHub remotes, or sets origin to a https://moundhub.com repository URL. External hosts are refused.'
-      ], [['-v', 'show the MoundHub URL'], ['add origin <url>', 'point origin at a MoundHub repository']],
-        [['git remote -v', 'the MoundHub remote and its URL'], ['git remote add origin https://moundhub.com/moundshroud/app.git', 'point origin at MoundHub']], ['remote']),
-      git('git diff', 'git diff', [
-        'Shows a unified diff of what changed since the newest commit (or of the staged files when something is staged).'
-      ], [], [['git diff', 'the pending change as a diff']], ['diff']),
-      git('git show', 'git show', [
-        'Prints the newest commit: its id, author, message and the files it changed.'
-      ], [], [['git show', 'the newest commit']], ['show']),
-      git('git restore', 'git restore --staged [path]', [
-        'Unstages files, with or without naming them. Without --staged it says that commits are already saved on MoundHub.'
-      ], [['--staged', 'unstage the named files (or everything)']], [['git restore --staged web/js/core.js', 'unstage one file']], ['restore']),
-      git('git reset', 'git reset [--staged] [path]', [
-        'With --staged it unstages files. Without it, the shell explains that commits are already saved on MoundHub.'
-      ], [['--staged', 'unstage files']], [['git reset --staged', 'unstage everything']], ['reset']),
-      harness('/help', '/help', 'Lists every mcode harness command, with what each one does.', [['/help', 'the harness command list']], ['help', '?']),
-      harness('/chat', '/chat <question>', 'Talks to the local model and runs nothing. In this shell it also searches the app\u2019s own files (read-only) before it answers and names the path it found.', [['/chat where is the terminal help built?', 'a question about this app or bash']]),
-      harness('/code', '/code [task]', 'The agent in this shell. A plain line is a normal message: it answers and waits. Point it at something (a file to fix, a target to work) and it plans, runs one command at a time against this app\u2019s files and the simulated breach range, and gets each command\u2019s real output back. It can only change the app and the in-page simulation, never the rest of the PC.', [['/code add a keyboard shortcut for the shell', 'a task mcode carries out here'], ['/code work the breach range and list the vulnerabilities you find', 'a simulated engagement on an offline page']]),
-      harness('/swarm', '/swarm [run|add|set|roles|help]', 'Runs several local agents at once, one per role, each with its own model. /swarm help explains the rest.', [['/swarm', 'open the swarm']]),
-      harness('/model', '/model [name|number]', 'Lists the local models or chooses the one the harness uses.', [['/model', 'choose a model']], ['/models']),
-      harness('/tool', '/tool', 'Makes or tests a text tool that /code can use.', [['/tool', 'open the tool maker']]),
-      harness('/rule', '/rule', 'Saves reply preferences for /chat and /code.', [['/rule', 'open the reply rules']]),
-      harness('/autonomy', '/autonomy careful|normal|auto', 'How much the harness asks before running a command: careful asks every time, normal waits between steps, auto never pauses.', [['/autonomy careful', 'ask before each command']], ['/strict', '/trust']),
-      harness('/think', '/think on|off', 'Shows or hides the short summary the harness prints before each step.', [['/think off', 'hide the step summaries']], ['/thoughts']),
-      harness('/whip', '/whip [on|off]', 'OpenWhip: the pointer becomes a whip; crack it over the reply to hurry mcode along. Ctrl+C puts it away.', [['/whip on', 'take out the whip']]),
-      harness('/find', '/find <text>', 'Searches this shell\u2019s recent output.', [['/find terminal', 'find a word in the recent output']]),
-      harness('/scan', '/scan', 'Lists the AI models this PC can run.', [['/scan', 'what this PC can run']]),
-      harness('/theme', '/theme [name]', 'Prompt colours: aurora, ember, ocean, forest, candy, mono, matrix, plain.', [['/theme ocean', 'switch the prompt colour']]),
-      harness('/color', '/color accent #rrggbb', 'Sets one prompt colour, as a hex value.', [['/color accent #7fd1ff', 'set the accent colour']], ['/colour']),
-      harness('/stats', '/stats', 'Replies, /code runs, steps, commands and answers in this session.', [['/stats', 'this session so far']], ['/usage', '/about']),
-      harness('/new', '/new', 'Starts a fresh conversation and stops anything running.', [['/new', 'start again']]),
-      harness('/stop', '/stop', 'Stops the running turn. Ctrl+C does the same.', [['/stop', 'stop the turn']]),
-      harness('/submit', '/submit', 'Submits the harness\u2019s last answer, but only when the puzzle confirms it.', [['/submit', 'submit the last answer']]),
-      harness('/plan', '/plan', 'Prints the current objective and where to start.', [['/plan', 'what mcode is working on']]),
-      harness('/dir', '/dir', 'Says where the harness works: this app\u2019s files, mounted at ~/app.', [['/dir', 'where it works']]),
-      harness('/reach', '/reach', 'Says what the harness can reach: only this shell and its files. The rest of the PC is not visible here.', [['/reach', 'what it can reach']]),
-      harness('/net', '/net', 'Says whether anything can go online: nothing can. Commands are simulated and the model runs on this PC.', [['/net', 'the network rules']], ['/web']),
-      harness('/exit', '/exit', 'Leaves the mcode harness and returns to the plain moundshell prompt. /bye and /quit do the same.', [['/exit', 'back to the shell'], ['/bye', 'the same thing']], ['/quit', '/bye']),
-      harness('mcode', 'mcode [question]', 'Hands the rest of the line to the mcode harness, the same as typing /code.', [['mcode where is the help built?', 'ask the harness']]),
-      harness('logout', 'logout', 'Closes the moundshell, the same as exit.', [['logout', 'close the shell']], ['exit'], true),
-      own('browser', 'browser [list|tabs|sites [q]|virus]', 'Lists every offline library and every website in the Cyber Desktop browser — MoundHub, Moundshroud Search, and all generated fake-internet websites. `browser sites` searches them all; `browser virus` explains how to scan a site for a simulated pop-up trap (no site is tagged); `browser tabs` shows open tabs.',
-        [['browser', 'libraries and Cyber Desktop sites'], ['browser sites bank', 'search generated sites'], ['browser virus', 'how to scan a site yourself'], ['browser dark', 'the Fake Dark Web: every onion hidden service'], ['browser tabs', 'pages open right now']], ['browser list']),
-      own('browser read', 'browser read <n|slug|host|url|current>', 'Reads any imported page or any Cyber Desktop browser website (MoundHub, search.moundshroud.example, and any path like /.env or /robots.txt).',
-        [['browser read 1', 'read your newest imported library'], ['browser read current', 'read the website currently open'], ['browser read virus 1', 'read a site picked at random']], ['browser cat']),
-      own('browser source', 'browser source <n|slug|host|url|current>', 'Prints the raw HTML, JSON or script source of any imported library or any Cyber Desktop browser website.',
-        [['browser source 1', 'the HTML as stored'], ['browser source virus 1', 'inspect a random site’s HTML source']], ['browser src']),
-      own('browser open', 'browser open <n|slug|host|url|current>', 'Opens any library or Cyber Desktop website in the Browser (creating any new domain on demand, just like the address bar).',
-        [['browser open 1', 'show it in the Browser'], ['browser open moundhub.com', 'open MoundHub'], ['browser open virus 1', 'open a random site']], ['browser go']),
-      own('difficulty', 'difficulty [site|current|dark|gov|all]', 'How hard a site is to work, read off what the site actually is rather than a table of numbers. `difficulty <host|name|url>` rates one site; with no argument it rates whatever the Browser has open. Onions, government portals and leak archives are rated too, and the government portals sit at the far end of the scale — a staff-only portal with no upload, a pinned signing key and a filter in front is not a market with a cart. The rating explains itself: each line is a fact about the site (escrow and a cart, a user table to enumerate, a shoddy build that prints its own errors) rather than a made-up score.',
-        [['difficulty cai-intel.onion', 'how hard the CAI portal is, and why'], ['difficulty', 'rate the page open in the Browser'], ['difficulty dark', 'every onion, hardest first'], ['difficulty gov', 'the nine government and police portals'], ['difficulty all', 'every site in the fake internet, hardest first'], ['difficulty nightfall', 'rate a site by name']]),
-      own('tor', 'tor [on|off|circuit|newid|status|sites [q]|gov|wiki|more|check <host>|open <host>]', 'Tor from the moundshell. `tor` on its own prints the circuit: the guard, the middle relay and the exit, each with its own country and address, plus the public address this PC appears to have. `tor on` builds a circuit, `tor circuit` keeps your identity and swaps the three relays, `tor newid` swaps the circuit and drops everything the pages were holding about you. With Tor on, `.onion` addresses resolve: `curl <host>.onion` returns the page, `ip a` shows the socks proxy, and a public-IP lookup answers with the exit relay. With Tor off, an .onion has no route, exactly as on a real machine. `tor sites` searches every hidden service, `tor gov` lists the government and police portals, `tor more` mints a fresh page of services.',
-        [['tor', 'the three relays and the exit address'], ['tor on', 'build a circuit'], ['tor newid', 'a new circuit with no shared history'], ['tor gov', 'the government and police onion portals'], ['tor wiki', 'open The Hidden Wiki and its directory'], ['tor sites bank', 'search the hidden services'], ['tor open cai-intel.onion', 'open a portal in the Browser'], ['tor check nightfall-market.onion', 'does an address answer, and through which exit'], ['tor more', 'another page of services']], ['onion', 'circuit']),
-      own('vpn', 'vpn [on [cc]|off|list|connect <provider|cc>|status]', 'A fake VPN for the Browser and this shell. `vpn` prints the state; `vpn on` routes this PC through a provider’s exit, `vpn on SE` picks a country, `vpn list` shows the invented providers, `vpn connect gullvad` chooses one. With the VPN on, `ip a` grows a tun0 interface, a public-IP lookup answers with the VPN exit, and the Browser shows the provider and country in its toolbar. It composes with Tor: the VPN wraps the circuit, so the exit relay sees the VPN address rather than your own. Nothing is tunnelled — it is one object in this page.',
-        [['vpn', 'is the tunnel up, and where does it come out'], ['vpn on', 'connect through the default provider'], ['vpn on CH', 'connect through a Swiss exit'], ['vpn list', 'every invented provider'], ['vpn off', 'back to this PC\u2019s own address']], ['tunnel']),
-      own('virus', 'virus [status|list|scan <site|current>|clean]', 'Cyber Desktop anti-malware from moundshell: check if fake pop-ups are active, explain why no site is pre-labelled, inspect any website for a simulated trap payload, or clean active fake pop-ups off the desktop. Finding a trap is the user’s job: `virus scan`, nikto, whatweb and gobuster are the detector.',
-        [['virus status', 'desktop infection status'], ['virus list', 'why there is no list of infected sites'], ['virus scan current', 'scan the open browser website'], ['virus clean', 'remove active fake pop-ups']], ['antivirus', 'av', 'malware']),
-      own('pentest', 'pentest [on|off]', 'Switches the moundshell user between kali@pentest and moundshroud@moundshroud. The Pentest user only exists while the Cyber Desktop\u2019s VM is running: with the VM off the shell stays moundshroud@moundshroud, and turning the VM on does not change an open shell — restart it (\u27f2 Restart) and the new session signs in as kali@pentest. Plain `pentest` toggles.',
-        [['pentest', 'switch to kali@pentest (or back)'], ['pentest off', 'always go back to moundshroud@moundshroud']]),
-      own('leaked', 'leaked <host|web|virus|current>', 'Prints the user table every fake website leaks at /dump/users.csv: account id, e-mail, name, role, city, the IP the account signed in from, and the plain-text password the site stored. The same table is served at https://<host>/dump/users.csv, /dump/users.json and /dump/site.sql. Those IPs are machines: nmap finds them and ssh logs into them.',
-        [['leaked bank', 'the user table of a random fake bank'], ['leaked current', 'the site open in the Browser']]),
-      own('ssh', 'ssh [user@]<leaked ip> [password]', 'Opens a simulated session on the PC behind an IP from a leaked user table. It asks for the password that the site leaked; once in, the prompt becomes user@hostname and ls, cd, cat, head, tail, grep, find, wc, whoami, id, ps, env, ip a, ss, sudo -l all work on that PC\u2019s own files (documents, contracts, payroll, credentials, bank and medical notes). exit drops the session. Nothing is contacted: the machine is an object in this page.',
-        [['nmap 10.14.200.20', 'find the machine behind a leaked IP'], ['ssh marcus.whitfield@10.14.200.20', 'log in with the leaked password'], ['exit', 'leave the remote PC']], ['remote']),
-      own('breach', 'breach [n|slug|host|web [n]|virus [n]|current] | breach end', 'Starts a simulated security engagement against ANY website in the Cyber Desktop browser (generated sites, custom domains, MoundHub, Moundshroud Search) or any offline library, using the Pentest range: nmap, whatweb, gobuster, curl, sqlmap, a webshell and root. Everything is invented and lives inside the page.',
-        [['breach', 'target your current site or library'], ['breach web 3', 'target a fake-internet site'], ['breach virus 1', 'target a site picked at random'], ['breach current', 'target the open browser site'], ['breach end', 'leave the range']], ['breach range']),
-      own('solve', 'solve [FLAG{...}]', 'Submits a FLAG found on the fake internet and pays the Cyber Desktop practice bank once for it. Every generated website prints its flag on its staff dashboard, every bundled Browser library shows its flag in the library bar, and every Open Range PC prints its flag on its own staff page. `solve` on its own shows where the flags are and how many have been submitted.',
-        [['solve FLAG{...}', 'bank a flag you found'], ['solve', 'where flags are, and your progress']], ['flag', 'flags', 'submit']),
-      own('range', 'range [page]', 'Lists the Moundshroud Open Range — an endless index of invented PCs at https://range.moundshroud.lab in the Browser. Each PC has its own address, operating system, role, open ports and difficulty; `breach <ip>` or `breach <pc host>` starts the simulated engagement against it, and owning it pays the practice bank.',
-        [['range', 'the first page of practice PCs'], ['range 4', 'a later page — the range never runs out'], ['breach 10.66.1.2', 'start an engagement on a range PC']]),
-      own('paths', 'paths [host|url|web|virus|current]', 'Prints the checklist a tester runs on a website — robots.txt, the .env, /login, the hidden staff folder, the backup archive, the APIs and injection probes — as ready-to-type addresses for ANY Cyber Desktop browser website.',
-        [['paths', 'the checklist every tester runs'], ['paths web', 'addresses for a random fake site'], ['paths virus', 'addresses for a random site'], ['paths current', 'addresses for the open browser website']], ['wordlist', 'pathlist']),
-      own('targets', 'targets [query|virus|all]', 'Lists everything a breach or recon command can be pointed at: the currently open browser website, offline pages, MoundHub, Moundshroud Search, and every generated Cyber Desktop website with its simulated IP. No site is tagged as infected — scan it.',
-        [['targets', 'what can be targeted right now'], ['targets virus', 'why there is no list of infected sites'], ['targets bank', 'filter websites by keyword']]),
-      own('walkthrough', 'guide [list|next|<n>|intro|off]', 'An extremely detailed, step-by-step walkthrough of breaching one of your own offline pages in the breach range: scope and the rules of engagement, reconnaissance, path discovery, SQL injection, the staff session, IDOR, then the deeper floors\u2019 path traversal, leaked backup, SSRF and command injection, then upload to a webshell, the shell, privilege escalation, root and the report. Each step prints the exact command for the target in front of you, what you should see, why it works and how a defender fixes it. The range ticks each objective for real, so guide next cannot be skipped by reading ahead.',
-        [['guide', 'turn it on and start at step 1'], ['guide next', 'move on once the range ticks the step'], ['guide list', 'the whole ladder and what is done']], ['walk', 'tutorial']),
-      /* the app itself, Juice Shop and the Toolkit, all driven from this shell */
-      own('app', 'app [tabs|open|theme|status|note|ask|search|settings|toast|play|stop]', 'Drives Moundshroud from the shell: switch tabs, change the theme, write a note, ask Chat, search the offline libraries, open Settings, show a message, open a game, stop what is running. Every action goes through the same objects the app’s own buttons use.',
-        [['app', 'where the app is, and every tab'], ['app open cyber', 'switch to the Cyber tab'], ['app theme paper', 'change the theme']], ['moundshroud', 'shroud']),
-      own('app open', 'app open <tab>', 'Switches Moundshroud to that tab: home, chat, web, lib, files, notes, study, lang, studio, sky, lab, timeline, tools, cyber, play, settings and the rest. The tab can be named by its id or its label; a prefix is enough.',
-        [['app open lib', 'open the Library'], ['app open chat', 'open Chat']]),
-      own('juice', 'juice [status|start|stop|open|guide [n]]', 'OWASP Juice Shop, the deliberately vulnerable shop that runs on this PC, driven from the shell: start it, stop it, open it in the Browser, and read the walkthrough for the site itself (hidden score board, SQL-injection login, reflected XSS, IDOR on baskets, path traversal, and what a JWT really trusts).',
-        [['juice start', 'boot the shop'], ['juice pentest', 'attack it from here and read the report'], ['juice guide', 'the site’s own walkthrough'], ['juice open', 'show it in the Browser']], ['juiceshop']),
-      own('tools', 'tools [<name> <args…>]', 'Lists every tool in Cyber › Toolkit and runs any of them with the same code: dns, whois, portscan, headers, hashcrack, mynetwork, connections and the rest. Only systems you own or have written permission to test.',
-        [['tools', 'every tool and its arguments'], ['tools dns example.com', 'run one tool'], ['tools portscan localhost', 'the usual ports on your own PC']], ['tool', 'toolkit']),
-      own('secrets', 'secrets [path]', 'Scans a folder or file inside Moundshroud for API keys, tokens and private keys — the families the awesome-secret-scanning tools look for, plus high-entropy strings — and masks every hit so nothing secret is printed in full.',
-        [['secrets web/js', 'scan the app’s own scripts'], ['secrets', 'scan the whole project']], ['scan-secrets']),
-      own('strings', 'strings <file> [min]', 'Prints the readable text inside any file on the app’s disk: version banners, paths, URLs and leftover build secrets in a binary, picture or archive.',
-        [['strings web/moundshroud.ico', 'what is inside the icon']]),
-      own('hashdir', 'hashdir [path]', 'Prints a SHA-256 checksum for every file in a folder — the manifest that proves nothing changed, the way sha256sum -c works.',
-        [['hashdir web/js', 'a manifest of the app’s scripts']], ['checksums']),
-      own('rg', 'rg <pattern> [dir]', 'Ripgrep, the fast search tool Moundshroud ships, over the app’s files. Same engine as the toolbar search in Edit the app.',
-        [['rg terminal web/js', 'every line that mentions terminal']], ['ripgrep']),
-      own('fd', 'fd [pattern] [dir]', 'fd, the fast file finder the app ships: names matching a pattern, a directory at a time.',
-        [['fd cyber web/js', 'files with cyber in the name']]),
-      own('jq', 'jq <filter> <file>', 'jq, the JSON processor the app ships, on any JSON file in this shell. It prints the result and changes nothing.',
-        [['jq .name web/phone-manifest.json', 'one field from a manifest']]),
-      own('sd', 'sd <find> <replace> <file>', 'sd, the search-and-replace tool the app ships. It shows what the file would become and writes nothing — redirect it yourself if you want the text saved.',
-        [['sd colour color web/js/themes.js', 'preview a rename']])
+        ['branch | remote -v | diff | show', 'the branch, the remote, pending diffs, and the newest commit'],
+        ['restore --staged | reset --staged', 'unstage files']
+      ], [['git help', 'the short list of git commands in this shell'], ['git status', 'check staged, modified, and untracked files']], ['git help', 'git --help']),
+      git('git init', 'git init [name]', ['Makes a new repository for this app and records it on MoundHub. Starts on branch main with no commits yet.'], [['[name]', 'optional repository name']], [['git init my-project', 'create a repository called my-project']], ['init']),
+      git('git status', 'git status', ['Shows what has changed since the newest commit: files you staged, files that changed, and files this shell created.'], [], [['git status', 'staged, changed and new files']], ['status']),
+      git('git add', 'git add -A | git add <path>', ['Stages changes so the next commit records them. git add -A stages everything this shell changed; git add web/js/core.js stages one file.'], [['-A', 'stage every change this shell made'], ['--all', 'the same as -A'], ['<path>', 'stage one file or folder']], [['git add -A', 'stage everything this shell changed'], ['git add web/js/core.js', 'stage one file']], ['add']),
+      git('git commit', 'git commit -m "message"', ['Saves the staged changes as a commit on MoundHub. -m sets the message; -a stages tracked changes first.'], [['-m "message"', 'the commit message'], ['-a', 'stage tracked changes first'], ['--allow-empty', 'permitted when nothing changed']], [['git commit -m "first commit"', 'save a first commit'], ['git commit -am "fix the header"', 'stage and commit in one step']], ['commit']),
+      git('git push', 'git push [origin]', ['Pushes the newest commit strictly to MoundHub (https://moundhub.com) in the app’s browser. External git hosts are blocked in App-only mode.'], [['origin', 'the MoundHub remote (https://moundhub.com/moundshroud/<repo>.git)']], [['git push', 'push the newest commit to MoundHub']], ['push']),
+      git('git log', 'git log [--oneline]', ['Lists commits, newest first. --oneline prints one compact line per commit.'], [['--oneline', 'one line per commit']], [['git log --oneline', 'compact history']], ['log']),
+      git('git branch', 'git branch', ['Prints the branch this repository is on.'], [], [['git branch', 'the current branch']], ['branch']),
+      git('git remote', 'git remote [-v] | git remote add origin <moundhub-url>', ['Shows the MoundHub remotes, or sets origin to a https://moundhub.com repository URL.'], [['-v', 'show the MoundHub URL'], ['add origin <url>', 'point origin at a MoundHub repository']], [['git remote -v', 'the MoundHub remote and its URL'], ['git remote add origin https://moundhub.com/moundshroud/app.git', 'point origin at MoundHub']], ['remote']),
+      git('git diff', 'git diff', ['Shows a unified diff of what changed since the newest commit (or of the staged files when something is staged).'], [], [['git diff', 'the pending change as a diff']], ['diff']),
+      git('git show', 'git show', ['Prints the newest commit: its id, author, message and the files it changed.'], [], [['git show', 'the newest commit']], ['show']),
+      git('git restore', 'git restore --staged [path]', ['Unstages files, with or without naming them.'], [['--staged', 'unstage the named files (or everything)']], [['git restore --staged web/js/core.js', 'unstage one file']], ['restore']),
+      git('git reset', 'git reset [--staged] [path]', ['With --staged it unstages files.'], [['--staged', 'unstage files']], [['git reset --staged', 'unstage everything']], ['reset']),
+
+      /* ---- mcode harness ---- */
+      harness('/help', '/help', 'Lists every mcode harness command, with what each one does.', [], [['/help', 'the harness command list']], ['?']),
+      harness('/chat', '/chat <question>', 'Talks to the local model, and it may look before it answers: it searches the app’s own files (read-only) and can run read-only commands here (ls, cat, grep, find, git status, nmap, status, hint …). It never writes, builds, installs or deletes anything — /code is for work that changes something.', [['<question>', 'any question about the app, shell commands, or active breach range']], [['/chat where is the terminal help built?', 'a question about this app or shell']]),
+      harness('/code', '/code [task]', 'The agent in this shell. Point it at a file to fix or a target to work and it plans, runs one command at a time against this shell’s files or the breach range, and inspects each command’s real output.', [['[task]', 'coding, debugging, or breach task for mcode to carry out']], [['/code add a keyboard shortcut for the shell', 'a task mcode carries out here'], ['/code work the breach range and list the vulnerabilities you find', 'a simulated engagement on an offline page']]),
+      harness('/swarm', '/swarm [run|add|set|roles|help]', 'Runs several local agents at once, one per role, each with its own model. /swarm help explains every subcommand.', [['run <task>', 'start the multi-agent swarm on a task'], ['add <role>', 'add a worker role'], ['set <role> <model>', 'assign a local model to a role'], ['roles', 'list configured swarm roles'], ['help', 'full swarm usage']], [['/swarm', 'open the swarm'], ['/swarm roles', 'list worker roles']]),
+      harness('/model', '/model [name|number]', 'Lists installed local AI models or selects the one mcode uses.', [['[name|number]', 'pick a model by name or list number']], [['/model', 'list and choose a model']], ['/models']),
+      harness('/tool', '/tool', 'Creates, lists, or tests reusable text tools that /code can invoke.', [], [['/tool', 'open the tool maker']]),
+      harness('/rule', '/rule', 'Saves persistent reply and coding rules for /chat and /code.', [], [['/rule', 'open the reply rules']]),
+      harness('/autonomy', '/autonomy careful|normal|auto', 'Controls how often mcode pauses before executing commands.', [['careful', 'ask confirmation before every command'], ['normal', 'pause between multi-step actions'], ['auto', 'run without pausing']], [['/autonomy careful', 'ask before each command'], ['/autonomy auto', 'run autonomously']], ['/strict', '/trust']),
+      harness('/think', '/think on|off', 'Shows or hides mcode’s short reasoning summary before each step.', [['on', 'show reasoning summaries'], ['off', 'hide reasoning summaries']], [['/think off', 'hide the step summaries']], ['/thoughts']),
+      harness('/whip', '/whip [on|off]', 'OpenWhip: turns the pointer into a whip you can crack over the reply to nudge mcode. Ctrl+C puts it away.', [['on', 'enable OpenWhip'], ['off', 'disable OpenWhip']], [['/whip on', 'take out the whip']]),
+      harness('/find', '/find <text>', 'Searches this shell’s recent transcript output.', [['<text>', 'word or phrase to locate in scrollback']], [['/find terminal', 'find a word in the recent output']]),
+      harness('/scan', '/scan', 'Lists the local AI models this PC’s hardware can run.', [], [['/scan', 'what this PC can run']]),
+      harness('/theme', '/theme [name]', 'Sets the prompt color theme.', [['aurora|ember|ocean|forest|candy|mono|matrix|plain', 'built-in palette name']], [['/theme ocean', 'switch the prompt colour']]),
+      harness('/color', '/color accent #rrggbb', 'Sets one prompt colour as a hex value.', [['accent #rrggbb', 'hex colour code']], [['/color accent #7fd1ff', 'set the accent colour']], ['/colour']),
+      harness('/stats', '/stats', 'Shows replies, /code runs, steps, commands, and answers in this session.', [], [['/stats', 'this session so far']], ['/usage', '/about']),
+      harness('/new', '/new', 'Starts a fresh mcode conversation and stops anything running.', [], [['/new', 'start again']]),
+      harness('/stop', '/stop', 'Stops the running AI turn. Ctrl+C does the same.', [], [['/stop', 'stop the turn']]),
+      harness('/submit', '/submit', 'Submits mcode’s last verified puzzle answer.', [], [['/submit', 'submit the last answer']]),
+      harness('/plan', '/plan', 'Prints mcode’s current objective and starting plan.', [], [['/plan', 'what mcode is working on']]),
+      harness('/dir', '/dir', 'Shows where mcode is currently working (~/app in App-only mode or PC cwd in Whole-PC mode).', [], [['/dir', 'where it works']]),
+      harness('/reach', '/reach', 'Reports what mcode can reach in the current scope mode.', [], [['/reach', 'what it can reach']]),
+      harness('/net', '/net', 'Explains the offline network rules for mcode.', [], [['/net', 'the network rules']], ['/web']),
+      harness('/exit', '/exit', 'Leaves the mcode harness and returns to the active shell prompt.', [], [['/exit', 'back to the shell'], ['/bye', 'the same thing']], ['/quit', '/bye']),
+      harness('mcode', 'mcode [question]', 'Opens the mcode harness or passes a question straight to /code.', [['[question]', 'optional immediate prompt']], [['mcode where is the help built?', 'ask the harness']]),
+      harness('logout', 'logout', 'Closes the moundshell (or exits an active breach/remote session first), the same as exit.', [], [['logout', 'close the shell']], ['exit'], true),
+
+      /* ---- Languages in MoundShell ---- */
+      lang('langs', 'langs', 'Lists every programming language and database engine MoundShell runs directly from the prompt (Python 3, Node.js, SQLite3, Scheme, Prolog, Forth, BASIC, Brainfuck).', [], [['langs', 'list every supported language and example']], ['languages']),
+      lang('python3', 'python3 [script.py | -c "code"]', 'Runs Python 3 scripts, one-liners (-c), or an interactive >>> REPL. In App-only mode it runs inside a sealed in-page interpreter over ~/app; in Whole-PC mode it runs your PC’s real Python.', [['-c "code"', 'run a one-line Python snippet'], ['script.py', 'run a Python file'], ['(no args)', 'start an interactive >>> Python REPL (exit() leaves it)']], [['python3 -c "print(sum(range(10)))"', 'run a Python one-liner'], ['python3', 'open interactive Python REPL']], ['python', 'py']),
+      lang('node', 'node [script.js | -e "code"]', 'Runs JavaScript with Node.js. Supports script files, -e one-liners, and pipes/redirections.', [['-e "code"', 'evaluate JavaScript inline'], ['-p "expr"', 'evaluate and print expression'], ['script.js', 'run a JS file']], [['node -e "console.log(6*7)"', 'run JavaScript inline'], ['node server.js', 'inspect or run a script']], ['nodejs']),
+      lang('sqlite3', 'sqlite3 [db] "SELECT ..."', 'Runs SQLite SQL queries directly from MoundShell (in-page SQL sandbox in App-only mode, real sqlite3 in Whole-PC mode).', [['"SQL"', 'execute a SQL query string']], [['sqlite3 "SELECT 1+1;"', 'run a quick SQL query']], ['sqlite']),
+
+      /* ---- Browser, Tor/VPN & Breach Range ---- */
+      own('browser', 'browser [list|tabs|sites [q]|dark|virus]', 'Lists every offline library and every website in the Cyber Desktop browser — MoundHub, Moundshroud Search, the Fake Dark Web, and all generated fake-internet websites.', [
+        ['list', 'list offline libraries and key Cyber Desktop sites'],
+        ['sites [query]', 'search generated fake-internet websites'],
+        ['dark', 'list Fake Dark Web .onion hidden services'],
+        ['tabs', 'show tabs currently open in the Browser'],
+        ['virus', 'explain how to scan a site for a simulated pop-up trap']
+      ], [['browser', 'libraries and Cyber Desktop sites'], ['browser sites bank', 'search generated sites'], ['browser dark', 'the Fake Dark Web: every onion hidden service'], ['browser tabs', 'pages open right now']], ['browser list']),
+      own('browser read', 'browser read <n|slug|host|url|current>', 'Reads any imported page or Cyber Desktop browser website (including paths like /.env or /robots.txt).', [
+        ['<n|slug|host|url>', 'site number, slug, domain, or full URL'],
+        ['current', 'read the website currently open in the Browser']
+      ], [['browser read 1', 'read your newest imported library'], ['browser read current', 'read the website currently open']], ['browser cat']),
+      own('browser source', 'browser source <n|slug|host|url|current>', 'Prints the raw HTML, JSON, or script source of any imported library or Cyber Desktop website.', [
+        ['<n|slug|host|url|current>', 'target site or current open tab']
+      ], [['browser source 1', 'the HTML as stored'], ['browser source current', 'raw HTML of the open tab']], ['browser src']),
+      own('browser open', 'browser open <n|slug|host|url|current>', 'Opens any library or Cyber Desktop website in the Browser (minting new domains on demand just like the address bar).', [
+        ['<n|slug|host|url|current>', 'target site to open in the Browser tab']
+      ], [['browser open 1', 'show it in the Browser'], ['browser open moundhub.com', 'open MoundHub']], ['browser go']),
+      own('difficulty', 'difficulty [site|current|dark|gov|all]', 'Rates how hard a fake-internet site is to breach, explaining each real security factor on that site.', [
+        ['<host|name|url>', 'rate one specific site'],
+        ['current', 'rate the page open in the Browser'],
+        ['dark', 'rank every .onion site hardest first'],
+        ['gov', 'rank the nine government and police portals'],
+        ['all', 'rank every fake-internet site hardest first']
+      ], [['difficulty cai-intel.onion', 'how hard the CAI portal is, and why'], ['difficulty', 'rate the page open in the Browser'], ['difficulty gov', 'the nine government and police portals']]),
+      own('tor', 'tor [on|off|circuit|newid|status|sites [q]|gov|wiki|more|check <host>|open <host>]', 'Controls the simulated Tor network for MoundShell and the Cyber Desktop Browser. With Tor on, .onion addresses resolve via curl, iwr, and Browser.', [
+        ['on / off', 'turn the Tor circuit on or off'],
+        ['status', 'print guard, middle, exit relays and apparent public IP'],
+        ['circuit', 'swap the three relays while keeping your session'],
+        ['newid', 'build a fresh circuit and drop site cookies/history'],
+        ['sites [q]', 'search .onion hidden services'],
+        ['gov', 'list government and police .onion portals'],
+        ['wiki', 'open The Hidden Wiki directory'],
+        ['check <host>', 'test whether an .onion host answers'],
+        ['open <host>', 'open an .onion host in the Browser'],
+        ['more', 'mint another page of .onion services']
+      ], [['tor', 'the three relays and exit address'], ['tor on', 'build a circuit'], ['tor newid', 'fresh circuit and clean identity'], ['tor gov', 'government and police onion portals'], ['tor sites bank', 'search hidden services']], ['onion', 'circuit']),
+      own('vpn', 'vpn [on [cc]|off|list|connect <provider|cc>|status]', 'Controls the simulated VPN tunnel for MoundShell and the Browser. Composes with Tor and adds a tun0 interface in `ip a`.', [
+        ['on [CC]', 'connect VPN (optionally choosing a 2-letter country code like SE, CH, JP)'],
+        ['off', 'disconnect the VPN tunnel'],
+        ['list', 'list available simulated VPN providers and countries'],
+        ['connect <provider|cc>', 'connect to a named provider or country'],
+        ['status', 'show current VPN state and exit address']
+      ], [['vpn', 'show tunnel state'], ['vpn on', 'connect default provider'], ['vpn on CH', 'connect through a Swiss exit'], ['vpn list', 'every provider'], ['vpn off', 'disconnect']], ['tunnel']),
+      own('virus', 'virus [status|list|scan <site|current>|clean]', 'Cyber Desktop anti-malware from MoundShell: inspect any website for simulated pop-up traps or clean active fake pop-ups off the desktop.', [
+        ['status', 'show whether fake pop-ups are currently active'],
+        ['scan <site|current>', 'scan a website for simulated trap payloads'],
+        ['clean', 'remove active fake pop-ups from the Cyber Desktop'],
+        ['list', 'explain why sites are not pre-labelled']
+      ], [['virus status', 'desktop infection status'], ['virus scan current', 'scan the open browser website'], ['virus clean', 'remove active fake pop-ups']], ['antivirus', 'av', 'malware']),
+      own('pentest', 'pentest [on|off]', 'Switches MoundShell identity between moundshroud@moundshroud and kali@pentest (requires Cyber Desktop VM running).', [
+        ['on', 'switch to kali@pentest (Cyber VM must be running)'],
+        ['off', 'return to moundshroud@moundshroud'],
+        ['(no args)', 'toggle between users']
+      ], [['pentest', 'toggle kali@pentest'], ['pentest off', 'return to moundshroud@moundshroud']]),
+      own('leaked', 'leaked <host|web|virus|current>', 'Prints the user credential table leaked at /dump/users.csv on any fake-internet site (account, email, role, city, IP, password).', [
+        ['<host>', 'domain or site name'],
+        ['current', 'the site open in the Browser'],
+        ['web', 'pick a random fake-internet site']
+      ], [['leaked bank', 'user table of a fake bank'], ['leaked current', 'the site open in the Browser']], ['userdump', 'siteusers']),
+      own('ssh', 'ssh [user@]<leaked ip> [password]', 'Opens a simulated session on the PC behind an IP from a leaked user table (or real SSH in Whole-PC mode).', [
+        ['[user@]<ip>', 'target host or leaked IP address'],
+        ['-p <port>', 'specify SSH port'],
+        ['exit', 'leave the remote PC and return to MoundShell']
+      ], [['nmap 10.14.200.20', 'find the machine behind a leaked IP'], ['ssh marcus.whitfield@10.14.200.20', 'log in with the leaked password'], ['exit', 'leave the remote PC']], ['remote']),
+      own('breach', 'breach [n|slug|host|web [n]|virus [n]|current] | breach end', 'Starts a simulated security engagement against any Cyber Desktop website or offline library with nmap, whatweb, gobuster, curl, sqlmap, webshell, and root escalation.', [
+        ['<n|slug|host>', 'target a specific library or website'],
+        ['current', 'target the site currently open in the Browser'],
+        ['web [n]', 'target a generated fake-internet site'],
+        ['end', 'leave the active breach range']
+      ], [['breach', 'target your current site or library'], ['breach web 3', 'target a fake-internet site'], ['breach current', 'target the open browser site'], ['breach end', 'leave the range']], ['breach range']),
+      own('solve', 'solve [FLAG{...}]', 'Submits a FLAG{...} found on the fake internet, Browser library, or Open Range PC to earn practice bank credit.', [
+        ['FLAG{...}', 'flag token to verify and bank'],
+        ['(no args)', 'show where flags live and your solved count']
+      ], [['solve FLAG{...}', 'bank a flag you found'], ['solve', 'where flags are, and your progress']], ['flag', 'flags', 'submit']),
+      own('range', 'range [page]', 'Lists the Moundshroud Open Range — an endless index of simulated PCs at https://range.moundshroud.lab with IPs, OS, open ports, and difficulty.', [
+        ['[page]', 'page number to browse (1, 2, 3, …)']
+      ], [['range', 'the first page of practice PCs'], ['range 4', 'a later page'], ['breach 10.66.1.2', 'start an engagement on a range PC']]),
+      own('paths', 'paths [host|url|web|virus|current]', 'Prints a web-tester path checklist (robots.txt, .env, /login, admin, backups, APIs) formatted as URLs for any Cyber Desktop site.', [
+        ['<host|url|current|web>', 'target site to generate probe URLs for']
+      ], [['paths', 'the checklist every tester runs'], ['paths current', 'addresses for the open browser website']], ['wordlist', 'pathlist']),
+      own('targets', 'targets [query|virus|all]', 'Lists every valid breach/recon target: open Browser site, offline libraries, MoundHub, Search, and generated Cyber Desktop sites with their IPs.', [
+        ['[query]', 'filter targets by keyword'],
+        ['all', 'show full target catalog']
+      ], [['targets', 'what can be targeted right now'], ['targets bank', 'filter websites by keyword']]),
+      own('walkthrough', 'guide [list|next|<n>|intro|off]', 'Step-by-step interactive breach walkthrough: scope, recon, path discovery, SQLi, IDOR, path traversal, SSRF, command injection, webshell, privesc, root, and report.', [
+        ['list', 'show the entire walkthrough ladder and completion checkmarks'],
+        ['next', 'advance to the next step after the current objective is ticked'],
+        ['<n>', 'jump to step number N'],
+        ['intro', 're-read the engagement introduction'],
+        ['off', 'turn off the guided walkthrough']
+      ], [['guide', 'turn on and start at step 1'], ['guide next', 'move on once the range ticks the step'], ['guide list', 'see the whole ladder']], ['walk', 'tutorial']),
+
+      /* ---- App Control, Juice Shop & Toolkit ---- */
+      own('app', 'app [tabs|open|theme|status|note|ask|search|settings|toast|play|stop]', 'Drives the entire Moundshroud app from MoundShell: switch tabs, change themes, save notes, ask Chat, search libraries, open Settings, or launch games.', [
+        ['tabs', 'list every tab id and label'],
+        ['open <tab>', 'switch to a tab (home, chat, web, lib, files, notes, cyber, play, settings, …)'],
+        ['theme <name>', 'switch the app UI theme'],
+        ['status', 'show current tab, theme, and running state'],
+        ['note <text>', 'append a note in the Notes tab'],
+        ['ask <question>', 'send a prompt to the Chat tab'],
+        ['search <query>', 'search offline libraries'],
+        ['play <game>', 'open a game in the Games tab'],
+        ['stop', 'stop active streaming/tasks']
+      ], [['app', 'where the app is, and every tab'], ['app open cyber', 'switch to the Cyber tab'], ['app theme paper', 'change the theme']], ['moundshroud', 'shroud'], 'App control & Toolkit'),
+      own('app open', 'app open <tab>', 'Switches Moundshroud to any tab by id, label, or prefix.', [
+        ['<tab>', 'home, chat, web, lib, files, notes, study, lang, studio, sky, lab, timeline, tools, cyber, play, settings']
+      ], [['app open lib', 'open the Library'], ['app open chat', 'open Chat']], [], 'App control & Toolkit'),
+      own('juice', 'juice [status|start|stop|open|pentest|guide [n]]', 'Controls OWASP Juice Shop on this PC from MoundShell: start/stop it, open it in the Browser, run a local pentest check, or follow the built-in walkthrough.', [
+        ['status', 'check whether Juice Shop is running'],
+        ['start / stop', 'boot or stop Juice Shop locally'],
+        ['open', 'open Juice Shop in the Browser'],
+        ['pentest', 'run the guided security audit against local Juice Shop'],
+        ['guide [n]', 'read the Juice Shop vulnerability walkthrough']
+      ], [['juice start', 'boot the shop'], ['juice pentest', 'audit it from here'], ['juice guide', 'open the walkthrough'], ['juice open', 'show it in the Browser']], ['juiceshop'], 'App control & Toolkit'),
+      own('tools', 'tools [<name> <args…>]', 'Lists and runs every tool from Cyber › Toolkit directly from MoundShell (dns, whois, portscan, headers, hashcrack, mynetwork, connections, etc.).', [
+        ['(no args)', 'list every Toolkit tool and its syntax'],
+        ['dns <domain>', 'DNS record lookup'],
+        ['whois <domain>', 'domain registration lookup'],
+        ['portscan <host>', 'TCP port check (only systems you own/have permission to test)'],
+        ['headers <url>', 'inspect HTTP security headers'],
+        ['mynetwork / connections', 'inspect local interfaces and active sockets']
+      ], [['tools', 'every tool and its arguments'], ['tools dns example.com', 'run DNS lookup'], ['tools portscan localhost', 'check local ports']], ['tool', 'toolkit'], 'App control & Toolkit'),
+      own('secrets', 'secrets [path]', 'Scans a folder or file inside Moundshroud for leaked API keys, tokens, private keys, and high-entropy secrets (values are masked).', [
+        ['[path]', 'optional folder or file to scan (default: whole project)']
+      ], [['secrets web/js', 'scan the app’s own scripts'], ['secrets', 'scan the whole project']], ['scan-secrets'], 'App control & Toolkit'),
+      own('strings', 'strings <file> [min]', 'Extracts printable ASCII text runs (default 4+ chars) from any file, binary, image, or archive.', [
+        ['<file>', 'file path to inspect'],
+        ['-n <min>', 'minimum run length (default 4)']
+      ], [['strings web/moundshroud.ico', 'readable strings inside the icon']], [], 'App control & Toolkit'),
+      own('hashdir', 'hashdir [path]', 'Computes a SHA-256 checksum manifest for every file in a folder.', [
+        ['[path]', 'folder to hash (default: current folder)']
+      ], [['hashdir web/js', 'SHA-256 manifest of the app’s scripts']], ['checksums'], 'App control & Toolkit'),
+      own('rg', 'rg <pattern> [dir]', 'Fast ripgrep text search across files.', [
+        ['<pattern>', 'text or regex pattern to match'],
+        ['[dir]', 'optional folder to restrict search']
+      ], [['rg terminal web/js', 'every line that mentions terminal']], ['ripgrep'], 'App control & Toolkit'),
+      own('fd', 'fd [pattern] [dir]', 'Fast file finder matching filenames across directories.', [
+        ['[pattern]', 'filename pattern'],
+        ['[dir]', 'starting folder']
+      ], [['fd cyber web/js', 'files with cyber in the name']], [], 'App control & Toolkit'),
+      own('jq', 'jq [-r] [-c] <filter> [file]', 'JSON processor: pretty-prints, filters fields (.a.b, .[0], .[], keys, length, select(...)), works on files or piped JSON.', [
+        ['-r', 'raw output without quotes around strings'],
+        ['-c', 'compact single-line JSON output'],
+        ['<filter>', 'jq filter such as ., .name, .items[].id, keys, length']
+      ], [['jq .name web/phone-manifest.json', 'extract one field'], ['echo \'{"a":1}\' | jq .a', 'filter piped JSON']], [], 'App control & Toolkit'),
+      own('sd', 'sd <find> <replace> <file>', 'Fast search-and-replace preview over a file (writes to stdout without modifying the file unless redirected).', [
+        ['<find>', 'pattern to find'],
+        ['<replace>', 'replacement text'],
+        ['<file>', 'target file']
+      ], [['sd colour color web/js/themes.js', 'preview a rename']], [], 'App control & Toolkit')
     ];
   }
 
+  /* The combined shell's manual: the pages of every shell this terminal can host, merged into one list. A command that
+     two shells share is listed once, with every shell that knows it under it, so the window really shows every command
+     available across all shells. Built once and kept — the manuals do not change while the app is running. */
+  let combinedPages = null;
+  function combinedCommandPages() {
+    if (combinedPages) return combinedPages;
+    const TP = window.TerminalPlayground;
+    const shells = TP && Array.isArray(TP.shells) ? TP.shells : [];
+    const wanted = id => ['bash', 'sh', 'zsh', 'cmd', 'powershell', 'pwsh'].includes(String(id || '').toLowerCase());
+    const byKey = new Map(), order = [];
+    for (const sh of shells) {
+      if (sh.range || !wanted(sh.id)) continue;
+      let idx = null;
+      try { idx = TP.manual && TP.manual.buildIndex ? TP.manual.buildIndex(sh) : null; } catch (e) { idx = null; }
+      for (const page of (idx && idx.pages) || []) {
+        const key = page && page.key;
+        if (!key) continue;
+        const hit = byKey.get(key);
+        if (hit) { if (!hit.shells.includes(sh.name)) hit.shells.push(sh.name); continue; }
+        const row = {
+          key, name: page.name, shells: [sh.name], chapter: page.chapter || 'Commands',
+          syntax: page.syntax || page.name, description: page.description || [], options: page.options || [],
+          examples: page.examples || [], aliases: page.aliases || [], runnable: page.runnable !== false
+        };
+        byKey.set(key, row);
+        order.push(row);
+      }
+    }
+    combinedPages = order.map(row => ({
+      name: row.name,
+      chapter: row.chapter,
+      syntax: row.syntax,
+      description: [].concat(row.description || []).concat(['Available in: ' + row.shells.join(', ') + '.']),
+      options: row.options,
+      examples: row.examples,
+      aliases: row.aliases,
+      runnable: row.runnable,
+      added: 'Every shell on one terminal: bash, POSIX sh, Zsh/macOS, Command Prompt and PowerShell, all against the same files.'
+    }));
+    return combinedPages;
+  }
+  function combinedShellBase() {
+    const meta = shellMeta();
+    return {
+      id: 'all', name: 'MoundShell (all shells)', group: 'This app', icon: meta.icon || '🌐', range: false,
+      about: 'Every command from every shell — bash, POSIX sh, Zsh/macOS, Command Prompt and PowerShell — on one terminal, against the same files.',
+      commands: []
+    };
+  }
   function manualShell() {
     const TP = window.TerminalPlayground;
-    const base = TP && Array.isArray(TP.shells) ? TP.shells.find(s => s.id === 'bash') : null;
+    const baseId = roomShellId();
+    const combined = baseId === 'all';
+    const base = combined ? null : (TP && Array.isArray(TP.shells) ? (TP.shells.find(s => s.id === baseId) || TP.shells.find(s => s.id === 'bash')) : null);
+    const meta = shellMeta();
     const overrides = {
-      /* the help window says which shell it belongs to: this one is the moundshell, not a sandbox */
-      modeName: 'moundshell',
-      /* the help window's dropdown needs a name for this shell that is not the sandbox bash it is built from */
+      /* the help window says which shell it belongs to: this one is the moundshell in its active shell type */
+      modeName: 'moundshell · ' + meta.name,
+      /* the help window's dropdown needs a name for this shell that is not the sandbox shell it is built from */
       helpId: 'moundshell',
-      extraCommands: moundshellCommands(),
-      playNote: 'Runs on a copy of the app files: reading, listing, writing and deleting all work here, and nothing typed can change the app or any real file on this computer.',
-      playHint: 'Type any command below and press Run. This playground works on a copy of the app, so try a delete or a redirect freely — nothing here can change the app or any real file.',
+      extraCommands: (combined ? combinedCommandPages() : []).concat(moundshellCommands()),
+      playNote: 'Runs ' + meta.name + ' on a copy of the app files: reading, listing, writing and deleting all work here, and nothing typed can change the app or any real file on this computer.',
+      playHint: 'Type any ' + meta.name + ' command below and press Run. This playground works on a copy of the app, so try a delete or a redirect freely — nothing here can change the app or any real file.',
       prompt: () => helpPrompt(),
       run: text => runHelp(text)
     };
+    if (combined) return Object.assign(combinedShellBase(), overrides);
     if (base) return Object.assign({}, base, overrides);
-    return Object.assign({ id: 'bash', name: 'Bash / Linux', group: 'Unix', icon: '🐧', range: false, about: 'bash against this app only' }, overrides);
+    return Object.assign({ id: baseId, name: meta.name, group: baseId === 'bash' ? 'Unix' : baseId === 'zsh' ? 'macOS' : 'Windows', icon: meta.icon || '🐧', range: false, about: meta.name + ' against this app' }, overrides);
   }
   /* Every help window lists the shells it can read: this app's own moundshell first, then the sandbox shells the
      playground lends. The window always opens on the shell it was opened from; the list only changes what you read. */
   function manualChoices() {
     const TP = window.TerminalPlayground;
     const shells = TP && Array.isArray(TP.shells) ? TP.shells : [];
-    return [{ key: 'moundshell', name: 'moundshell · this app', group: 'This app' }].concat(shells.map(shell => ({
+    return [{ key: 'moundshell', name: 'moundshell · ' + shellDisplayName(), group: 'This app' }].concat(shells.map(shell => ({
       key: shell.id, name: shell.name, group: shell.range ? 'Security ranges' : shell.group || 'Sandbox shells'
     })));
   }
@@ -4712,7 +6674,7 @@ ${state('')}`);
     const TP = window.TerminalPlayground;
     const shells = TP && Array.isArray(TP.shells) ? TP.shells : [];
     if (!helpShellObject) { try { helpShellObject = manualShell(); } catch (e) { helpShellObject = null; } }
-    return [{ key: 'moundshell', name: 'moundshell · this app', shell: helpShellObject }]
+    return [{ key: 'moundshell', name: 'moundshell · ' + shellDisplayName(), shell: helpShellObject }]
       .concat(shells.map(shell => ({ key: shell.id, name: shell.name, shell })))
       .filter(item => !!item.shell);
   }
@@ -4730,7 +6692,7 @@ ${state('')}`);
      shell's own `hint` and `guide` are the deliberate answers, and they stay in the shell where the learner asks for
      them. Sections are <details> so each one folds away instead of pushing the others off the page. */
   function targetGuidePage() {
-    if (!breach) return null;
+    if (!breach || targetHelpOff()) return null;
     let s = {};
     try { s = breach.snapshot ? (breach.snapshot() || {}) : {}; } catch (e) { s = {}; }
     const host = s.host || (breachItem && breachItem.host) || 'the target';
@@ -4755,7 +6717,7 @@ ${state('')}`);
     const leaks = Array.isArray(prof.leaks) ? prof.leaks : [];
     const DEFAULT_LOOK = 'A result that differs from what the target does for a request that should have succeeded — and any line you could quote as evidence in the report.';
     const LOOK = {
-      help: 'The one output worth skimming before you type anything: it lists what this floor can answer.',
+      help: 'The window itself: this page inside an engagement, the start page outside one, and a single command’s own page for help <command>.',
       status: 'The first objective without a tick. That is the one hint speaks about, and the one whose evidence you should be collecting.',
       targets: 'A host that is not the web app but still answers something: the gateway and the file server are in scope too.',
       libraries: 'A title that matches the page this engagement was started from; another library has different secrets.',
@@ -4821,7 +6783,12 @@ ${state('')}`);
       su: 'An authentication failure is information: the credential you tried does not belong to that account. Do not retry blindly.',
       echo: 'A file your account can write and whose owner runs it later. The write itself proves nothing; the schedule running it does.',
       exit: 'The prompt returning to the web range. If it does not, you are still inside the box session.',
-      logout: 'The prompt returning to the web range. If it does not, you are still inside the box session.'
+      logout: 'The prompt returning to the web range. If it does not, you are still inside the box session.',
+      sqlmap: 'A payload list and a dumped table, or the honest “does not appear to be injectable” when the target is parameterised. Its claim is a lead: reproduce the request by hand.',
+      lfi: 'A file from outside the folder the route should serve, and the exact path you quoted as evidence.',
+      backup: 'The entry list before the contents: configuration, keys and deploy notes are the finding.',
+      upload: 'The stored file executing, not merely saving. A saved upload is not a shell until the server runs it.',
+      git: 'A path answering with repository metadata instead of a page — history and source nobody meant to serve.'
     };
     const lookKey = value => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/)[0] || '';
     const lookFor = value => {
@@ -4833,6 +6800,8 @@ ${state('')}`);
       rows.map(row => '<tr><td><code>' + esc(row[0]) + '</code></td><td>' + esc(row[1]) + '</td><td>' + esc(row[2]) + '</td><td>' + esc(lookFor(row[0])) + '</td></tr>').join('') + '</tbody></table>';
     const swTable = rows => '<table class="tpg-switch-table"><thead><tr><th>Switch</th><th>What it changes</th><th>When it matters</th></tr></thead><tbody>' +
       rows.map(row => '<tr><td><code>' + esc(row[0]) + '</code></td><td>' + esc(row[1]) + '</td><td>' + esc(row[2]) + '</td></tr>').join('') + '</tbody></table>';
+    const table = (heads, rows) => '<table class="tpg-switch-table"><thead><tr>' + heads.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map(row => '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
     const sec = (title, lead, body) => '<details><summary><b>' + esc(title) + '</b>' +
       (lead ? ' <span class="small mute">' + esc(lead) + '</span>' : '') + '</summary>' +
       '<div style="padding:4px 0 12px">' + body + '</div></details>';
@@ -4948,9 +6917,10 @@ ${state('')}`);
         p('A command that succeeds quietly still tells you something: the exit status is the shell’s short answer, and an empty result is evidence too.')),
 
       sec('The range’s own commands', 'targeting, objectives, notes and the campaign',
-        p('These are not programs on the box. They belong to the simulated engagement and keep its targets, objectives, loot and notes. The shell’s <code>help</code> prints the one-screen version.') +
+        p('These are not programs on the box. They belong to the simulated engagement and keep its targets, objectives, loot and notes. Typing <code>help</code> inside the engagement opens this page, which is the whole of the range’s old one-screen help plus the long form.') +
+        p('Every moundshell command still works while an engagement is open: <code>ls</code>, <code>cd</code>, <code>cat</code>, <code>grep</code>, <code>echo</code>, <code>python</code>, <code>pip</code>, <code>git</code> and the rest are answered by the mound shell, and the range only takes the names it owns.') +
         cmdTable([
-          ['help', 'One screen listing the range’s commands and what each is for.', 'A reminder when a name has slipped; this page is the long version.'],
+          ['help', 'Opens this help window at this page while an engagement is open.', 'The reminder when a name has slipped; outside a range it opens the window’s start page.'],
           ['status  ·  objectives', 'The objective list for this floor, with the ones the target has really reached ticked.', 'The definition of done. Nothing ticks by typing a command alone.'],
           ['targets  ·  hosts', 'Every address in scope and the host the web app answers on.', 'Scope before scanning: an address that is not here answers nothing.'],
           ['libraries', 'The offline pages and libraries this browser holds, each one a target you may attack.', 'In this range the thing you break into is material you already own.'],
@@ -4968,6 +6938,18 @@ ${state('')}`);
           ['clear', 'Clears the screen only; nothing about the engagement changes.', 'Tidy the transcript without losing state.'],
           ['breach', 'Says you are already inside the engagement and lists the way out.', 'A reminder that exit leaves the range.']
         ])),
+
+      sec('The floors, and the bug each one adds', 'what the ladder opens, and the shape of the request that reaches it',
+        p('Each deeper floor hands the engagement one more surface, chosen from the target’s own security plan. <code>map</code> says what the ladder adds and <code>depth</code> says where you are. This table is the shape of each surface; whether <i>this</i> target has it is what the scan tells you.') +
+        table(['Surface · floor', 'The shape of the request', 'What it is for here', 'What to look for'], [
+          ['<code>lfi</code> · 2+', '<code>?file=../../..</code> on the download route', 'Read a file the route was never meant to serve.', 'A file from outside the folder the route should serve, and the path you can quote.'],
+          ['<code>backup</code> · 3+', '<code>/backup.zip</code> in the web root', 'A copy of the site nobody meant to publish.', 'The entry list first: configuration, keys, deploy notes. Rotate what it exposes.'],
+          ['<code>ssrf</code> · 3+', '<code>/fetch?url=…</code> on a link-preview route', 'Make the server fetch an address you cannot reach.', 'Something only the server can reach: its own localhost, its metadata service.'],
+          ['<code>cmdi</code> · 4+', '<code>/ping?host=…</code>', 'A shell string built from input runs a second command.', 'Output the response should never contain — a second command’s answer.'],
+          ['<code>git</code> · 5+', '<code>/.git/config</code> and the rest of the repository', 'Source and history left readable in the web root.', 'A path that answers with repository metadata instead of a page.'],
+          ['<code>upload</code> → shell', '<code>POST /upload?file=shell.php</code>, then a request for the stored file', 'A request becomes code, and code becomes a session.', 'The uploaded file executing, not merely saving.']
+        ]) +
+        p('Deeper floors keep every earlier surface, so a step that answered nothing on floor 2 can be the whole engagement on floor 4. The exact request for this target — the routes that really exist and the payload — is what <code>hint</code> gives when you ask for it.')),
 
       sec('Recon: what is there, before anything is touched', 'nmap, whatweb, nikto, gobuster, DNS',
         p('Recon produces evidence, not access. Each command answers one question; read the answer before choosing the next move. Notice the difference between a route that does not exist (404), one that exists and refuses you (403), and one that redirects (302) — that difference is the finding.') +
@@ -5047,7 +7029,7 @@ ${state('')}`);
           '<b><code>shell</code> opens the session</b> the uploaded file gives you. <code>exit</code> and <code>logout</code> drop back to the web range.',
           '<b>Why it matters:</b> an upload directory that executes files is remote code execution by design. The report’s fix is to store uploads outside the document root and serve them as data.'
         ]) +
-        p('The exact request for this target is what <code>hint</code> and the guide print. This page does not repeat it, because the transferable skill is recognising an upload route and reading the stack behind it.')),
+        p('The shape this range models is <code>curl -X POST "http://&lt;host&gt;/upload?file=shell.php"</code>, then a request for the file you stored, then <code>shell</code>. The names and content for this particular target are what <code>hint</code> prints; what transfers is recognising an upload route that executes what it stores.')),
 
       sec('On the box: the shell’s commands', 'id, files, processes and privilege',
         p('Once <code>shell</code> is open, the prompt belongs to the invented Linux host. Everything below acts on that fake box only.') +
@@ -5079,6 +7061,14 @@ ${state('')}`);
           '<b>Keys and history.</b> A readable private key, or a password left in a history file, is a credential — check who it belongs to and what it opens.'
         ]) +
         p('For each one ask: who runs this, with whose rights, and can my account change what it runs or reads? A path that needs a command you cannot run is not a path. The exact line for this floor is what <code>hint</code> eventually gives; work out the category first.') +
+        p('The range rotates one of these five paths on every floor, so the list is a map of what to check — not which one this box is:') +
+        table(['Path', 'What the box shows', 'What proves it'], [
+          ['<code>sudo python3</code>', 'A permitted interpreter or package tool in <code>sudo -l</code>.', 'The tool that runs a shell, and <code>id</code> after it.'],
+          ['<code>suid-find</code>', 'A program with the SUID bit owned by root.', 'What that program does with its arguments, proven by <code>id</code>.'],
+          ['<code>writable-cron</code>', 'A root job reading a script or file your account can change.', 'The schedule line, the file mode, and the run that proves it.'],
+          ['<code>docker-group</code>', 'Membership of a group whose runtime is root by design.', 'The group in <code>id</code>, and the container that proves it.'],
+          ['<code>maint-ssh-key</code>', 'A maintenance key left readable on the box.', 'Which account the key belongs to, and the session it opens.']
+        ]) +
         p('Never run an exploit you do not understand. Here the target is invented, which is exactly why it is safe to slow down and read.')),
 
       sec('Objectives, evidence and the report', 'status, hint, loot, notes, report',
@@ -5101,7 +7091,7 @@ ${state('')}`);
           '<b>Where are the flags?</b> The range’s own flag sits on the target’s staff material and pays the Cyber Desktop practice bank. This page will not print it.',
           '<b>Why does a command I know from real Linux print something odd?</b> The box is a simulation: it implements the commands the lesson needs, and an unprogrammed command falls through to this shell’s bash so you are never blocked by “command not found”.',
           '<b>How do I start over?</b> <code>reset-target</code> rebuilds this floor; <code>reset-campaign</code> goes back to floor 1; <code>breach end</code> or <code>exit</code> leaves the range.',
-          '<b>Where is the long help I had before?</b> The shell’s <code>help</code> is the one-screen list. This page is the long version for this target, and the Help window still has a page for every bash command and switch.'
+          '<b>Where is the long help I had before?</b> It is this page: typing <code>help</code> in an engagement opens it, and outside one it opens the Help window’s start page. The window still has a page for every bash command and switch, and <code>help &lt;command&gt;</code> goes straight to one of them.'
         ])),
 
       sec('Scope, law and the habit', 'why the target is invented',
@@ -5123,12 +7113,16 @@ ${state('')}`);
         shellChoices: manualChoices,
         allShells: manualAllShells,
         pickShell: (key, topic) => openManual(topic || '', key),
-        targetGuide: () => targetGuidePage()
+        targetGuide: () => targetGuidePage(),
+        targetGuideOff: () => targetHelpOff()
       });
     }
     if (!manual) return;
+    /* a target page that is switched off (or an engagement that has ended) opens the help window's start page
+       instead of an empty page — the window itself is never withheld */
+    const wantTarget = topic === 'target' && targetHelpReady();
     manual.open(manualFor(shellKey || 'moundshell'), 'sandbox', [], topic === 'target' ? '' : (topic || ''), null);
-    if (topic === 'target' && manual.target) manual.target();
+    if (wantTarget && manual.target) manual.target();
   }
 
   /* A full screen view owns the whole screen. When the window itself is in fullscreen, anything outside that
@@ -5139,9 +7133,94 @@ ${state('')}`);
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); } catch (e) { }
   }
 
+  function moundshellTabProvider() {
+    const sh = roomShellId();
+    const isPc = scopeMode === 'pc';
+    const extraCmds = typeof moundshellCommands === 'function' ? moundshellCommands() : [];
+    const mcodeCmds = ['/chat', '/code', '/swarm', '/model', '/tool', '/rule', '/autonomy', '/think', '/whip', '/find', '/scan', '/theme', '/color', '/stats', '/new', '/stop', '/submit', '/plan', '/dir', '/reach', '/net', '/help', '/exit'];
+    const baseExtra = ['clear', 'cls', 'Clear-Host', 'exit', 'logout', 'langs', 'python3', 'node', 'sqlite3', 'help', 'man', 'shell', 'scope', 'sandbox', 'shop', 'store', 'theme', 'badge'];
+    const sbExtra = scopeMode === 'sandbox'
+      ? ['open', 'xdg-open', 'start', 'Invoke-Item', 'ii', 'view', 'img', 'display', 'preview', 'exif', 'exiftool', 'unlock', 'decrypt', 'flag', 'flags', 'gallery', 'radar', 'crack', 'masterkey', 'autodecode', 'triage',
+        ...(sandboxWorld === 'mystery' ? ['case', 'suspects', 'clues', 'board', 'accuse', 'timeline', 'contradictions'] : [])]
+      : [];
+    const pcNative = isPc
+      ? ['git', 'npm', 'npx', 'node', 'python', 'python3', 'pip', 'docker', 'code', 'curl', 'ssh', 'scp', 'tar', 'zip', 'unzip', 'tree', 'winget', 'choco', 'brew', 'open', 'pbcopy', 'pbpaste', 'mdfind', 'sw_vers', 'sysctl', 'jq', 'rg', 'fd', 'free', 'lscpu', 'ip', 'ss', 'dig']
+      : [];
+    const commands = () => {
+      const set = new Set(baseExtra);
+      for (const c of sbExtra) set.add(c);
+      for (const c of mcodeCmds) set.add(c);
+      for (const c of extraCmds) if (c && c.name) set.add(c.name);
+      for (const c of pcNative) set.add(c);
+      if (room && room.cmds) for (const k of Object.keys(room.cmds)) set.add(k);
+      if (pcSession && pcSession.cmds) for (const k of Object.keys(pcSession.cmds)) set.add(k);
+      if (breach) {
+        for (const k of ['targets', 'nmap', 'curl', 'gobuster', 'ffuf', 'sqlmap', 'nikto', 'hydra', 'whois', 'dig', 'nslookup', 'status', 'objectives', 'hint', 'loot', 'note', 'report', 'next', 'shell', 'guide', 'reset-target', 'reset-campaign']) set.add(k);
+      }
+      return Array.from(set);
+    };
+    const subcommands = (cmd, prior) => {
+      if (cmd === 'shell') return availableShells().map(s => s.id);
+      if (cmd === 'scope') return ['app', 'sandbox', 'pc'];
+      if (cmd === 'sandbox') return ['drama', 'mystery', 'breach', 'scramble', 'seed', 'shop', 'off'];
+      if (cmd === 'theme') return ['default', 'amber', 'crimson', 'matrix', 'cyberpunk'];
+      if (cmd === 'badge' || cmd === 'handle') return ['default', 'ghost', 'detective', 'shadow', 'viper'];
+      if (cmd === 'accuse' && sandboxData && Array.isArray(sandboxData.suspects)) return sandboxData.suspects.map(s => s.last);
+      return null;
+    };
+    const tree = () => {
+      if (isPc) return null;
+      if (pcSession && pcSession.snapshot) {
+        const s = pcSession.snapshot();
+        return { tree: s.tree, cwd: s.cwd, home: s.home || [] };
+      }
+      if (room && room.snapshot) {
+        const s = room.snapshot();
+        return { tree: s.tree, cwd: s.cwd, home: [] };
+      }
+      return null;
+    };
+    const completePaths = isPc ? (async (prefix, opts) => {
+      try {
+        const r = await fetch('/api/pcshell/complete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sessionId: pcSessionId,
+            cwd: pcCwd || undefined,
+            prefix: prefix || '',
+            dirsOnly: !!(opts && opts.dirsOnly),
+            shell: shellType
+          })
+        });
+        const d = await r.json().catch(() => null);
+        return d && d.ok ? d : null;
+      } catch (e) { return null; }
+    }) : null;
+    const extraWords = () => {
+      const words = [];
+      if (breach) {
+        if (breach.host) words.push(breach.host);
+        if (breach.ip) words.push(breach.ip);
+        if (Array.isArray(breach.targets)) {
+          for (const t of breach.targets) {
+            if (typeof t === 'string') words.push(t);
+            else if (t) { if (t.host) words.push(t.host); if (t.ip) words.push(t.ip); }
+          }
+        }
+      }
+      return words;
+    };
+    return { shell: sh, commands, extraCommands: extraCmds, subcommands, tree, completePaths, extraWords };
+  }
+
   async function open() {
     if (wrap) { if (minimized) restore(); else inp && inp.focus(); return; }
     try { userColor = localStorage.getItem(COLOR_KEY) || '#7fd1ff'; } catch (e) { userColor = '#7fd1ff'; }
+    try {
+      const savedSh = localStorage.getItem(SHELL_KEY);
+      if (savedSh && typeof savedSh === 'string') shellType = savedSh.toLowerCase();
+    } catch (e) { }
     /* leave full screen first, so the shell is always the thing on screen */
     leaveFullscreen();
     const helpDialog = document.querySelector('dialog.tpg-manual[open]');
@@ -5159,26 +7238,57 @@ ${state('')}`);
       '<div id="aeshellpanel" aria-label="moundshell">' +
       '<div id="aeshellbar">' +
       '<b class="small" style="' + MONO + '">🐚 moundshell · <span id="aeshellwho">moundshroud@moundshroud</span></b>' +
+      '<span id="aeshellbadge" class="aeshell-badge"></span>' +
       '<span style="flex:1"></span>' +
       '<button class="ib aeshell-winbtn" type="button" data-aeshell="min" title="Minimize — Ctrl+T brings the shell straight back" aria-label="Minimize">−</button>' +
       '<button class="ib aeshell-winbtn" type="button" data-aeshell="max" aria-pressed="false" title="Maximize" aria-label="Maximize">□</button>' +
       '<button class="ib aeshell-winbtn" type="button" data-aeshell="close" title="Close the shell (Esc)" aria-label="Close">×</button>' +
       '</div>' +
       '<div class="row aeshell-tools" style="gap:6px;align-items:center;flex-wrap:wrap">' +
-      '<span class="small mute" style="flex:1;min-width:180px">bash, with this app as the only disk · your repositories live at <b>https://moundhub.com</b> — open the Browser and type that address, or run git here</span>' +
+      '<select id="aeshelltype" class="ib aeshell-select" aria-label="Shell type" title="Switch between Bash, PowerShell, Command Prompt, Zsh, POSIX sh, WSL, MoundShell (all shells) and other shells on this PC"></select>' +
+      '<div class="aeshell-scopes" role="group" aria-label="MoundShell scope mode">' +
+      '<button type="button" class="ib aeshell-scope on" id="aeshellscope" aria-pressed="true" title="App only mode — commands only see the Moundshroud app">📦 App only</button>' +
+      '<button type="button" class="ib aeshell-scope" id="aeshellscope-sandbox" aria-pressed="false" title="Sandbox mode — expansive Drama PC (24 photos, vaults & flags) + Murder Mystery game; every shell & breach works safely">🏝 Sandbox</button>' +
+      '<button type="button" class="ib aeshell-scope" id="aeshellscope-pc" aria-pressed="false" title="Whole PC mode — commands run directly on your computer">🖥 Whole PC</button>' +
+      '</div>' +
+      '<button type="button" class="ib on" id="aeshellwatch" aria-pressed="true" title="Toggle live app/PC change notices in App only and Whole PC modes">🔔 App changes: ON</button>' +
+      '<span class="small mute" id="aeshelldesc" style="flex:1;min-width:160px">bash, with this app as the only disk · your repositories live at <b>https://moundhub.com</b> — open the Browser and type that address, or run git here</span>' +
       '<label class="small mute" style="display:inline-flex;align-items:center;gap:3px" title="Colour of your own typing and the prompt in this shell"><input type="color" id="aeshellusercol" aria-label="Colour for your own commands in this shell" style="width:26px;height:22px;padding:0;border:1px solid var(--line);border-radius:5px;background:transparent;cursor:pointer"></label>' +
       '<button class="ib" id="aeshellhelp" title="Open the help window: every command, in the simplest words, with a playground inside it">❓ Help</button>' +
+      '<button class="ib" id="aeshellnotes-btn" title="moundshell’s own notepad — separate notes, kept inside the shell (the Notes tab is untouched)">🗒 Notes</button>' +
       '<button class="ib" id="aeshelltargethelp" title="The target of the engagement you are in: every command you can use on it, what each one does there, why you would use it and its switches — no answers printed"' + (breach ? '' : ' hidden style="display:none"') + '>🎯 Target help</button>' +
       '<button class="ib" id="aeshellclear" title="Clear what is on screen only: mcode, an open breach range and everything you were doing stay exactly as they are">Clear</button>' +
       '<button class="ib" id="aeshellrestart" title="Restart moundshell: end this session, reload the app files and start a fresh shell (with the Cyber VM running this signs you in as kali@pentest)">⟲ Restart</button>' +
       '<button class="ib" id="aeshellreset" title="Throw away every change you made in this browser and start from the app\'s files again">Discard my changes</button>' +
       '<button class="ib" id="aeshellreload" title="Reload the app files (your local changes stay)">Reload files</button></div>' +
+      '<div class="row aeshell-sandbox-bar" id="aeshellsandboxbar" hidden style="display:none;gap:6px;align-items:center;flex-wrap:wrap">' +
+      '<button type="button" class="ib aeshell-sbworld on" data-sbworld="drama" title="Drama PC Sandbox: 100+ juicy files, 24 viewable photos, 8 locked vaults & 44 hidden flags (+1 pt each)">🔥 Drama PC</button>' +
+      '<button type="button" class="ib aeshell-sbworld" data-sbworld="mystery" title="Murder Mystery Sandbox: massive forensic homicide investigation with 7 suspects & 20 evidence photos (+5 to +10 bonus pts)">🩸 Murder Mystery</button>' +
+      '<button type="button" class="ib aeshell-sbworld" data-sbworld="breach" title="Breaching Sandbox: simulated red-team range for fake websites, Browser libraries, Open Range PCs & OWASP Juice Shop">⚔️ Breaching Sandbox</button>' +
+      '<select id="aeshelldiff" class="ib" aria-label="Sandbox difficulty" title="Choose difficulty: Easy, Normal, Hard, Expert, or Random (applies to Drama PC & Murder Mystery)" style="padding:3px 7px;font-size:12px;cursor:pointer">' +
+      '<option value="easy">🟢 Easy</option>' +
+      '<option value="normal" selected>🟡 Normal</option>' +
+      '<option value="hard">🟠 Hard</option>' +
+      '<option value="expert">🔴 Expert</option>' +
+      '<option value="random">🎲 Random</option>' +
+      '</select>' +
+      '<span id="aeshelldiffbadge" class="small" hidden style="display:none;font-size:11.5px;opacity:.88;white-space:nowrap" title="Rolled difficulty for Random mode"></span>' +
+      '<button type="button" class="aeshell-seed-pill" id="aeshellseed" title="Jump to any seed: click and type or paste a number (or a phrase)">Seed #48219</button>' +
+      '<button type="button" class="ib" id="aeshellscramble" title="Scramble & randomize a brand-new seed with all-new characters, scandals/killer, passwords, photos & flags">🎲 Scramble</button>' +
+      '<span class="aeshell-seed-entry" style="display:inline-flex;gap:4px;align-items:center">' +
+      '<input id="aeshellseedinput" class="aeshell-seed-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Seed to load in the sandbox" placeholder="type a seed # or phrase" title="Type any seed number (or a phrase) and press Enter to load that exact seed" style="width:168px;background:#020605;border:1px solid #17452c;color:#8ef5bd;border-radius:5px;padding:3px 7px;font-family:inherit;font-size:12px">' +
+      '<button type="button" class="ib" id="aeshellseedgo" title="Load the seed typed in the box">⏎ Load seed</button>' +
+      '</span>' +
+      '<span style="flex:1"></span>' +
+      '<span class="aeshell-pts-pill" id="aeshellpts" title="Flag Points earned from Sandbox flags & solved mysteries">🚩 0 pts</span>' +
+      '<button type="button" class="ib aeshell-store-btn" id="aeshellstore" title="Open The Hidden Wiki Flag Bazaar on the Fake Dark Web to spend your Flag Points">🏴 Hidden Wiki Store</button>' +
+      '</div>' +
       '<pre class="term-fs-out" id="aeshellout" style="margin:0;flex:1;min-height:120px;overflow:auto;padding:8px 12px;border-top:1px solid rgba(255,255,255,.06);' + MONO + ';font-size:12.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text;cursor:text"></pre>' +
       '<div class="row term-fs-prompt-row" style="gap:6px;align-items:center;padding:8px 12px 0;border-top:1px solid rgba(255,255,255,.06)">' +
       '<span id="aeshellprompt" style="' + MONO + ';font-size:12.5px;color:#6ee7a0;white-space:nowrap"></span>' +
       '<input id="aeshellcmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="moundshell command" ' +
       'placeholder="bash: ls, cat, grep … · mcode harness: /chat, /code, /swarm, /model, help · ↑ history · / then Enter lists every mcode command · Ctrl+L clears · Ctrl+T opens or hides · Esc closes" style="flex:1;min-width:0"></div>' +
-      '<div class="small mute" style="' + MONO + ';padding:6px 12px 10px">Your changes stay in this browser and never touch the app\'s files. Network commands can describe this computer, but nothing here can scan, connect to or attack anything.</div>' +
+      '<div class="small mute" id="aeshellfoot" style="' + MONO + ';padding:6px 12px 10px">App only mode: mounted on ~/app only. Toggle Whole PC above to control your whole computer.</div>' +
       '<button class="aeshell-resize" id="aeshellresize" type="button" aria-label="Resize the shell window" title="Drag to resize"></button>' +
       '</div>' +
       '<div data-terminal-manual></div>';
@@ -5198,7 +7308,68 @@ ${state('')}`);
     wrap.querySelector('#aeshellreset').onclick = () => { clearOverlay(); overlay = { files: {}, removed: [], written: [], deleted: [] }; close(); open(); };
     wrap.querySelector('#aeshellreload').onclick = () => { close(); open(); };
     wrap.querySelector('#aeshellhelp').onclick = () => openManual('');
+    const notesBtn = wrap.querySelector('#aeshellnotes-btn');
+    if (notesBtn) notesBtn.onclick = () => { openNotes().catch(e => A.toast('Notes could not open: ' + (e && e.message || e))); };
     wrap.querySelector('#aeshelltargethelp').onclick = () => openManual('target');
+    const shellSel = wrap.querySelector('#aeshelltype');
+    if (shellSel) shellSel.onchange = () => setShell(shellSel.value);
+    const scopeBtn = wrap.querySelector('#aeshellscope');
+    if (scopeBtn) scopeBtn.onclick = () => setScope('app');
+    const sbScopeBtn = wrap.querySelector('#aeshellscope-sandbox');
+    if (sbScopeBtn) sbScopeBtn.onclick = () => setScope('sandbox');
+    const pcScopeBtn = wrap.querySelector('#aeshellscope-pc');
+    if (pcScopeBtn) pcScopeBtn.onclick = () => setScope('pc');
+    const watchBtn = wrap.querySelector('#aeshellwatch');
+    if (watchBtn) watchBtn.onclick = () => {
+      if (scopeMode === 'pc') setWatchUpdates('pc', !watchUpdates.pc);
+      else if (scopeMode === 'app') setWatchUpdates('app', !watchUpdates.app);
+    };
+    const sbBar = wrap.querySelector('#aeshellsandboxbar');
+    if (sbBar) {
+      sbBar.querySelectorAll('[data-sbworld]').forEach(btn => {
+        btn.onclick = () => setSandboxWorld(btn.dataset.sbworld);
+      });
+      const diffSel = sbBar.querySelector('#aeshelldiff');
+      if (diffSel) diffSel.onchange = () => setSandboxDifficulty(diffSel.value);
+      const scrBtn = sbBar.querySelector('#aeshellscramble');
+      if (scrBtn) scrBtn.onclick = () => scrambleSandbox();
+      const seedIn = sbBar.querySelector('#aeshellseedinput');
+      const loadSeed = () => {
+        const v = seedIn ? String(seedIn.value || '').trim() : '';
+        if (!v) {
+          status('Type a seed number (or a phrase) in the seed box first.');
+          paint();
+          if (seedIn) seedIn.focus();
+          return;
+        }
+        if (scopeMode !== 'sandbox') setScope('sandbox', { silent: true });
+        const data = jumpToSeed(v);
+        if (data) {
+          status('🎯 Seed #' + data.seed + ' loaded from the seed box — ' + (data.title || 'Sandbox PC'));
+          paint();
+        }
+        if (seedIn) seedIn.value = '';
+        if (inp) inp.focus();
+      };
+      if (seedIn) {
+        seedIn.onkeydown = e => {
+          e.stopPropagation();
+          if (e.key === 'Enter') { e.preventDefault(); loadSeed(); }
+          else if (e.key === 'Escape') { e.preventDefault(); seedIn.blur(); if (inp) inp.focus(); }
+        };
+      }
+      const seedGo = sbBar.querySelector('#aeshellseedgo');
+      if (seedGo) seedGo.onclick = loadSeed;
+      const seedBtn = sbBar.querySelector('#aeshellseed');
+      if (seedBtn) seedBtn.onclick = () => { if (seedIn) { seedIn.focus(); seedIn.select(); } };
+      const storeBtn = sbBar.querySelector('#aeshellstore');
+      if (storeBtn) storeBtn.onclick = () => { openHiddenWikiStore().then(msg => { if (msg) { status(msg); paint(); } }); };
+    }
+    const stWatch = sandboxStore();
+    if (stWatch && stWatch.watch && !stWatch._msBound) {
+      stWatch._msBound = true;
+      stWatch.watch(() => { syncChrome(); });
+    }
     syncTargetHelp();
     const colorInput = wrap.querySelector('#aeshellusercol');
     if (colorInput) {
@@ -5210,6 +7381,7 @@ ${state('')}`);
         paint();
       };
     }
+    tabComplete = window.TerminalComplete ? window.TerminalComplete.attach(inp, moundshellTabProvider) : null;
     inp.onkeydown = e => {
       /* while mcode has a list open (/help, /model, /theme, /autonomy, the swarm roles), the arrows and Enter belong
          to that list, not to history or a command */
@@ -5218,12 +7390,14 @@ ${state('')}`);
         e.preventDefault();
         return;
       }
+      if (tabComplete && tabComplete.handleKey(e)) return;
       if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); const v = inp.value; inp.value = ''; exec(v); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); history(-1); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); history(1); }
       else if (e.key === 'l' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); resetScreen(); }
-      else if (String(e.key).toLowerCase() === 'c' && e.ctrlKey && !e.altKey && !e.metaKey && mcode && mcode.interrupt) {
-        if (mcode.interrupt()) { e.preventDefault(); paint(); if (promptEl) promptEl.textContent = promptText(); }
+      else if (String(e.key).toLowerCase() === 'c' && e.ctrlKey && !e.altKey && !e.metaKey) {
+        if (pcBusy && killPcCommand()) { e.preventDefault(); return; }
+        if (mcode && mcode.interrupt && mcode.interrupt()) { e.preventDefault(); paint(); if (promptEl) promptEl.textContent = promptText(); }
       }
     };
     /* clicking the output focuses the prompt only when nothing is selected: copying text out of the shell used to
@@ -5256,8 +7430,8 @@ ${state('')}`);
     lines = restoring ? savedLines.slice() : startingLines();
     savedLines = null;
     screenCleared = !restoring;
-    promptEl.textContent = shellIdentity() + ':~/app$ ';
     promptEl.style.color = userColor;
+    syncChrome();
     paint();
     inp.focus();
 
@@ -5266,6 +7440,11 @@ ${state('')}`);
     let data = null;
     try { const r = await fetch(API + 'shell?meta=1', { cache: 'no-store' }); data = await r.json(); } catch (e) { data = null; }
     lines = banner.slice();
+    if (data && data.pcShells && Array.isArray(data.pcShells.shells)) {
+      pcShellsInfo = data.pcShells;
+      if (!pcCwd && data.pcShells.homeDir) pcCwd = data.pcShells.homeDir;
+      syncChrome();
+    }
     if (!data || data.error || !Array.isArray(data.files)) {
       say('Could not read the app files' + (data && data.error ? ': ' + data.error : '.') + ' — the shell needs the app server.');
       say('');
@@ -5287,14 +7466,8 @@ ${state('')}`);
     }
     applyOverlay(files);
     try {
-      room = window.TerminalPuzzles.buildCustomFileRoom({ shell: 'bash', files, title: 'Moundshroud app', brief: '', difficulty: 'insane', machine: machineInfo() });
-      /* start inside the app folder; restore() must not be handed the room's own tree, it empties it first */
-      room.run('cd app');
-      if (!String(room.cwdPath()).startsWith('/app')) room.run('cd /app');
-      /* history is this session's own history, not a made-up list */
-      if (room.cmds) room.cmds.history = () => hist.map((cmd, i) => String(i + 1).padStart(5) + '  ' + cmd).join('\n');
-      /* map every network, web, recon and offensive shell command to every website in the Cyber Desktop browser */
-      wireBrowserCommands(room);
+      room = buildAppRoom(shellType, files, []);
+      appRoomBackup = room;
     } catch (e) {
       say('The shell engine failed to start: ' + String(e && e.message || e)); say(''); paint(); return;
     }
@@ -5311,9 +7484,10 @@ ${state('')}`);
       say(n + ' paths from the app on disk — the page, the server, the tests, the desktop shell and web/vendor' +
         (binary ? ' (' + binary + ' picture, font or model shown as a marker)' : '') + '.');
       say('Contents load in the background; a file you ask for is fetched first, so nothing is ever left out for its size.');
-      say('Paths outside app/ do not exist here — nothing outside this app can be read or written.');
+      say('Switch shells anytime from the dropdown above, or toggle Whole PC to run commands on your entire computer.');
       say('');
     }
+    syncChrome();
     paint();
     if (promptEl) promptEl.textContent = promptText();
     preloadAll();                                        /* the rest arrives without holding up a single keystroke */
@@ -5323,6 +7497,10 @@ ${state('')}`);
      instead of closing a window nobody can see */
   window.AppShell = { open, close, isOpen: () => !!wrap && !minimized, mcode: () => mcode,
     exec: cmd => exec(cmd),
+    setShell, setScope, setSandboxWorld, setSandboxDifficulty, setWatchUpdates, scrambleSandbox, loadSandboxWorld,
+    sandboxState: () => ({ world: sandboxWorld, seed: sandboxSeeds[sandboxWorld], difficulty: sandboxDiffs[sandboxWorld], resolvedDifficulty: sandboxData && sandboxData.difficulty || null, data: sandboxData, unlocked: [...sandboxUnlocked] }),
+    complete: (line, caret) => window.TerminalComplete ? window.TerminalComplete.resolve(line, caret == null ? String(line || '').length : caret, moundshellTabProvider()) : Promise.resolve({ items: [] }),
+    state: () => ({ shell: shellType, scope: scopeMode, sandboxWorld, sandboxSeed: sandboxSeeds[sandboxWorld], sandboxDifficulty: sandboxDiffs[sandboxWorld], watchUpdates: Object.assign({}, watchUpdates), pcCwd, shells: availableShells() }),
     /* read by the Cyber VM app: who moundshell is signed in as, and whether that is the Pentest user */
     user: () => ({ open: !!wrap && !minimized, user: shellIdentity(), pentest: pentestActive(), vm: vmRunning() }) };
 

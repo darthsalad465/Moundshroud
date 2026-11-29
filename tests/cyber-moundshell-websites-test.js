@@ -150,6 +150,9 @@ async function run(ok) {
     'web/js/terminal-labyrinth.js',
     'web/js/terminal-puzzles.js',
     'web/js/terminal-pentest.js',
+    'web/js/moundshell-view.js',
+    'web/js/moundshell-sandbox-controls.js',
+    'web/js/moundshell-notepad.js',
     'web/js/moundshell.js'
   ];
   for (const file of loadOrder) {
@@ -181,7 +184,9 @@ async function run(ok) {
   const hasFact = (text, key, value) => {
     const s = String(text || '');
     return s.includes(key + '=' + value) || s.includes('"' + key + '": "' + value + '"') ||
-      s.includes("'" + key + "': '" + value + "'") || s.includes(key + ': ' + value) || s.includes(key + "='" + value + "'");
+      s.includes("'" + key + "': '" + value + "'") || s.includes(key + ': ' + value) || s.includes(key + "='" + value + "'") ||
+      s.includes(key + ': "' + value + '"') || s.includes(key + ": '" + value + "'") ||
+      s.includes(key + ' = "' + value + '"') || s.includes(key + " = '" + value + "'");
   };
   const CW = A.cyberWeb;
   CW.ensure();
@@ -237,7 +242,9 @@ async function run(ok) {
   const darkCatalog = await execText('curl -s https://nightfall-market.onion/catalog');
   const darkList = await execText('browser dark');
   const darkRead = await execText('browser read ghostleaks.onion/');
+  await execText('sandbox breach');
   const darkScan = await execText('paths nightfall-market.onion');
+  await execText('sandbox off');
   const darkJson = await execText('curl -s https://mirrorgate.onion/api/status');
   const darkSource = await execText('browser source nightfall-market.onion/catalog');
   ok('moundshell maps the Fake Dark Web section like the fake internet (curl, browser dark/read/source, paths, JSON API)',
@@ -259,7 +266,9 @@ async function run(ok) {
   const leakTorrent = await execText('curl -s https://ghostleaks.onion/download/petrichor-build.torrent');
   const leakWget = await execText('wget https://ghostleaks.onion/raw/scada-grid/credentials.txt');
   const leakCat = await execText('cat credentials.txt');
+  await execText('sandbox breach');
   const leakPaths = await execText('paths ghostleaks.onion');
+  await execText('sandbox off');
   ok('the leak site serves a whole archive — code, games, government, politics, health, credentials — all readable from moundshell',
     /source code/i.test(leakIndex) && /government/i.test(leakIndex) && /games/i.test(leakIndex) &&
     /credentials\.txt/.test(leakCatPage) && /svc-vendor/.test(leakCat) &&
@@ -379,16 +388,18 @@ async function run(ok) {
   const readCur = await execText('browser read current');
   const srcVirus = await execText('browser source virus 1');
   const sitesVirus = await execText('browser virus');
+  await execText('sandbox breach');
   const targetsVirus = await execText('targets virus');
   const pathsVirus = await execText('paths https://' + virusSite.host + '/');
   const pathsCurrent = await execText('paths current');
   const pathsHub = await execText('paths moundhub.com');
   const pathsPortal = await execText('paths search.moundshroud.example');
+  await execText('sandbox off');
   const virusScan = await execText('virus scan ' + virusSite.host);
   const virusClean = await execText('virus clean');
   const appOpenSite = await execText('app open ' + safeSite.host);
 
-  ok('moundshell browser/paths/targets/virus/app: map to current tab, safe sites, moundhub, search portal — and never label the trap',
+  ok('moundshell browser/paths/targets/virus/app: map to current tab, safe sites, search portal — MoundHub is refused as a target — and the trap is never labelled',
     openRes.includes(virusSite.host) && !/FAKE VIRUS|booby/i.test(openRes) &&
     openedUrls.some(u => u.includes(virusSite.host)) &&
     tabsOut.includes(virusSite.host) && !/FAKE VIRUS|booby/i.test(tabsOut) &&
@@ -398,7 +409,7 @@ async function run(ok) {
     /no index of infected/i.test(targetsVirus) && !targetsVirus.includes(virusSite.host) &&
     pathsVirus.includes(virusSite.host) && !pathsVirus.includes(virusSite.virus.scriptPath) &&
     pathsCurrent.includes(virusSite.host) &&
-    pathsHub.includes('moundhub.com') &&
+/not a target/i.test(pathsHub) && !/repository web interface/i.test(pathsHub) &&
     pathsPortal.includes('search.moundshroud.example') &&
     virusScan.includes(virusSite.virus.name) &&
     virusClean.includes('anti-malware') && virusCleaned === 1 && !virusActive &&
@@ -417,7 +428,7 @@ async function run(ok) {
         sitesHint: /no index of infected/i.test(sitesVirus), sitesQuiet: !sitesVirus.includes(virusSite.host),
         targetsHint: /no index of infected/i.test(targetsVirus), targetsQuiet: !targetsVirus.includes(virusSite.host),
         pathsHost: pathsVirus.includes(virusSite.host), pathsQuiet: !pathsVirus.includes(virusSite.virus.scriptPath),
-        pathsCurrent: pathsCurrent.includes(virusSite.host), pathsHub: pathsHub.includes('moundhub.com'),
+        pathsCurrent: pathsCurrent.includes(virusSite.host), pathsHub: /not a target/i.test(pathsHub),
         pathsPortal: pathsPortal.includes('search.moundshroud.example'),
         scanName: virusScan.includes(virusSite.virus.name),
         clean: virusClean.includes('anti-malware'), cleanedOnce: virusCleaned === 1, notActive: !virusActive,
@@ -450,7 +461,9 @@ async function run(ok) {
     tSec.includes('SUSPICIOUS_SCRIPT') &&
     tStr.includes(virusSite.brand));
 
-  /* 5. `browser breach` & `breach` work end-to-end on trapped fake-virus sites with real host/adminPath/.env/trap */
+  /* 5. Breaching commands live in the Breaching Sandbox: blocked in App only, work end-to-end in Breaching Sandbox */
+  const bBlocked = await execText('breach ' + virusSite.host);
+  await execText('sandbox breach');
   const bStart = await execText('browser breach ' + virusSite.host);
   const bTargets = await execText('targets');
   const bNikto = await execText('nikto -h http://' + virusSite.host);
@@ -461,7 +474,8 @@ async function run(ok) {
   const bSwitch = await execText('target ' + phishSite.host);
   const bEnd = await execText('breach end');
 
-  ok('moundshell breach & browser breach: preserve real host, .env, injected script, leaked login, staff flag, live target switching — with no trap banner',
+  ok('moundshell breach & browser breach: blocked in App only mode, and work end-to-end inside Breaching Sandbox with real host, .env, trap, staff flag & live switching',
+    bBlocked.includes('Breaching Sandbox') &&
     bStart.includes(virusSite.host) && !/FAKE VIRUS|booby/i.test(bStart) &&
     bTargets.includes(virusSite.host) && !/FAKE VIRUS|booby/i.test(bTargets) &&
     bNikto.includes(virusSite.virus.scriptPath) &&
@@ -476,6 +490,7 @@ async function run(ok) {
   /* 6. `guide <fake-virus-site>` starts breach & walkthrough directly on that site */
   const gOut = await execText('guide ' + phishSite.host);
   await execText('breach end');
+  await execText('sandbox off');
   ok('moundshell guide <site>: launches breach & walkthrough directly on any fake-virus website',
     gOut.includes(phishSite.host) && gOut.includes('STEP 1 OF'));
 
@@ -757,15 +772,17 @@ async function run(ok) {
     const heraldArt = W.serve(herald, '/article/1?author=Sam&comment=Great+reporting', 'POST').body;
     const boardThread = W.serve(board, '/thread/1?author=h4x&reply=Confirmed+on+v2', 'POST').body;
 
-    const domainTrueOk =
-      ramen.cat.id === 'food' && ramen.theme === 'commerce' && ramenHome.includes('Add to cart') &&
-      ramenCart.includes('Place order') && ramenOrder.includes('Order Confirmed') &&
-      hasFact(ramenEnv, 'ADMIN_PASSWORD', ramen.adminPass) && ramenGit.includes('refs/heads/main') &&
-      (ramen.sec && /hard|extreme/.test(ramen.sec.difficulty) ? !/Signed in as admin/.test(ramenSqli) : /Signed in as admin/.test(ramenSqli)) &&
-      herald.cat.id === 'news' && herald.theme === 'editorial' && heraldArt.includes('Great reporting') &&
-      bank.cat.id === 'bank' && bank.theme === 'finance' &&
-      board.cat.id === 'hackerforum' && board.theme === 'community' && boardThread.includes('Confirmed on v2') &&
-      (devApi.cat.id === 'devtools' || devApi.cat.id === 'saas') && devApi.theme === 'saas';
+    const domTerms = {
+      ramenFood: ramen.cat.id === 'food', ramenCommerce: ramen.theme === 'commerce', addToCart: ramenHome.includes('Add to cart'),
+      placeOrder: ramenCart.includes('Place order'), orderConfirmed: ramenOrder.includes('Order Confirmed'),
+      ramenEnv: hasFact(ramenEnv, 'ADMIN_PASSWORD', ramen.adminPass), ramenGit: ramenGit.includes('refs/heads/main'),
+      sqli: ramen.sec && ['hard', 'extreme'].includes(ramen.sec.difficulty) ? !/Signed in as admin/.test(ramenSqli) : /Signed in as admin/.test(ramenSqli),
+      heraldNews: herald.cat.id === 'news', heraldEditorial: herald.theme === 'editorial', heraldQuote: heraldArt.includes('Great reporting'),
+      bank: bank.cat.id === 'bank' && bank.theme === 'finance',
+      board: board.cat.id === 'hackerforum' && board.theme === 'community' && boardThread.includes('Confirmed on v2'),
+      dev: (devApi.cat.id === 'devtools' || devApi.cat.id === 'saas') && devApi.theme === 'saas'
+    };
+    const domainTrueOk = Object.keys(domTerms).every(k => domTerms[k]);
 
 
     const domainWhy = {
@@ -808,7 +825,7 @@ async function run(ok) {
       p1Hosts.size >= 15 && freshOnP2.length >= 15 &&
       bankP1Hosts.size >= 15 && freshBankP2.length >= 15 &&
       synthVulnOk,
-      JSON.stringify({ domainWhy, synthWhy, domainTrueOk, p1Count: p1Hosts.size, freshOnP2: freshOnP2.length, bankP1: bankP1Hosts.size, freshBankP2: freshBankP2.length, synthVulnOk }));
+      JSON.stringify({ domTerms, domainWhy, synthWhy, domainTrueOk, p1Count: p1Hosts.size, freshOnP2: freshOnP2.length, bankP1: bankP1Hosts.size, freshBankP2: freshBankP2.length, synthVulnOk }));
 
     /* 9b. View page source comes to the forefront even when fullscreened (Cyber Desktop / Browser / any app page) */
     const fsShell = mkDomEl('section', 'cd-shell-fs');

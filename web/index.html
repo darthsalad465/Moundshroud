@@ -6,12 +6,14 @@
 <link rel="apple-touch-icon" href="/web/logo-256.png">
 <link rel="stylesheet" href="/web/fonts.css">
 <link rel="stylesheet" href="/web/style.css">
+<link rel="stylesheet" href="/web/code-missions.css">
 <link rel="stylesheet" href="/web/switchyard.css">
 <link rel="stylesheet" href="/web/anim.css">
 <link rel="stylesheet" href="/web/pro.css">
 <link rel="stylesheet" href="/web/games-ui.css">
 <link rel="stylesheet" href="/web/browser.css">
 <link rel="stylesheet" href="/web/cyber-desktop.css">
+<link rel="stylesheet" href="/web/deep-eye.css">
 <link rel="stylesheet" href="/web/motion.css">
 <link rel="stylesheet" href="/web/flair.css">
 <link rel="stylesheet" href="/web/shroud.css">
@@ -29,6 +31,7 @@
 <link rel="stylesheet" href="/web/vendor/micro/uplot.min.css">
 <link rel="stylesheet" href="/web/vendor/micro/temml.min.css">
 <link rel="stylesheet" href="/web/vendor/micro/prism-tomorrow.min.css">
+<link rel="stylesheet" href="/web/workspace.css">
 <script>/* The new look (web/shroud.css, web/js/shroud.js) is decided here, before anything is drawn, so the window never flashes the old layout.
    The first time it runs it moves the app to the Moundshroud colour theme and remembers the old choice (oa_shroud_prev), so one click brings it back. */
 (function(){try{var d=document.documentElement,s=localStorage;
@@ -323,6 +326,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/classics.js"></script>
 <script defer src="/web/js/wikibooks.js"></script>
 <script defer src="/web/js/chessbooks.js"></script>
+<script defer src="/web/js/opsec-bible.js"></script>
 <script defer src="/web/js/bookmarks.js"></script>
 <script defer src="/web/js/library.js"></script>
 <script defer src="/web/js/thesaurus.js"></script>
@@ -356,6 +360,28 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/cybercourse.js"></script>
 <script defer src="/web/js/cyber-pad.js"></script>
 <script defer src="/web/js/code-lessons-data.js"></script>
+<script defer src="/web/js/code-missions.js"></script>
+<script defer src="/web/js/code-first-steps.js"></script>
+<script defer src="/web/js/code-unit-paths-web.js"></script>
+<script defer src="/web/js/code-unit-paths-shell.js"></script>
+<script defer src="/web/js/code-unit-paths-systems.js"></script>
+<script defer src="/web/js/code-unit-paths-apps.js"></script>
+<script defer src="/web/js/code-unit-steps.js"></script>
+<script defer src="/web/js/code-mission-player.js"></script>
+<script defer src="/web/js/code-courses-systems.js"></script>
+<script defer src="/web/js/code-courses-enterprise.js"></script>
+<script defer src="/web/js/code-courses-web-script.js"></script>
+<script defer src="/web/js/code-courses-catalog.js"></script>
+<script defer src="/web/js/code-courses-functional.js"></script>
+<script defer src="/web/js/code-courses-modern-sys.js"></script>
+<script defer src="/web/js/code-courses-beam-jvm.js"></script>
+<script defer src="/web/js/code-courses-shell-classic.js"></script>
+<script defer src="/web/js/code-courses-sci-legacy.js"></script>
+<script defer src="/web/js/code-courses-eso-turing.js"></script>
+<script defer src="/web/js/code-courses-eso-grid.js"></script>
+<script defer src="/web/js/code-courses-eso-stack.js"></script>
+<script defer src="/web/js/code-courses-eso-themed.js"></script>
+<script defer src="/web/js/code-courses-mental-models.js"></script>
 <script defer src="/web/js/code-playground-langs.js"></script>
 <script defer src="/web/js/code-stage.js"></script>
 <script defer src="/web/js/code-scratch.js"></script>
@@ -364,6 +390,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/code-lessons.js"></script>
 <script defer src="/web/js/cyberlab.js"></script>
 <script defer src="/web/js/cyber-tools.js"></script>
+<script defer src="/web/js/deep-eye.js"></script>
 <script defer src="/web/js/cyber-net-games.js"></script>
 <script defer src="/web/js/artex.js"></script>
 <script defer src="/web/js/cyber-labs.js"></script>
@@ -415,6 +442,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/terminal-images.js"></script>
 <script defer src="/web/js/terminal-commands-shared.js"></script>
 <script defer src="/web/js/terminal-windows-commands.js"></script>
+<script defer src="/web/js/terminal-complete.js"></script>
 <script defer src="/web/js/terminal-pc-profile.js"></script>
 <script defer src="/web/js/cyber-games.js"></script>
 <script defer src="/web/js/cyber-website-lab.js"></script>
@@ -575,6 +603,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/play-meta.js"></script>
 <script defer src="/web/js/play-hub.js"></script>
 <script defer src="/web/js/play-ports.js"></script>
+<script defer src="/web/js/chess-mode.js"></script>
 <script defer src="/web/js/ui-polish.js"></script>
 <script defer src="/web/js/storage.js"></script>
 <script defer src="/web/js/journal.js"></script>
@@ -609,6 +638,10 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/cyber-dark-leaks.js"></script>
 <script defer src="/web/js/cyber-user-pcs.js"></script>
 <script defer src="/web/js/cyber-dark-gen.js"></script>
+<script defer src="/web/js/moundshell-sandbox-store.js"></script>
+<script defer src="/web/js/moundshell-sandbox-media.js"></script>
+<script defer src="/web/js/moundshell-sandbox-drama.js"></script>
+<script defer src="/web/js/moundshell-sandbox-mystery.js"></script>
 <script defer src="/web/js/cyber-hidden-wiki.js"></script>
 <script defer src="/web/js/cyber-dark-social.js"></script>
 <script defer src="/web/js/cyber-downloads.js"></script>
@@ -635,6 +668,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/shroud.js"></script>
 <script defer src="/web/js/openwhip.js"></script>
 <script defer src="/web/js/os-shell.js"></script>
+<script defer src="/web/js/os-multitask.js"></script>
 <script defer src="/web/js/main.js"></script>
 <script defer src="/web/js/guard.js"></script>
 <script defer src="/web/js/privacy.js"></script>
@@ -644,15 +678,16 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/walk.js"></script>
 <script defer src="/web/js/appedit.js"></script>
 <script defer src="/web/js/repo-store.js"></script>
+<script defer src="/web/js/moundshell-view.js"></script>
+<script defer src="/web/js/moundshell-sandbox-controls.js"></script>
+<script defer src="/web/js/moundshell-notepad.js"></script>
 <script defer src="/web/js/moundshell.js"></script>
-<script>/* the splash plays its awakening choreography, then parts as the workspace cascades into place underneath */
-(function(){var t0=Date.now(),b0=document.getElementById('boot');if(b0){window.OA_BOOT_HTML=b0.innerHTML;b0.onclick=function(){off(true)};}
-function enter(){var d=document.documentElement;d.classList.remove('boot-enter');void d.offsetWidth;d.classList.add('boot-enter');setTimeout(function(){d.classList.remove('boot-enter')},1400);}
-function finish(b){if(!b||b.classList.contains('done'))return;var s=b.querySelector('.bs');if(s)s.textContent='Workspace ready · 100% on-device';b.classList.add('done');enter();setTimeout(function(){if(b.parentNode)b.parentNode.removeChild(b)},560);}
-function off(now){var b=document.getElementById('boot');if(!b||b.classList.contains('done'))return;var still=false;try{still=localStorage.getItem('oa_motion')==='off'||matchMedia('(prefers-reduced-motion:reduce)').matches;}catch(e){}
-var wait=(now||still)?0:Math.max(0,960-(Date.now()-t0));setTimeout(function(){finish(b)},wait);}
-window.OA_REPLAY_BOOT=function(){var old=document.getElementById('boot');if(old)old.remove();if(!window.OA_BOOT_HTML)return;var b=document.createElement('div');b.id='boot';b.setAttribute('role','status');b.title='Click to skip';b.innerHTML=window.OA_BOOT_HTML;b.onclick=function(){finish(b)};document.body.appendChild(b);setTimeout(function(){finish(b)},1450);};
-if(document.readyState!=='loading')off();else addEventListener('DOMContentLoaded',function(){off()});addEventListener('load',function(){off()});setTimeout(function(){off(true)},7000);})();</script>
+<script>/* Reveal the workspace as soon as it is ready. The full animation is available from Appearance. */
+(function(){var b0=document.getElementById('boot');if(b0){window.OA_BOOT_HTML=b0.innerHTML;b0.onclick=off;}
+function finish(b){if(!b||b.classList.contains('done'))return;b.classList.add('done');setTimeout(function(){b.remove()},160);}
+function off(){finish(b0);}
+window.OA_REPLAY_BOOT=function(){var old=document.getElementById('boot');if(old)old.remove();if(!window.OA_BOOT_HTML)return;var b=document.createElement('div');b.id='boot';b.className='boot-replay';b.setAttribute('role','status');b.title='Click to skip';b.innerHTML=window.OA_BOOT_HTML;b.onclick=function(){finish(b)};document.body.appendChild(b);setTimeout(function(){finish(b)},1450);};
+if(document.readyState!=='loading')off();else addEventListener('DOMContentLoaded',off);addEventListener('load',off);setTimeout(off,7000);})();</script>
 </body></html>
 
 

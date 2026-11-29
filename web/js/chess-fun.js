@@ -56,7 +56,7 @@
   const queue = []; let showing = false;
   function toast(d) {
     queue.push(d); if (showing) return; showing = true;
-    const next = () => { const x = queue.shift(); if (!x) { showing = false; return; } const el = document.createElement('div'); el.className = 'achtoast'; el.innerHTML = '<div class="ai">' + x.icon + '</div><div><b>Achievement unlocked!</b><div class="an">' + esc(x.name) + '</div><div class="small mute">' + esc(x.desc) + ' · +' + x.xp + ' XP</div></div>'; document.body.appendChild(el); Fx.confetti({ n: 70, x: innerWidth - 140, y: innerHeight - 120 }); setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); next(); }, 400); }, 3600); };
+    const next = () => { const x = queue.shift(); if (!x) { showing = false; return; } const el = document.createElement('div'); el.className = 'achtoast'; el.innerHTML = '<div class="ai">' + x.icon + '</div><div><b>Achievement unlocked!</b><div class="an">' + esc(x.name) + '</div><div class="small mute">' + esc(x.desc) + ' · +' + x.xp + ' XP</div></div>'; (A.topMount ? A.topMount(el) : document.body.appendChild(el)); Fx.confetti({ n: 70, x: innerWidth - 140, y: innerHeight - 120 }); setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); next(); }, 400); }, 3600); };
     next();
   }
   const Ach = {

@@ -4,8 +4,8 @@
    owner, so a screenshot on a Windows box looks like Windows and a camera-roll photo looks like a photo.
    Nothing here loads a stored asset or reaches the network; it all comes from a seeded canvas. */
 (() => {
-  const A = typeof window !== 'undefined' ? (window.A || (window.A = {})) : null;
-  if (!A) return;
+  const IMG = typeof window !== 'undefined' ? (window.A || (window.A = {})) : null;
+  if (!IMG) return;
   const W = 1280, H = 800;
   const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Courier New", monospace';
   const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
@@ -678,11 +678,26 @@
   };
 
   /* ---------------------------------------------------------------- the viewer */
-  let keyHandler = null;
+  let keyHandler = null, fsHandler = null;
+  /* A picture opened anywhere in the app must come to the front — even while a page, a cyber-desktop window or a
+     terminal is natively fullscreen. Only the fullscreen element's own subtree paints, so the viewer mounts inside
+     it (falling back to <body>) and follows every fullscreen change. */
+  const REPLACED = /^(?:IFRAME|VIDEO|CANVAS|IMG|EMBED|OBJECT)$/;
+  function overlayHost() {
+    const fs = typeof document !== 'undefined' ? document.fullscreenElement : null;
+    return fs && fs.appendChild && !REPLACED.test(fs.tagName || '') ? fs : document.body;
+  }
+  function mountTop(el) {
+    const fs = typeof document !== 'undefined' ? document.fullscreenElement : null;
+    if (fs && REPLACED.test(fs.tagName || '')) { try { document.exitFullscreen().catch(() => { }); } catch (e) { } }
+    const host = overlayHost();
+    if (el.parentNode !== host || host.lastElementChild !== el) host.appendChild(el);
+  }
   function close() {
     const ov = typeof document !== 'undefined' && document.getElementById('timg-ov');
     if (ov) ov.remove();
     if (keyHandler) { document.removeEventListener('keydown', keyHandler); keyHandler = null; }
+    if (fsHandler) { document.removeEventListener('fullscreenchange', fsHandler); fsHandler = null; }
     return true;
   }
   function show(opts) {
@@ -691,7 +706,7 @@
     close();
     const ov = document.createElement('div');
     ov.id = 'timg-ov';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;' +
+    ov.style.cssText = 'position:fixed;inset:0;z-index:2147483500;display:flex;align-items:center;justify-content:center;' +
       'background:rgba(3,6,9,.86);padding:18px;cursor:zoom-out;';
     const card = document.createElement('div');
     card.style.cssText = 'display:flex;flex-direction:column;gap:10px;max-width:min(1180px,96vw);max-height:94vh;';
@@ -714,15 +729,25 @@
     card.appendChild(canvas); card.appendChild(foot);
     ov.appendChild(card);
     ov.addEventListener('click', close);
-    document.body.appendChild(ov);
+    mountTop(ov);
+    fsHandler = () => { if (ov.isConnected) mountTop(ov); };
+    document.addEventListener('fullscreenchange', fsHandler);
     keyHandler = e => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', keyHandler);
     return m;
   }
 
-  A.imageSpec = model;
-  A.imageDraw = draw;
-  A.imageView = show;
-  A.imageViewerClose = close;
+  /* The app keeps its own A as a top-level const and never puts that object on window, while the guest terminal
+     has no app A at all. A shell's opener can only see one of them, so the viewer is published on both: whatever
+     object a terminal UI looks up, the pictures it opens are really drawn. */
+  function publish(target) {
+    if (!target) return;
+    target.imageSpec = model;
+    target.imageDraw = draw;
+    target.imageView = show;
+    target.imageViewerClose = close;
+  }
+  publish(IMG);
+  try { if (typeof A !== 'undefined' && A && A !== IMG) publish(A); } catch (e) { }
   if (typeof module !== 'undefined' && module.exports) module.exports = { model, draw, show };
 })();

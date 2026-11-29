@@ -73,7 +73,7 @@
 
   /* ---------- the sidebar ---------- */
   const coreBuild = A.buildNav, coreMark = A.navMark;
-  let coreClick = null, lastCur = null, inkT = 0;
+  let coreClick = null, lastCur = null;
   const opens = () => { try { return JSON.parse(ls.get('sh_open', '[]')) || []; } catch (e) { return []; } };
   const isMin = () => root.classList.contains('rail-min');
   /* a menu you unfold by hand stays unfolded (remembered); one that unfolded because you went to a page inside it
@@ -83,35 +83,13 @@
     if (auto) autoOpen.add(g); else { autoOpen.delete(g); const o = opens().filter(x => x !== g); if (open) o.push(g); ls.set('sh_open', JSON.stringify(o)); }
     const box = nav.querySelector('.ngl[data-g="' + g + '"]'), b = nav.querySelector('button[data-grp="' + g + '"]');
     if (box) box.classList.toggle('open', open); if (b) b.setAttribute('aria-expanded', open ? 'true' : 'false');
-    follow();
-  };
-  /* the marker behind the current page: it glides to the page's row (or to its menu when that menu is folded) */
-  /* ink() measures the page, which forces the browser to lay out all ~14,000 elements. While the app starts it was called
-     once per sidebar rebuild (about 4 seconds of layout in the first 20). Now every request in one frame shares one measurement. */
-  let inkQ = 0;
-  const ink = () => { if (!inkQ) inkQ = requestAnimationFrame(() => { inkQ = 0; inkNow(); }); };
-  const inkNow = () => {
-    const el = nav.querySelector('.nink'); if (!el) return;
-    let t = nav.querySelector('button[data-tab].on');
-    if (t && (isMin() || !t.offsetParent || (t.closest('.ngl') && !t.closest('.ngl').classList.contains('open')))) { const g = t.closest('.ngl'); t = g ? nav.querySelector('button[data-grp="' + g.dataset.g + '"]') : t; }
-    if (!t || !t.offsetParent) { el.style.opacity = '0'; return; }
-    const nr = nav.getBoundingClientRect(), r = t.getBoundingClientRect();
-    el.style.opacity = '1'; el.style.width = r.width + 'px'; el.style.height = r.height + 'px';
-    el.style.transform = 'translate(' + (r.left - nr.left + nav.scrollLeft) + 'px,' + (r.top - nr.top + nav.scrollTop) + 'px)';
-  };
-  /* while a menu unfolds, rows move every frame: the marker follows them instead of gliding after them */
-  const follow = () => {
-    const el = nav.querySelector('.nink'); if (!el) return; cancelAnimationFrame(inkT);
-    const t0 = performance.now(); el.classList.add('live');
-    const step = now => { inkNow(); if (now - t0 < 380) inkT = requestAnimationFrame(step); else { el.classList.remove('live'); ink(); } };
-    inkT = requestAnimationFrame(step); setTimeout(() => { el.classList.remove('live'); ink(); }, 420);
   };
   /* each app's drawn logo keeps the colour it wears on the desktop (A.tint), so a page is the same colour everywhere */
   const tintCss = n => (A.tint ? ' style="color:' + A.tint(n) + '"' : '');
   const row = (n, sub, idx) => '<button type="button" data-tab="' + n + '"' + (sub ? ' class="nsub"' : '') + ' style="--i:' + (idx || 0) + '" title="' + esc(A.tabs[n].label) + '"><span class="ni"' + tintCss(n) + '>' + (IC[n] ? svg(IC[n]) : esc(A.NAVIC[n] || '•')) + '</span><span class="nl">' + esc(A.tabs[n].label) + '</span></button>';
   const build = () => {
     const seen = {}, open = opens(), cur = A.groupOf(A.cur);
-    let h = '<i class="nink" aria-hidden="true"></i>', idx = 0;
+    let h = '', idx = 0;
     A.order.filter(n => !A.tabs[n].hidden).forEach(n => {
       const gid = A.groupOf(n); if (!gid) { h += row(n, 0, idx++); return; } if (seen[gid]) return; seen[gid] = 1;
       const g = A.NAVGROUPS.find(x => x.id === gid), isOpen = open.includes(gid) || cur === gid; if (cur === gid && !open.includes(gid)) autoOpen.add(gid);
@@ -127,12 +105,10 @@
     nav.querySelectorAll('button[data-grp]').forEach(b => b.classList.toggle('has', b.dataset.grp === g));
     /* arriving on a page inside a folded menu unfolds it once; folding it again afterwards is respected */
     if (A.cur !== lastCur) {
-      lastCur = A.cur; let moved = false;
-      autoOpen.forEach(x => { if (x !== g) { autoOpen.delete(x); const bx = nav.querySelector('.ngl[data-g="' + x + '"]'), bb = nav.querySelector('button[data-grp="' + x + '"]'); if (bx) bx.classList.remove('open'); if (bb) bb.setAttribute('aria-expanded', 'false'); moved = true; } });
+      lastCur = A.cur;
+      autoOpen.forEach(x => { if (x !== g) { autoOpen.delete(x); const bx = nav.querySelector('.ngl[data-g="' + x + '"]'), bb = nav.querySelector('button[data-grp="' + x + '"]'); if (bx) bx.classList.remove('open'); if (bb) bb.setAttribute('aria-expanded', 'false'); } });
       const box = g && nav.querySelector('.ngl[data-g="' + g + '"]'); if (box && !box.classList.contains('open')) { setOpen(g, true, true); return; }
-      if (moved) { follow(); return; }
     }
-    ink();
   };
   /* with the sidebar folded to icons, a menu opens as a small list beside it */
   const flyout = b => {
@@ -150,15 +126,14 @@
     if (!coreClick) { coreBuild(); coreClick = nav.onclick; }             // the classic bar wires its own handlers once; they are kept for when the look is switched back
     if (on) build(); else { nav.onclick = coreClick; nav.removeAttribute('aria-label'); coreBuild(); }
   };
-  A.navMark = () => { if (on && nav.querySelector('.nink')) mark(); else coreMark(); };
+  A.navMark = () => { if (on) mark(); else coreMark(); };
   /* the classic bar turns the mouse wheel into sideways scrolling; in the sidebar the wheel must scroll it up and down */
   nav.addEventListener('wheel', e => { if (on) e.stopImmediatePropagation(); }, true);
-  nav.addEventListener('scroll', () => { if (on) ink(); }, { passive: true });
-  addEventListener('resize', () => { if (on) { fit(); ink(); } });
+  addEventListener('resize', () => { if (on) fit(); });
 
   /* folded to icons: by choice (the button in the top bar), or by itself in a narrow window */
   const narrow = () => innerWidth < 900;
-  const fit = () => { const min = ls.get('sh_rail', '') === 'min' || narrow(); if (min !== isMin()) { root.classList.toggle('rail-min', min); follow(); } };
+  const fit = () => { const min = ls.get('sh_rail', '') === 'min' || narrow(); if (min !== isMin()) root.classList.toggle('rail-min', min); };
   const toggleRail = () => {
     if (narrow()) { A.toast('The sidebar shows names again in a wider window.'); return; }
     ls.set('sh_rail', isMin() ? '' : 'min'); fit();
@@ -181,56 +156,6 @@
   };
   const undress = () => { Object.keys(keep).forEach(id => { const b = $(id); if (b) b.innerHTML = keep[id]; delete keep[id]; }); const f = $('shfold'); if (f) f.remove(); };
 
-  /* ---------- a soft light and subtle 3D tilt under the pointer on cards (zero-reflow cached rect) ---------- */
-  const CARD_SEL = '.card, .td-card, .td-tile, .feat, .gcard, .nw-ev, .mk-tile, .am-card, #sst .stl, #sth .thm, .poC';
-  let lit = null, litRect = null, litRectAt = 0, raf = 0, px = 0, py = 0, lastTarget = null;
-  const clearLit = el => { if (!el) return; el.classList.remove('lit'); el.style.removeProperty('--rx'); el.style.removeProperty('--ry'); };
-  addEventListener('scroll', () => { litRect = null; }, { passive: true, capture: true });
-  addEventListener('resize', () => { litRect = null; }, { passive: true });
-  document.addEventListener('pointermove', e => {
-    if (!on || document.hidden || e.pointerType === 'touch') return;
-    const t = e.target;
-    // Skip WebGL/heavy interactive canvases completely so 3D Brain, 3D Globe & Games stay locked at max FPS
-    if (!t || t.tagName === 'CANVAS' || t.tagName === 'IFRAME' || A.cur === 'brain' || A.cur === 'globe') {
-      if (lit) { clearLit(lit); lit = null; litRect = null; }
-      return;
-    }
-    px = e.clientX; py = e.clientY; lastTarget = t;
-    if (raf) return;
-    raf = requestAnimationFrame(() => {
-      raf = 0; if (A.motion && A.motion.still && A.motion.still()) return;
-      const c = lastTarget && lastTarget.closest ? lastTarget.closest(CARD_SEL) : null;
-      if (lit && lit !== c) { clearLit(lit); litRect = null; }
-      if (c) {
-        const now = performance.now();
-        if (lit !== c || !litRect || now - litRectAt > 350) { litRect = c.getBoundingClientRect(); litRectAt = now; }
-        const r = litRect, x = px - r.left, y = py - r.top;
-        c.style.setProperty('--mx', x + 'px'); c.style.setProperty('--my', y + 'px');
-        if (r.width > 30 && r.height > 24 && r.height < 420) {
-          const rx = Math.max(-1, Math.min(1, (y - r.height / 2) / (r.height / 2))), ry = Math.max(-1, Math.min(1, (x - r.width / 2) / (r.width / 2)));
-          c.style.setProperty('--rx', (-rx * 2.6).toFixed(2) + 'deg');
-          c.style.setProperty('--ry', (ry * 2.6).toFixed(2) + 'deg');
-        }
-        c.classList.add('lit');
-      }
-      lit = c || null;
-    });
-  }, { passive: true });
-
-  /* ---------- tactile luminous click pulse on buttons, chips and tiles (zero DOM mutation) ---------- */
-  document.addEventListener('pointerdown', e => {
-    if (!on || (A.motion && A.motion.still && A.motion.still())) return;
-    const mk = e.target && e.target.closest && e.target.closest('svg.mark');
-    if (mk) { mk.classList.remove('mk-spin'); void mk.offsetWidth; mk.classList.add('mk-spin'); setTimeout(() => mk.classList.remove('mk-spin'), 750); }
-    const b = e.target && e.target.closest && e.target.closest('.pri, .ib, .chip, #nav button, .td-tile, .stl, .thm');
-    if (!b || b.disabled) return;
-    const r = b.getBoundingClientRect();
-    b.style.setProperty('--cx', Math.round(e.clientX - r.left) + 'px');
-    b.style.setProperty('--cy', Math.round(e.clientY - r.top) + 'px');
-    b.classList.remove('sh-pulse'); void b.offsetWidth; b.classList.add('sh-pulse');
-    clearTimeout(b._shpt); b._shpt = setTimeout(() => b.classList.remove('sh-pulse'), 520);
-  }, { passive: true });
-
   /* ---------- switching the look on and off ---------- */
   const sync = () => {
     const want = wantLook(); if (want === on && root.classList.contains('sh') === on) return;
@@ -246,11 +171,10 @@
   new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-style'] });
   /* other scripts add their top-bar buttons (History, Focus) after this one runs, and Talk changes its words while listening */
   A.ready.push(() => {
-    dress(); setTimeout(() => { if (on) { dress(); ink(); } }, 700);
-    setTimeout(() => { if (on) { dress(); ink(); } }, 2400);
+    dress(); setTimeout(() => { if (on) { dress(); } }, 700);
+    setTimeout(() => { if (on) { dress(); } }, 2400);
     if (A.cmd && A.cmd.reg) A.cmd.reg({ id: 'look:replay-boot', title: 'Replay opening animation', sub: 'Watch the Moundshroud awakening sequence again', icon: '✨', group: 'Look', tags: 'boot splash intro animation logo opening', run: replayBoot });
   });
-  if (A.on) A.on('tab', () => { if (on && !document.hidden) ink(); });
 
   /* ---------- the first time the new look appears: say so, and offer the way back ---------- */
   A.ready.push(() => {

@@ -1400,7 +1400,7 @@
 
   G.makeSql && (G.shells = []);
   G.shells = [
-    G.makeBash(), G.makePowershell(), G.makeCmd(), G.makePython(), G.makeNode(),
+    G.makeBash(), G.makePowershell(), G.makeCmd(), G.makeZsh(), G.makePython(), G.makeNode(),
     G.makeSql(), G.makeGit(), G.makeDocker(), G.makeNetwork(), G.makeCrypto()
   ];
 })();

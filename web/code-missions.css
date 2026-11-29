@@ -1,0 +1,64 @@
+/* Coding mission and First steps styles shared by the full app and the Cyber edition. */
+.cl-card.cl-mission,
+.cl-card.cl-mission-question {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: clamp(16px, 3vw, 26px);
+  margin: 0 0 12px;
+  background: var(--panel);
+}
+
+.cl-card.cl-mission {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--acc) 16%, var(--panel)), var(--panel) 72%);
+  border-color: color-mix(in srgb, var(--acc) 45%, var(--line));
+}
+
+.cl-mission h2, .cl-mission-question h3 { margin: 4px 0 8px; }
+.cl-mission p { max-width: 64ch; margin: 8px 0 14px; }
+.cl-mission .row, .cl-mission-player .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cl-mission-kicker { color: var(--acc); font-size: 12px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; }
+.cl-mission-player > button:first-child { margin-bottom: 10px; }
+.cl-mission-steps { display: flex; gap: 6px; margin: 12px 0 4px; }
+.cl-mission-step { min-height: 7px; flex: 1; border-radius: 6px; background: var(--line); }
+.cl-mission-step.current { outline: 1px solid var(--acc); outline-offset: 1px; }
+.cl-mission-step.correct { background: var(--ok, #32966d); }
+.cl-mission-step.guided { background: #b28b40; }
+.cl-mission-step.missed, .cl-mission-step.skipped { background: var(--bad, #ac4a53); }
+.cl-mission-medal { color: #c49a54; font-weight: 700; }
+.cl-mission-actions { margin-top: 14px; }
+.cl-mission-clue, .cl-mission-feedback {
+  border-radius: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  background: var(--panel2);
+  line-height: 1.55;
+}
+.cl-mission-clue { border-left: 3px solid var(--acc); white-space: pre-wrap; }
+.cl-mission-feedback { border-left: 3px solid #b28b40; }
+.cl-mission-feedback.correct { border-color: var(--ok, #32966d); }
+.cl-mission-answer { margin: 4px 0 9px; }
+.cl-mission-answer code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cl-mission-code, .cl-mission-text {
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: 13px/1.55 Consolas, "Cascadia Mono", monospace;
+}
+.cl-mission-code { overflow: auto; tab-size: 4; }
+.cl-mission-error-line { background: color-mix(in srgb, var(--bad, #ac4a53) 25%, transparent); }
+.cl-mission-code input { width: 8em; color: inherit; font: inherit; background: var(--panel); border: 1px solid var(--acc); border-radius: 4px; }
+.cl-mission-text { min-width: min(220px, 100%); flex: 1; color: inherit; resize: vertical; }
+.cl-mission-shortcut { margin-top: 4px; }
+.cl-mission-choices { display: grid; gap: 7px; }
+.cl-mission-choices button { text-align: left; min-height: 36px; }
+.cl-first-glossary { margin-top: 12px; }
+.cl-first-glossary summary { cursor: pointer; font-weight: 650; }
+.cl-first-glossary dt { font-weight: 650; }
+.cl-first-glossary dd { margin: 0 0 6px; }
+.cl-first-explain { line-height: 1.6; padding-inline-start: 1.4em; }
+.cl-first-explain li + li { margin-top: 7px; }
+.cl-mission-choices button:hover, .cl-mission-player button:focus-visible, .cl-mission-player :is(input, textarea):focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}

@@ -12,7 +12,8 @@ function mdInline(s) {
     work = work.replace(/\$\$([^$\n]+?)\$\$/g, (_, m) => '@@MDM' + (math.push(mdMath(m, true)) - 1) + '@@');
     work = work.replace(/(^|[^\\$])\$([^\s$`][^$\n]*?[^\s$`]|[^\s$`])\$/g, (all, pre, m) => /\d/.test(m[0]) && !/[\\^_{}=+\-*/a-z]/i.test(m) ? all : pre + '@@MDM' + (math.push(mdMath(m, false)) - 1) + '@@');
   }
-  let out = esc(work).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?]|$)/g, '$1<i>$2</i>');
+  /* [name](https://link): only http(s) becomes a link, so a note or a page cannot smuggle in another scheme */
+  let out = esc(work).replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?]|$)/g, '$1<i>$2</i>');
   if (math.length) out = out.replace(/@@MDM(\d+)@@/g, (_, i) => math[+i]);
   return out;
 }

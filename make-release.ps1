@@ -30,7 +30,8 @@ try {
   foreach ($f in 'server.js', 'Listener.cs', 'install-mcode.ps1', 'open-moundshroud.ps1', 'ocr.ps1', 'pc-volume.ps1', 'snapshot.ps1', 'restore-snapshot.ps1', 'apply-update.ps1', 'update.json', 'SNAPSHOTS.txt', 'README.md', 'LICENSE', 'START-HERE.txt', 'VERSION', 'setup.ps1', 'Setup-Moundshroud.bat') {
     $p = Join-Path $root $f; if (Test-Path $p) { Copy-Item $p (Join-Path $pkg $f) -Force } else { Write-Host "  (missing, skipped: $f)" -ForegroundColor Yellow }
   }
-  foreach ($d in 'bin', 'lib', 'py', 'web') { Copy-Item (Join-Path $root $d) (Join-Path $pkg $d) -Recurse -Force }
+  foreach ($d in 'bin', 'lib', 'py', 'web', 'fianchetto') { Copy-Item (Join-Path $root $d) (Join-Path $pkg $d) -Recurse -Force }
+  foreach ($d in '.upstream', 'data', 'books', 'engines') { Remove-Item (Join-Path $pkg "fianchetto\$d") -Recurse -Force -ErrorAction SilentlyContinue }   # Fianchetto mode: Leif's app (by Sneak3), without the sync originals or any personal folders
   Remove-Item (Join-Path $pkg 'web\music') -Recurse -Force -ErrorAction SilentlyContinue                      # the songs are large and are fetched separately
   Get-ChildItem (Join-Path $pkg 'py') -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force (Join-Path $pkg 'data') | Out-Null
@@ -56,18 +57,22 @@ try {
   if ($bad.Count) { throw "The package mentions personal details in $($bad.Count) file(s); fix those before shipping." }
   # split: part 2 = the bulky reference data
   $all = Get-ChildItem $pkg -Recurse -File; $isData = { param($f) $r = $f.FullName.Substring($pkg.Length + 1).Replace('\', '/'); $r -like 'web/data/*' -or $r -eq 'data/cmudict.dict' }
+  # part 3 = Fianchetto mode (Leif's chess app, about 70 MB with its offline text reader and piece sets): optional, Classic chess works without it
+  $isFc = { param($f) $f.FullName.Substring($pkg.Length + 1).Replace('\', '/') -like 'fianchetto/*' }
+  $p3 = $all | Where-Object { & $isFc $_ }; $all = $all | Where-Object { -not (& $isFc $_) }
   $p2 = $all | Where-Object { & $isData $_ }; $p1 = $all | Where-Object { -not (& $isData $_) }
-  $z1 = Join-Path $out "Moundshroud-$ver-part1-program.zip"; $z2 = Join-Path $out "Moundshroud-$ver-part2-data.zip"; Zip $z1 $p1; Zip $z2 $p2
-  $lim = 10MB * 0.95; $sizes = @($z1, $z2) | ForEach-Object { (Get-Item $_).Length }
-  $sums = @($z1, $z2) | ForEach-Object { (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower() + '  ' + (Split-Path $_ -Leaf) }; Set-Content (Join-Path $out 'SHA256.txt') $sums -Encoding ASCII
-  Write-Host ("Part 1: {0:N2} MB ({1} files)   Part 2: {2:N2} MB ({3} files)" -f ($sizes[0] / 1MB), @($p1).Count, ($sizes[1] / 1MB), @($p2).Count)
-  if ($sizes | Where-Object { $_ -gt $lim }) { Write-Host '  WARNING: a part is close to or over Discord''s free 10 MB limit.' -ForegroundColor Yellow }
+  $z1 = Join-Path $out "Moundshroud-$ver-part1-program.zip"; $z2 = Join-Path $out "Moundshroud-$ver-part2-data.zip"; $z3 = Join-Path $out "Moundshroud-$ver-part3-fianchetto.zip"; Zip $z1 $p1; Zip $z2 $p2; Zip $z3 $p3
+  $lim = 10MB * 0.95; $sizes = @($z1, $z2, $z3) | ForEach-Object { (Get-Item $_).Length }
+  $sums = @($z1, $z2, $z3) | ForEach-Object { (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower() + '  ' + (Split-Path $_ -Leaf) }; Set-Content (Join-Path $out 'SHA256.txt') $sums -Encoding ASCII
+  Write-Host ("Part 1: {0:N2} MB ({1} files)   Part 2: {2:N2} MB ({3} files)   Part 3 (Fianchetto, optional): {4:N2} MB ({5} files)" -f ($sizes[0] / 1MB), @($p1).Count, ($sizes[1] / 1MB), @($p2).Count, ($sizes[2] / 1MB), @($p3).Count)
+  if ($sizes[0..1] | Where-Object { $_ -gt $lim }) { Write-Host '  WARNING: part 1 or 2 is close to or over Discord''s free 10 MB limit.' -ForegroundColor Yellow }
+  if ($sizes[2] -gt $lim) { Write-Host '  Note: part 3 (Fianchetto) is over Discord''s free 10 MB limit; share it through GitHub or itch.io instead.' -ForegroundColor Yellow }
   $msg = @"
 Hey! Here's Moundshroud, a private assistant that runs on your own PC (AI chat that works offline, a star chart, calendar, kitchen, garden, music, chess, a Bible and lots more). Nothing is sent to the internet.
 
 What to do (about 10 minutes plus the AI download):
-1. Download BOTH zip files I attached: part1-program and part2-data.
-2. Unzip BOTH into the SAME new folder, for example C:\Moundshroud (not inside OneDrive, and not from inside the zip).
+1. Download BOTH zip files I attached: part1-program and part2-data. (part3-fianchetto is optional: it adds Fianchetto, a second chess app with books you can play through.)
+2. Unzip BOTH (and part3 if you have it) into the SAME new folder, for example C:\Moundshroud (not inside OneDrive, and not from inside the zip).
 3. Open that folder and double-click  Setup-Moundshroud.bat
    - If Windows says "Windows protected your PC", click More info, then Run anyway. (It says that for anything not from a big company. The setup is plain text, so you can open it and read it.)
    - Say Yes when it offers to install Node.js and Ollama (both free and standard), and pick the Small AI model unless you have a graphics card with 8 GB or more.

@@ -81,7 +81,7 @@
 .nw-read{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:flex;justify-content:center;padding:30px 12px}
 .nw-read>div{background:var(--bg);border:1px solid var(--line);border-radius:14px;max-width:760px;width:100%;overflow:auto;padding:22px 28px 40px}
 .nw-read p{font-size:16px;line-height:1.65;margin:0 0 12px}
-.nw-brief{max-width:860px;margin:0 auto;padding:16px 20px 40px;overflow:auto;flex:1;min-height:0}
+.nw-brief{max-width:min(1180px,100%);width:100%;margin:0 auto;padding:16px 20px 40px;overflow:auto;flex:1;min-height:0}
 .nw-bi{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
 .nw-bn{font-size:24px;font-weight:800;color:var(--acc);width:30px;flex:none}
 .nw-srcs{overflow:auto;padding:14px 18px 40px;flex:1;min-height:0}

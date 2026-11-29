@@ -48,7 +48,7 @@
     const studio = window.TerminalPuzzles;
     if (!studio) return L.makeRoom(shell, depth, puzzleSeed);
     const options = { shell, difficulty, seed: puzzleSeed, category: 'auto', extraLayers: extraLayers(depth) };
-    if (['bash', 'powershell', 'cmd'].includes(shell)) {
+    if (['bash', 'powershell', 'cmd', 'zsh'].includes(shell)) {
       // Keep the number of stages consistent even when the scenario changes.
       if (difficulty === 'medium') options.category = 'pipeline';
       if (difficulty === 'hard') options.category = ['corrupt_shards', 'forensic_corr', 'pipeline'][puzzleSeed % 3];

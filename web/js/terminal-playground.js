@@ -16,10 +16,10 @@
   const box = 'border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:10px 12px';
   const pill = (t, col) => '<span style="display:inline-block;margin:0 4px 4px 0;padding:2px 8px;border-radius:999px;font-size:11.5px;border:1px solid ' + (col || 'var(--line)') + ';color:' + (col || 'var(--mute)') + ';background:rgba(255,255,255,.03)">' + esc(t) + '</span>';
 
-  const fileShells = ['bash', 'powershell', 'cmd'];
+  const fileShells = ['bash', 'powershell', 'cmd', 'zsh'];
   const sampleFiles = 'fragments/part1.txt = FLAG{\nfragments/part2.txt = CUSTOM_\nfragments/part3.txt = PUZZLE}\nREADME.txt = Combine all three fragments in fragments/!';
   const field = (label, control) => '<label class="small" style="display:grid;gap:3px;min-width:0">' + label + control + '</label>';
-  const RESET = { bash: 'reset', powershell: 'Reset', cmd: 'reset', python: 'reset()', node: 'clear', sql: 'RESET;', git: 'git reset-sandbox', docker: 'reset', network: 'reset', crypto: 'reset', pentest: 'reset-target', remote: 'reset-range' };
+  const RESET = { bash: 'reset', powershell: 'Reset', cmd: 'reset', zsh: 'reset', python: 'reset()', node: 'clear', sql: 'RESET;', git: 'git reset-sandbox', docker: 'reset', network: 'reset', crypto: 'reset', pentest: 'reset-target', remote: 'reset-range' };
   /* the two Security ranges practise their own objectives; the Labyrinth and Puzzle Studio cover the ten terminals */
   const labDepthOf = id => {
     try { const v = JSON.parse(localStorage.getItem('tplab_' + id) || '{}'); return Math.max(1, v.depth | 0 || 1); } catch (e) { return 1; }
@@ -101,7 +101,7 @@
        change the sandbox, a job, a puzzle or a real file. */
     const HELP_FACTORY = {
       bash: () => TP.makeBash && TP.makeBash(), powershell: () => TP.makePowershell && TP.makePowershell(),
-      cmd: () => TP.makeCmd && TP.makeCmd(), python: () => TP.makePython && TP.makePython(),
+      cmd: () => TP.makeCmd && TP.makeCmd(), zsh: () => TP.makeZsh && TP.makeZsh(), python: () => TP.makePython && TP.makePython(),
       node: () => TP.makeNode && TP.makeNode(), sql: () => TP.makeSql && TP.makeSql(),
       git: () => TP.makeGit && TP.makeGit(), docker: () => TP.makeDocker && TP.makeDocker(),
       network: () => TP.makeNetwork && TP.makeNetwork(), crypto: () => TP.makeCrypto && TP.makeCrypto(),
@@ -1092,11 +1092,39 @@
         if (S.mode === 'sandbox' && current()?.importFile) drop.title = 'Drop files from this PC here to copy them into the sandbox';
       }
       const inp = $('tpgin');
+      if (tpgTC) { try { tpgTC.destroy(); } catch (e) { } tpgTC = null; }
       if (inp) {
         const key = logKey(S.shell);
         inp.value = drafts[key] || '';
         maskInput();
         inp.oninput = () => { drafts[key] = inp.value.slice(0, 8000); saveView(key); };
+        tpgTC = window.TerminalComplete ? window.TerminalComplete.attach(inp, () => {
+          const sh = current();
+          const win = sh.id === 'powershell' || sh.id === 'cmd';
+          return {
+            disabled: !!(multiline && inp.value.includes('\n')),
+            shell: sh.id,
+            commands: () => commandNames(sh),
+            tree: () => {
+              const files = discoveryTree();
+              const snap = files && (S.mode === 'sandbox' ? (byId(S.shell)?.workspace?.() || byId(S.shell))?.snapshot?.() : S.mode === 'lab' ? labSession(S.shell)?.room?.()?.snapshot?.() : puzSession(S.shell)?.snapshot?.()?.workspace);
+              if (!files || !Array.isArray(snap?.cwd)) return null;
+              return { tree: files.tree, cwd: snap.cwd, home: files.home || [], rootPrefix: (win && S.mode === 'sandbox') ? ['C:'] : [] };
+            },
+            extraWords: () => {
+              const words = [];
+              try {
+                for (const p of sh.palette || []) {
+                  const cmd = typeof p === 'string' ? p : (p && (p.c || p.cmd));
+                  if (cmd) for (const tok of String(cmd).split(/\s+/).slice(1)) {
+                    if (/^[\w./:-]{2,}$/.test(tok) && !tok.startsWith('-')) words.push(tok);
+                  }
+                }
+              } catch (e) { }
+              return words;
+            }
+          };
+        }) : null;
         inp.onkeydown = ev => {
           const key = logKey(S.shell);
           // The /swarm role list takes the arrow keys while it is open; Enter, Delete and Backspace only on an empty line.
@@ -1104,6 +1132,7 @@
           if (swarmList?.picking?.() && (/^Arrow|^Escape$/.test(ev.key) || /^(?:Enter|Delete|Backspace)$/.test(ev.key) && !inp.value) && swarmList.key(ev.key)) {
             ev.preventDefault(); ev.stopPropagation(); paintOut(); paintPrompt(); return;   // Escape must not also leave the tab (main.js)
           }
+          if (tpgTC && tpgTC.handleKey(ev)) return;
           if (ev.key === 'Enter' && !ev.isComposing && !(multiline && ev.shiftKey)) { ev.preventDefault(); exec(inp.value); }
           else if ((ev.key === 'ArrowUp' || ev.key === 'ArrowDown') && !(multiline && inp.value.includes('\n'))) {
             ev.preventDefault();
@@ -1127,7 +1156,7 @@
               inp.value = ''; inp.oninput(); saveView(key); paintOut(); paintPrompt(); maskInput();
             }
           }
-          else if (ev.key === 'Tab' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !(multiline && inp.value.includes('\n'))) {
+          else if (!tpgTC && ev.key === 'Tab' && !ev.shiftKey && !ev.ctrlKey && !ev.altKey && !(multiline && inp.value.includes('\n'))) {
             ev.preventDefault();
             complete(inp, key);
           }
@@ -1217,11 +1246,34 @@
       draw();
     }
 
-    /* Tab completion, as in bash: the first word completes command names, later words complete paths from the shell's
-       own file tree. One match is filled in; several fill the common start, and a second Tab lists them. */
-    let tabState = null;
+    /* Tab completion, powered by shared TerminalComplete (with fallback): completes commands, flags, subcommands,
+       variables, virtual paths, and mcode slash commands. */
+    let tabState = null, tpgTC = null;
     function commandNames(sh) {
-      const names = new Set(['cd', 'ls', 'cat', 'pwd', 'echo', 'clear', 'help']);
+      const names = new Set(['cd', 'ls', 'cat', 'pwd', 'echo', 'clear', 'help', 'man',
+        '/chat', '/code', '/swarm', '/model', '/tool', '/rule', '/autonomy', '/think', '/whip', '/find', '/scan', '/theme', '/color', '/stats', '/new', '/stop', '/submit', '/plan', '/dir', '/reach', '/net', '/help', '/exit']);
+      if (S.mode === 'puzzle' || S.mode === 'lab') {
+        for (const w of ['solve', 'hint', 'status', 'objectives', 'next', 'skip', 'reset', 'answer', 'map', 'clue']) names.add(w);
+      }
+      try {
+        const ws = sh?.workspace?.();
+        if (ws && ws.cmds) for (const k of Object.keys(ws.cmds)) names.add(k);
+        if (sh && sh.cmds) for (const k of Object.keys(sh.cmds)) names.add(k);
+        if (S.mode === 'lab') {
+          const r = labSession(S.shell)?.room?.();
+          if (r && r.cmds) for (const k of Object.keys(r.cmds)) names.add(k);
+        } else if (S.mode === 'puzzle') {
+          const r = puzSession(S.shell)?.room?.();
+          if (r && r.cmds) for (const k of Object.keys(r.cmds)) names.add(k);
+        }
+      } catch (e) { }
+      try {
+        for (const p of sh?.palette || []) {
+          const cmd = typeof p === 'string' ? p : (p && (p.c || p.cmd));
+          const first = String(cmd || '').trim().split(/\s+/)[0];
+          if (/^[\w./-]+$/.test(first)) names.add(first);
+        }
+      } catch (e) { }
       try { for (const page of TP.manual?.buildIndex?.(sh)?.pages || []) { const first = String(page.key || '').split(/\s+/)[0]; if (/^[\w.-]+$/.test(first)) names.add(first); } } catch (e) { }
       return [...names];
     }
@@ -1277,10 +1329,12 @@
       const id = S.shell, win = id === 'powershell' || id === 'cmd';
       try {
         if (S.mode === 'sandbox') {
-          if (id !== 'bash' && !win) return null;
+          if (id !== 'bash' && id !== 'zsh' && !win) return null;
           const shell = byId(id), snap = (shell?.workspace?.() || shell)?.snapshot?.();
           const tree = snap?.fs || snap?.tree;
-          return tree ? { tree, home: id === 'bash' ? ['home', 'moundshroud'] : ['C:', 'Users', 'moundshroud'], win } : null;
+          const home = id === 'zsh' ? (tree && tree.Users ? ['Users', 'moundshroud'] : ['home', 'moundshroud'])
+            : id === 'bash' ? ['home', 'moundshroud'] : ['C:', 'Users', 'moundshroud'];
+          return tree ? { tree, home, win } : null;
         }
         const snap = S.mode === 'lab' ? labSession(id)?.room?.()?.snapshot?.() : puzSession(id)?.snapshot?.()?.workspace;
         return snap?.tree && typeof snap.tree === 'object' ? { tree: snap.tree, home: [], win } : null;

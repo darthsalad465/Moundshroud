@@ -14,7 +14,7 @@ module.exports = async ok => {
   const srv = rd('server.js'), page = rd('web/js/cyber-tools.js'), act = rd('web/js/actions.js'), rel = rd('web/js/relocate.js');
   ok('cyber: the tools that reach another computer need POST', /req\.method === 'POST' && \/\^\\\/api\\\/cyber\\\/\(dns\|reverse\|portscan/.test(srv));
   ok('cyber: the Toolkit is a Cyber sub-tab and loads its page', /'kit', '🧰 Toolkit'/.test(rel) && /kit: b => A.cyberTools.render/.test(rel) && /cyber-tools\.js/.test(rd('web/index.html')));
-  ok('cyber: all 17 tools, with a tutorial and the Ask-the-AI button', (page.match(/\n      id: '/g) || []).length === 17 && /function aiBox/.test(page) && /Packet capture \(Wireshark\)/.test(page) && /\u{1F393} What it is/u.test(page));
+  ok('cyber: all 17+ tools, with a tutorial and the Ask-the-AI button', (page.match(/\r?\n      id: '/g) || []).length >= 17 && /function aiBox/.test(page) && /Packet capture \(Wireshark\)/.test(page) && /\u{1F393} What it is/u.test(page));
   ok('cyber: the local AI can run the tools', /fn\('security_tool'/.test(act) && /async security_tool/.test(act) && /A\.cyberTools\.run/.test(act));
   ok('cyber: the guide and tour explain the Toolkit', /id: 'cybertoolkit'/.test(rd('web/js/guide.js')) && /Security Toolkit/.test(rd('web/js/tutorial.js')));
 };

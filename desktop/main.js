@@ -6,6 +6,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
 const { app, BrowserWindow, Tray, Menu, shell, nativeImage, nativeTheme, protocol, session, globalShortcut, utilityProcess } = require('electron');
+const firstRun = require('./first-run');
 
 const APP_ORIGIN = 'app://moundshroud';
 const LIB_ORIGIN = 'app://moundshroud-lib';
@@ -59,7 +60,8 @@ const MIME = {
   '.webmanifest': 'application/manifest+json',
 };
 
-const APP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const FIANCHETTO_FRAMES = Array.from({ length: 10 }, (_, i) => 'http://127.0.0.1:' + (47260 + i)).join(' ');   /* Fianchetto mode (lib/fianchetto.js PORTS): Leif's chess app from its own local server */
+const APP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib " + FIANCHETTO_FRAMES + " https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 // Must run before app.whenReady(): marks app:// as a secure, standard origin so
 // crypto.subtle (Password Vault), localStorage, clipboard, fetch, and streaming work natively.
@@ -546,6 +548,26 @@ function buildTray() {
   } catch (e) { }
 }
 
+/* ---- first launch: fetch what the installer cannot carry (the AI engine, the Qwen family, the library reader) ----
+   The installer only has room for the program. Without this a fresh install had no engine and no models, so chat did not
+   work until the person found Prepare > Stock up themselves. It runs in the background through the same backend the app
+   uses, never blocks the window, and does nothing once everything is in place. */
+function provisionFirstRun() {
+  if (!app.isPackaged) return;
+  const callApi = async (p, init) => {
+    const res = await forwardToWorker('app', new Request(APP_ORIGIN + p, init));
+    if (!res.ok) throw new Error(p + ' answered HTTP ' + res.status);
+    return res.json();
+  };
+  firstRun.provision({
+    request: callApi,
+    root: CORE_DIR,
+    stateDir: app.getPath('userData'),
+    log: m => console.log(m)
+  }).then(r => console.log('First-run setup:', JSON.stringify(r)))
+    .catch(e => console.error('First-run setup failed:', (e && e.message) || e));
+}
+
 const START_HIDDEN = process.argv.includes('--background');
 
 app.whenReady().then(async () => {
@@ -571,6 +593,7 @@ app.whenReady().then(async () => {
     return;
   }
   createMainWindow(START_HIDDEN);
+  provisionFirstRun();
 });
 
 app.on('will-quit', () => {

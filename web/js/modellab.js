@@ -4,23 +4,23 @@
 (() => {
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   if (!document.getElementById('ml-css')) { const s = document.createElement('style'); s.id = 'ml-css'; s.textContent = `
-.ml{flex:1;min-height:0;overflow:auto;padding:16px}.ml-wrap{max-width:820px;margin:0 auto}
-.ml h2{margin:2px 0 4px}.ml .sub{color:var(--mute);font-size:13px;line-height:1.5;margin-bottom:12px}
-.ml label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px;font-weight:600}
-.ml input,.ml textarea,.ml select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font:13px/1.5 inherit}
-.ml textarea{font-family:Consolas,"Cascadia Mono",monospace}
-.ml .row2{display:flex;gap:12px;flex-wrap:wrap}.ml .row2>div{flex:1;min-width:150px}
-.ml .btn{padding:9px 16px;border:0;border-radius:9px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--acc,#7c5cff),var(--acc2,#22d3ee))}.ml .btn:disabled{opacity:.5}
-.ml .ib2{padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}.ml .ib2:hover{border-color:var(--acc)}
-.ml .ex{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:var(--panel)}
-.ml .card{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--panel)}
-.ml pre{background:#0b0e14;color:#cdd3e0;border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;max-height:220px;overflow:auto;margin-top:10px}
-.ml .mute{color:var(--mute);font-size:12px}
-.ml .ftstep{display:flex;gap:10px;margin:12px 0}
-.ml .ftn{flex:none;width:24px;height:24px;border-radius:50%;background:var(--acc,#7c5cff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}`; document.head.appendChild(s); }
+.mlab{flex:1;min-height:0;overflow:auto;padding:16px}.mlab>.mlab-wrap{max-width:min(1120px,100%);margin:0 auto}
+.mlab h2{margin:2px 0 4px}.mlab .sub{color:var(--mute);font-size:13px;line-height:1.5;margin-bottom:12px}
+.mlab label{display:block;font-size:12px;color:var(--mute);margin:10px 0 3px;font-weight:600}
+.mlab input,.mlab textarea,.mlab select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--text);font:13px/1.5 inherit}
+.mlab textarea{font-family:Consolas,"Cascadia Mono",monospace}
+.mlab .row2{display:flex;gap:12px;flex-wrap:wrap}.mlab .row2>div{flex:1;min-width:150px}
+.mlab .btn{padding:9px 16px;border:0;border-radius:9px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,var(--acc,#7c5cff),var(--acc2,#22d3ee))}.mlab .btn:disabled{opacity:.5}
+.mlab .ib2{padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);cursor:pointer;font-size:12px}.mlab .ib2:hover{border-color:var(--acc)}
+.mlab .ex{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:var(--panel)}
+.mlab .card{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;background:var(--panel)}
+.mlab pre{background:#0b0e14;color:#cdd3e0;border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;max-height:220px;overflow:auto;margin-top:10px}
+.mlab .mute{color:var(--mute);font-size:12px}
+.mlab .ftstep{display:flex;gap:10px;margin:12px 0}
+.mlab .ftn{flex:none;width:24px;height:24px;border-radius:50%;background:var(--acc,#7c5cff);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}`; document.head.appendChild(s); }
 
   async function render(el) {
-    el.innerHTML = '<div class="ml"><div class="ml-wrap">' +
+    el.innerHTML = '<div class="mlab"><div class="mlab-wrap">' +
       '<h2>🧠 Model Lab</h2><div class="sub">Make a local model stronger at what you care about. Pick a base model, tell it how to behave, set its dials, and add example answers to copy. <b>Build</b> bakes a new model you can choose anywhere in the app. This runs on this PC, no GPU needed, in seconds.</div>' +
       '<div class="row2"><div><label>New model name</label><input id="mlname" value="my-tutor" spellcheck="false"></div><div><label>Based on</label><select id="mlbase"></select></div></div>' +
       '<label>How it should behave (system prompt)</label><textarea id="mlsys" rows="4" spellcheck="false">You are a patient, encouraging tutor. Explain step by step, check understanding, and keep answers short.</textarea>' +

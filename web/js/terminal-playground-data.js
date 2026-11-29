@@ -367,6 +367,70 @@
         ['Braces & Globs', 'part{1,2,3}.txt · part{1..5}.txt · *.log · part?.txt · $(cmd) substitution']
       ]]
     ],
+    zsh: [
+      ['MACOS & HOMEBREW TOOLS', [
+        ['brew [list|install|uninstall|search|info|update|upgrade|doctor|services]', 'Homebrew package manager for macOS formulas and services'],
+        ['sw_vers [-productName|-productVersion|-buildVersion]', 'print macOS version name, release number, and build'],
+        ['pbcopy / pbpaste', 'copy piped text into the macOS clipboard or paste it back out'],
+        ['open [-a App|-R] <file|url>', 'open a file, folder, URL, or macOS app (also shows virtual file contents)'],
+        ['mdfind [-name] <query> / mdls <file>', 'Spotlight search across files and inspect Spotlight file metadata'],
+        ['defaults [read|write|delete|domains] [domain] [key]', 'read or change macOS user preferences (plist defaults)'],
+        ['launchctl [list|print|start|stop]', 'list and manage macOS launchd agents and daemons'],
+        ['diskutil [list|info|apfs] [disk]', 'inspect macOS disks, APFS containers, and volumes'],
+        ['sysctl [-a|-n] [key] / system_profiler [type]', 'query Darwin kernel parameters and Mac hardware/software profile'],
+        ['scutil [--get ComputerName|--dns|--nwi] / networksetup [-listallhardwareports]', 'inspect macOS system configuration, DNS, and Wi-Fi settings'],
+        ['pmset [-g batt|therm] / caffeinate [-t N]', 'check Mac battery and power settings or keep the Mac awake'],
+        ['say [-v voice] <text> / osascript -e <script>', 'macOS text-to-speech and AppleScript/JXA runner'],
+        ['shasum [-a 256|1|512] [file] / md5 [-q|-s text] [file]', 'macOS standard SHA and BSD MD5 checksums'],
+        ['plutil [-lint|-p] <file> / codesign [-dv] <target> / xcode-select -p', 'inspect property lists, code signatures, and Xcode CLI tools'],
+        ['softwareupdate -l / dscl / dscacheutil / vm_stat / pkgutil / hdiutil', 'macOS updates, Directory Service, DNS cache, Mach memory, packages, disk images'],
+        ['screencapture / ditto / xattr / chflags / sips / textutil / afplay / dot_clean', 'macOS screenshots, copy, extended attributes, flags, image/text/audio helpers'],
+        ['csrutil status / spctl --status / tmutil status / nvram -p', 'System Integrity Protection, Gatekeeper, Time Machine, and NVRAM']
+      ]],
+      ['ZSH BUILTINS & OPTIONS', [
+        ['setopt [opt] / unsetopt [opt]', 'view, enable, or disable Zsh shell options (autocd, extendedglob, sharehistory, ...)'],
+        ['print [-rnlP] <args...>', 'Zsh built-in print (-l one per line, -n no newline, -P prompt escapes)'],
+        ['whence [-v|-a|-w|-p] <cmd>', 'show how Zsh resolves a command (builtin, alias, function, or path)'],
+        ['autoload / compinit / zstyle / zmodload / rehash', 'Zsh function autoloading, completion engine, modules, and command hash'],
+        ['dirs [-v] / pushd <dir> / popd', 'navigate and inspect the Zsh directory stack'],
+        ['fc [-l] / typeset / emulate / vared / bindkey / zsh --version', 'history editing, variable types, shell emulation, and ZLE keybindings']
+      ]],
+      ['FILES & NAVIGATION', [
+        ['ls [-la]', 'list directory contents (-l details, -a show hidden dotfiles); aliases: ll, la, dir'],
+        ['cd [dir|~|-]', 'change current directory (~ home, - previous dir, .. parent)'],
+        ['pwd', 'print current working directory path'],
+        ['cat <file...>', 'print and concatenate one or more files (also: less, more, view)'],
+        ['head [-N] [file] / tail [-N] [file]', 'show the first or last N lines of a file or piped input'],
+        ['find [dir] -name <pat> / tree [dir]', 'search directories by name or draw a folder tree'],
+        ['stat / file / strings', 'show file metadata, detect file type, or extract printable text'],
+        ['touch / mkdir [-p] / rmdir / rm [-rf] / cp / mv / ln [-s]', 'create, copy, move, link, and delete files and folders'],
+        ['chmod [-R] <mode> <path> / chown / chgrp / umask', 'change permission bits, ownership, or default mask']
+      ]],
+      ['TEXT & PIPELINE WRANGLING', [
+        ['grep [-inrcv] <pat> [file]', 'search lines matching regex (-i ignore case, -n line #, -r recursive, -c count, -v invert)'],
+        ['wc [-lwc] / sort [-rn] / uniq [-cud]', 'count lines/words/bytes, sort lines, and collapse duplicates'],
+        ['cut / tr / sed / awk / tee / nl / tac / rev / paste / diff / comm / fold', 'extract columns, substitute text, compare files, and shape pipelines'],
+        ['echo / printf / xargs', 'print formatted text and build command arguments from stdin']
+      ]],
+      ['ENCODING, HASHING & ARCHIVES', [
+        ['base64 [-d] / xxd [-r] / rot13 / hex / binary / url / caesar / morse', 'encode or decode Base64, hex dumps, and classic encodings'],
+        ['shasum / md5 / md5sum / sha1sum / sha256sum / cksum', 'compute deterministic checksums for files or piped input'],
+        ['tar / gzip / gunzip / zcat / zip / unzip', 'create, list, or extract archives (tar -czf / -tzf / -xzf)']
+      ]],
+      ['SYSTEM, ENV & NETWORKING', [
+        ['ps / top / htop / pgrep / kill / pkill / lsof', 'inspect running macOS processes, open files, or send signals'],
+        ['df / du / vm_stat / uname / hostname / arch / uptime / whoami / id / groups', 'disk space, memory, Darwin kernel, host, and user info'],
+        ['env / printenv / export / unset / set / alias / unalias / type / which / man / history', 'environment variables, aliases, command lookup, manuals, and history'],
+        ['curl / wget / ping / ssh / scp / rsync / ftp / nmap / nc / dig / nslookup / host / whois / traceroute / openssl / ifconfig / netstat / arp / route', 'HTTP, remote shells, DNS, sockets, TLS, and network diagnostics'],
+        ['security-tools / jq / tshark / tcpdump / yara / capinfos', 'bundled offline security and JSON/packet inspection tools'],
+        ['clear / cls / reset / help [cmd] / exit', 'clear screen, reset virtual disk, show help, or exit']
+      ]],
+      ['SHELL SYNTAX', [
+        ['Pipes & Chaining', 'cmd1 | cmd2 (pipe output) · cmd1 && cmd2 (chain) · cmd1 ; cmd2'],
+        ['Redirection & Clipboard', '> file (overwrite) · >> file (append) · < file · cmd | pbcopy · pbpaste'],
+        ['Zsh Prompt & Globs', 'moundshroud@MacBook-Pro ~ % · *.log · {1..5} · $(cmd) substitution']
+      ]]
+    ],
     powershell: [
       ['NAVIGATION & FILES', [
         ['Get-Location (pwd, gl)', 'print current working directory'],
@@ -582,6 +646,7 @@
   //          x: [[example, note], ...], see: [related command names] }.
   G.SHELL_NOTES = {
     bash: 'COMBINING FLAGS\n  Single-letter flags bundle: `ls -l -a` is the same as `ls -la`.\n\nPIPES & CHAINING\n  cmd1 | cmd2     send cmd1 output into cmd2 (e.g. cat f | grep foo | wc -l)\n  cmd1 && cmd2    run cmd2 only if cmd1 succeeded\n  cmd1 || cmd2    run cmd2 only if cmd1 failed\n  cmd1 ; cmd2     run both in order, regardless of result\n  > file          redirect output into file (overwrite)\n  >> file         redirect output onto the end of file (append)\n  < file          read a command\'s input from file\n  *.log  f?.txt   globs: * any text, ? one character, {a,b} a set\n  $(cmd)          substitute a command\'s output into the line',
+    zsh: 'ZSH & MACOS HIGHLIGHTS\n  Zsh is the default shell on macOS (prompt ends in %). It runs POSIX/Bash\n  pipelines plus Zsh builtins and macOS command-line utilities.\n  setopt / unsetopt   turn Zsh options on or off (extendedglob, autocd, sharehistory)\n  print -l a b c      Zsh built-in print (one item per line; -P expands %n, %m, %~)\n  whence -v ls        show whether a command is a builtin, alias, or binary\n  cmd | pbcopy        copy output to the macOS clipboard; pbpaste prints it back\n  brew list / search  manage Homebrew packages · sw_vers shows macOS version\n  mdfind <query>      Spotlight search across files · open <file> opens it\n\nPIPES & CHAINING\n  cmd1 | cmd2 · cmd1 && cmd2 · cmd1 || cmd2 · cmd1 ; cmd2 · > file · >> file · $(cmd)',
     powershell: 'OBJECT PIPELINE\n  In PowerShell the pipe passes OBJECTS, not text. A cmdlet emits rows with\n  named properties, and the next cmdlet filters or reshapes those rows.\n  cmd | Where-Object { $_.Prop -gt 2 }   keep rows where a property passes a test\n  cmd | Select-Object Name,Id            keep only these properties\n  cmd | Select-Object -First 3           keep the first 3 rows (-Last N, -Unique)\n  cmd | Sort-Object CPU -Descending      sort rows by a property\n  cmd | Measure-Object                   count the rows\n  cmd | ForEach-Object { $_.Name }       pull one property from every row\n  cmd | Format-Table / Format-List       choose how rows are printed\n  cmd | Out-File log.txt                 write the pipeline to a file\n  OPERATORS  -eq -ne -gt -lt -ge -le -like -match (not < or >)\n  VARIABLES  $x = 5   then  $x   ·   $_ is the current pipeline object',
     cmd: 'PIPES & REDIRECTION\n  cmd1 | cmd2     send cmd1 output into cmd2 (e.g. dir | find "txt")\n  cmd1 && cmd2    run cmd2 only if cmd1 succeeded\n  cmd1 || cmd2    run cmd2 only if cmd1 failed\n  cmd1 & cmd2     run both in order\n  > file          redirect output into file (overwrite)\n  >> file         redirect output onto the end of file (append)\n  %VAR%           expand an environment variable (set VAR=value to set it)\n  /?              most commands show their own help with /?',
     python: 'THE REPL\n  Type an expression to see its value; type a statement to run it.\n  name = value      assign a variable    ·    del name   remove it\n  import math       load a standard-library module, then use math.sqrt(9)\n  for / if / def    normal Python blocks (one line, or indented lines)\n  help(topic)       built-in help    ·    clear / reset   empty the namespace\n  There is no shell pipe here; chain with Python itself, e.g. sum(map(int, data)).',
@@ -721,10 +786,10 @@
     pwd: { s: 'print the working directory', syn: 'pwd',
       d: 'Print the full path of the current directory.',
       o: [], x: [['pwd', 'show where you are']], see: ['cd', 'ls'] },
-    tree: { s: 'draw the directory tree', syn: 'tree [-a] [dir]',
-      d: 'Print a directory and everything under it as an indented tree.',
-      o: [['-a', 'include hidden dotfiles']],
-      x: [['tree', 'tree of the current directory'], ['tree -a /home', 'include hidden files'], ['tree | head -20', 'first 20 lines of the tree']],
+    tree: { s: 'draw the directory tree', syn: 'tree [-a] [-d] [-L N] [-f] [-P PAT] [-I PAT] [-s] [dir]',
+      d: 'Print a directory and everything under it as a clean indented UTF-8 tree.',
+      o: [['-a', 'include hidden dotfiles'], ['-d', 'list directories only'], ['-L N', 'limit recursion to N levels deep'], ['-f', 'print full paths'], ['-P PAT', 'list only entries matching the wildcard; folders with no match are pruned (tree -a -P ".*" = the hidden tree)'], ['-I PAT', 'ignore entries matching a wildcard'], ['-s', 'show sizes in bytes (-h for human sizes)']],
+      x: [['tree', 'tree of the current directory'], ['tree -L 2', 'limit tree to 2 levels deep'], ['tree -a -d', 'directories only, including hidden'], ['tree -P "*.txt"', 'only text files']],
       see: ['ls', 'find'] },
     stat: { s: 'show file metadata', syn: 'stat [-c %a] <file>',
       d: 'Print size, type, and permission bits for a file. With -c, print one formatted field.',
@@ -1318,6 +1383,7 @@
     'write-warning': { s: 'print a warning', syn: 'Write-Warning <text>', d: 'Print a WARNING: line.', o: [], x: [['Write-Warning "low disk"', 'a warning line']], see: ['Write-Error'] },
     'write-error': { s: 'print an error', syn: 'Write-Error <text>', d: 'Print an ERROR: line.', o: [], x: [['Write-Error "failed"', 'an error line']], see: ['Write-Warning'] },
     'clear-host': { s: 'clear the screen', syn: 'Clear-Host', d: 'Clear the console. Aliases: cls, clear.', o: [], x: [['Clear-Host', 'clear the screen']], see: ['Reset'] },
+    tree: { s: 'draw the folder tree', syn: 'tree [path] [/f] [/a] [-L N] [-d]', d: 'Show the folder hierarchy as an indented tree.', o: [['/f', 'include files inside every folder'], ['/a', 'use ASCII lines instead of Unicode'], ['-L N', 'limit depth to N levels'], ['-d', 'directories only']], x: [['tree', 'tree of current folder'], ['tree /f', 'include filenames'], ['tree -L 2', 'limit depth to 2']], see: ['Get-ChildItem'] },
     reset: { s: 'reset the sandbox', syn: 'Reset', d: 'Restore the virtual Windows box to its starting state.', o: [], x: [['Reset', 'restore the sandbox']], see: ['Clear-Host'] }
   };
 
@@ -1342,7 +1408,7 @@
     md: { s: 'make a directory', syn: 'md <dir>', d: 'Same as mkdir: create a directory.', o: [], x: [['md logs', 'new folder']], see: ['mkdir'] },
     rd: { s: 'remove a directory', syn: 'rd <dir>', d: 'Remove a directory. Rmdir is the same command.', o: [], x: [['rd logs', 'remove a folder']], see: ['rmdir', 'del'] },
     rmdir: { s: 'remove a directory', syn: 'rmdir <dir>', d: 'Same as rd: remove a directory.', o: [], x: [['rmdir logs', 'remove a folder']], see: ['rd'] },
-    tree: { s: 'draw the folder tree', syn: 'tree [path]', d: 'Show the folder hierarchy as a tree.', o: [], x: [['tree', 'the tree here']], see: ['dir'] },
+    tree: { s: 'draw the folder tree', syn: 'tree [path] [/f] [/a]', d: 'Show the folder hierarchy as a tree.', o: [['/f', 'include filenames inside each folder'], ['/a', 'use plain ASCII characters instead of extended box characters']], x: [['tree', 'the folder tree here'], ['tree /f', 'tree including files']], see: ['dir'] },
     find: { s: 'search for literal text', syn: 'find [/i] [/c] "text" [file]', d: 'Print lines containing a literal string.', o: [['/i', 'ignore case'], ['/c', 'print only the count of matching lines']], x: [['find "error" log.txt', 'lines with error'], ['type log.txt | find /c "error"', 'count errors']], see: ['findstr'] },
     findstr: { s: 'search with a regex', syn: 'findstr <pattern> [file]', d: 'Print lines matching a regular expression, with line numbers.', o: [], x: [['findstr warn log.txt', 'regex search'], ['type log.txt | findstr "[0-9]"', 'lines with a digit']], see: ['find'] },
     sort: { s: 'sort lines', syn: 'sort [/r] [file]', d: 'Sort lines alphabetically.', o: [['/r', 'reverse order']], x: [['sort names.txt', 'alphabetical'], ['type names.txt | sort /r', 'reverse sorted']], see: ['find'] },
@@ -1735,6 +1801,225 @@
     lower: cyB('lower-case', 'lower <text>', 'Convert text to lower case.', [['lower HELLO', 'hello']], [], ['upper']),
     echo: cyB('print text', 'echo <text>', 'Print the text back, useful at the start of a pipe.', [['echo hello | rot13', 'uryyb']], [], ['reverse'])
   };
+
+  const zM = (s, syn, d, o, x, see) => ({ s, syn, d, o: o || [], x: x || [], see: see || [] });
+  G.MAN.zsh = Object.assign({}, G.MAN.bash, {
+    brew: zM('Homebrew package manager for macOS', 'brew <list|install|uninstall|search|info|update|upgrade|doctor|services|--version> [pkg]',
+      'Install, list, search, inspect, and remove macOS command-line packages (formulae) and background services in /opt/homebrew.',
+      [['list', 'list installed formulae'], ['install <pkg>', 'install a formula'], ['uninstall <pkg>', 'remove a formula'], ['search <term>', 'search available formulae'], ['info <pkg>', 'show package details and path'], ['services list', 'show background Homebrew services'], ['doctor', 'check Homebrew health']],
+      [['brew list', 'show installed packages'], ['brew install ripgrep', 'install a package'], ['brew info jq', 'inspect a formula']], ['softwareupdate', 'pkgutil', 'which']),
+    sw_vers: zM('print macOS operating system version information', 'sw_vers [-productName|-productVersion|-buildVersion]',
+      'Report the macOS product name, release version, and Darwin build identifier.',
+      [['-productName', 'print only the product name (macOS)'], ['-productVersion', 'print only the release version'], ['-buildVersion', 'print only the build number']],
+      [['sw_vers', 'full macOS version block'], ['sw_vers -productVersion', 'just the version number']], ['uname', 'system_profiler', 'sysctl']),
+    pbcopy: zM('copy piped data into the macOS clipboard', 'cmd | pbcopy',
+      'Read standard input and place it on the macOS pasteboard so pbpaste can print it back in a later command.',
+      [], [['echo "hello mac" | pbcopy', 'copy text to the clipboard'], ['cat notes.txt | pbcopy', 'copy a whole file to the clipboard']], ['pbpaste', 'cat', 'tee']),
+    pbpaste: zM('paste text from the macOS clipboard to stdout', 'pbpaste',
+      'Write the current contents of the macOS pasteboard to standard output so it can be viewed or piped.',
+      [], [['pbpaste', 'print clipboard text'], ['pbpaste | wc -l', 'count lines on the clipboard']], ['pbcopy', 'cat']),
+    mdfind: zM('search files using macOS Spotlight', 'mdfind [-name] [-onlyin DIR] <query>',
+      'Query the virtual filesystem by filename or file contents, like macOS Spotlight from the terminal.',
+      [['-name <pat>', 'match filenames only'], ['-onlyin <dir>', 'limit search to a directory']],
+      [['mdfind todo', 'find files mentioning todo'], ['mdfind -name notes', 'find files with notes in the name']], ['mdls', 'find', 'grep']),
+    mdls: zM('list Spotlight metadata attributes for a file', 'mdls <file>',
+      'Print kMDItem metadata fields (name, kind, size, content type, timestamps) for a file.',
+      [], [['mdls notes.txt', 'show Spotlight metadata for notes.txt']], ['mdfind', 'stat', 'file']),
+    defaults: zM('read or write macOS user defaults (preferences)', 'defaults <read|write|delete|domains> [domain] [key] [value]',
+      'Inspect or change macOS plist preferences for apps such as Finder, Dock, and NSGlobalDomain.',
+      [['domains', 'list preference domains'], ['read <domain> [key]', 'show settings in a domain'], ['write <domain> <key> <val>', 'set a preference value'], ['delete <domain> <key>', 'remove a preference key']],
+      [['defaults read com.apple.finder', 'view Finder preferences'], ['defaults write com.apple.finder AppleShowAllFiles true', 'show hidden files in Finder']], ['plutil', 'scutil']),
+    launchctl: zM('interface with macOS launchd services', 'launchctl <list|print|start|stop> [label]',
+      'List and inspect macOS launch daemons and user launch agents managed by launchd.',
+      [['list', 'list loaded jobs with PID and exit status'], ['print <target>', 'print service details'], ['start / stop <label>', 'start or stop a job (simulated)']],
+      [['launchctl list', 'list all launchd jobs'], ['launchctl list | grep apple', 'filter Apple system services']], ['ps', 'brew']),
+    diskutil: zM('inspect macOS disks and APFS volumes', 'diskutil <list|info|apfs> [disk]',
+      'Display local disks, partitions, and APFS containers on macOS.',
+      [['list', 'list all disks and partitions'], ['info <disk>', 'show detailed volume info'], ['apfs list', 'show APFS containers and volumes']],
+      [['diskutil list', 'list disks and partitions'], ['diskutil info disk3s1', 'inspect Macintosh HD']], ['df', 'du', 'hdiutil']),
+    sysctl: zM('query Darwin kernel and hardware parameters', 'sysctl [-a|-n] [key]',
+      'Read kernel, CPU, memory, and networking variables on macOS.',
+      [['-a', 'list all available kernel parameters'], ['-n', 'print values only without key names']],
+      [['sysctl hw.ncpu', 'number of CPU cores'], ['sysctl -n machdep.cpu.brand_string', 'Apple Silicon model name']], ['sw_vers', 'system_profiler', 'uname']),
+    system_profiler: zM('report macOS hardware and software configuration', 'system_profiler [SPHardwareDataType|SPSoftwareDataType|SPMemoryDataType|SPNetworkDataType]',
+      'Print detailed Apple hardware, macOS software, memory, and network profiles.',
+      [], [['system_profiler SPHardwareDataType', 'Mac model, chip, cores, and memory'], ['system_profiler SPSoftwareDataType', 'macOS and kernel version']], ['sw_vers', 'sysctl', 'diskutil']),
+    scutil: zM('inspect macOS system configuration and DNS', 'scutil [--get ComputerName|LocalHostName|HostName|--dns|--nwi]',
+      'Read Mac computer names, DNS resolver configuration, and network interface state.',
+      [['--get <key>', 'read ComputerName, LocalHostName, or HostName'], ['--dns', 'show active macOS DNS resolvers'], ['--nwi', 'show network information summary']],
+      [['scutil --get ComputerName', 'show Mac name'], ['scutil --dns', 'inspect DNS resolvers']], ['networksetup', 'hostname', 'dig']),
+    networksetup: zM('inspect macOS network interfaces and Wi-Fi settings', 'networksetup <-listallhardwareports|-listallnetworkservices|-getinfo SERVICE|-getdnsservers SERVICE>',
+      'Inspect macOS hardware ports, network services, IP configuration, and DNS servers.',
+      [['-listallhardwareports', 'list ports, devices, and MAC addresses'], ['-listallnetworkservices', 'list configured network services'], ['-getinfo Wi-Fi', 'show Wi-Fi IP and router'], ['-getdnsservers Wi-Fi', 'show DNS servers for Wi-Fi']],
+      [['networksetup -listallhardwareports', 'list all network hardware ports'], ['networksetup -getinfo Wi-Fi', 'inspect Wi-Fi IP settings']], ['ifconfig', 'scutil', 'netstat']),
+    pmset: zM('view macOS power management and battery status', 'pmset [-g [batt|therm|assertions|custom]]',
+      'Inspect battery charge, power source, thermal state, and sleep settings on macOS.',
+      [['-g batt', 'show battery percentage and charging state'], ['-g therm', 'show thermal throttling status'], ['-g assertions', 'show active sleep assertions']],
+      [['pmset -g batt', 'check MacBook battery'], ['pmset -g', 'show power settings']], ['caffeinate', 'uptime']),
+    caffeinate: zM('prevent a Mac from sleeping', 'caffeinate [-d|-i|-s|-u] [-t seconds]',
+      'Assert that macOS should stay awake (simulated cleanly in this sandbox).',
+      [['-t N', 'stay awake for N seconds'], ['-i', 'prevent idle system sleep'], ['-d', 'prevent display sleep']],
+      [['caffeinate -t 60', 'keep Mac awake for 60 seconds']], ['pmset']),
+    say: zM('convert text to audible speech on macOS', 'say [-v voice] <text>',
+      'Speak text using a macOS voice (displays the spoken line and voice name in the sandbox).',
+      [['-v <voice>', 'choose a voice name (default: Samantha)'], ['-v ?', 'list available voices']],
+      [['say "Build finished"', 'speak a message'], ['say -v Alex "Hello Mac"', 'choose a voice']], ['osascript', 'echo']),
+    osascript: zM('execute AppleScript or JXA from the command line', 'osascript -e <script>',
+      'Run short AppleScript expressions such as display notification or return statements (simulated).',
+      [['-e <line>', 'execute one line of AppleScript']],
+      [['osascript -e \'display notification "Done" with title "Zsh"\'', 'trigger a simulated macOS notification']], ['say', 'open']),
+    shasum: zM('compute SHA digests on macOS', 'shasum [-a 1|256|512] [file]',
+      'Compute a SHA-1, SHA-256, or SHA-512 checksum of a file or piped input, the standard macOS counterpart to sha256sum.',
+      [['-a 256', 'use SHA-256 (also accepts 1 or 512)']],
+      [['shasum -a 256 notes.txt', 'SHA-256 digest of notes.txt'], ['echo hi | shasum -a 256', 'hash piped input']], ['sha256sum', 'md5', 'md5sum']),
+    md5: zM('compute BSD/macOS MD5 digests', 'md5 [-q] [-s string] [file]',
+      'Compute an MD5 checksum using macOS BSD formatting (`MD5 (file) = ...`), or bare hex with `-q`.',
+      [['-q', 'quiet mode: print only the hex digest'], ['-s <text>', 'hash a literal string']],
+      [['md5 notes.txt', 'BSD-format MD5 of notes.txt'], ['md5 -q -s abc', 'bare MD5 of "abc"']], ['md5sum', 'shasum']),
+    vm_stat: zM('show Mach virtual memory statistics on macOS', 'vm_stat',
+      'Print macOS Mach virtual memory page counters (free, active, inactive, wired, compressed).',
+      [], [['vm_stat', 'show Mach memory page counts']], ['free', 'top', 'sysctl']),
+    plutil: zM('inspect and validate macOS property list (.plist) files', 'plutil [-lint|-p|-convert json|xml1] <file>',
+      'Check plist syntax or pretty-print a property list file.',
+      [['-lint', 'check syntax and report OK or error'], ['-p', 'print human-readable representation']],
+      [['plutil -lint /System/Library/CoreServices/SystemVersion.plist', 'validate SystemVersion.plist']], ['defaults']),
+    codesign: zM('verify or inspect macOS code signatures', 'codesign [-dv|-v|--verify] <target>',
+      'Inspect signing identity, team ID, and seal status of an app bundle or binary.',
+      [['-dv', 'display signing details'], ['-v / --verify', 'verify signature validity']],
+      [['codesign -dv /Applications/Moundshroud.app', 'inspect app signature']], ['spctl', 'csrutil']),
+    'xcode-select': zM('manage the active Xcode Command Line Tools path', 'xcode-select [-p|-v|--install]',
+      'Print or manage the active developer directory on macOS.',
+      [['-p', 'print the active developer directory path'], ['-v', 'print xcode-select version']],
+      [['xcode-select -p', 'show Command Line Tools path']], ['gcc', 'git', 'brew']),
+    softwareupdate: zM('check macOS system updates', 'softwareupdate [-l|--list|--history]',
+      'List available macOS system updates or show update installation history.',
+      [['-l / --list', 'check for available updates'], ['--history', 'show installed macOS updates']],
+      [['softwareupdate -l', 'check for updates'], ['softwareupdate --history', 'show update history']], ['sw_vers', 'brew']),
+    dscl: zM('Directory Service command-line utility', 'dscl . <-list|-read> <path>',
+      'Read local macOS Directory Service records such as /Users and /Groups.',
+      [['-list /Users', 'list local macOS user accounts'], ['-read /Users/moundshroud', 'show user account attributes']],
+      [['dscl . -list /Users', 'list local Mac users'], ['dscl . -read /Users/moundshroud', 'inspect user record']], ['id', 'whoami', 'groups']),
+    dscacheutil: zM('query or flush the macOS DNS and directory cache', 'dscacheutil [-flushcache|-q host -a name HOST]',
+      'Flush the local DNS cache or query cached host and user records on macOS.',
+      [['-flushcache', 'clear the DNS cache'], ['-q host -a name <host>', 'look up host address']],
+      [['dscacheutil -flushcache', 'flush DNS cache'], ['dscacheutil -q host -a name localhost', 'query host record']], ['scutil', 'dig', 'host']),
+    pkgutil: zM('query macOS installer package receipts', 'pkgutil [--pkgs|--pkg-info ID]',
+      'List installed macOS .pkg receipts or inspect metadata for one package ID.',
+      [['--pkgs', 'list installed package identifiers'], ['--pkg-info <id>', 'show version and install path for one package']],
+      [['pkgutil --pkgs', 'list installed macOS packages']], ['brew', 'softwareupdate']),
+    hdiutil: zM('manipulate macOS disk images (.dmg)', 'hdiutil <info|attach|detach|verify> [image]',
+      'Inspect mounted disk images or verify a .dmg image (simulated).',
+      [['info', 'list currently attached disk images']],
+      [['hdiutil info', 'show attached disk images']], ['diskutil']),
+    screencapture: zM('capture a macOS screenshot from the CLI', 'screencapture [options] <file.png>',
+      'Save a simulated screenshot file into the virtual filesystem.',
+      [['-i', 'interactive selection (simulated)'], ['-c', 'copy to clipboard (simulated)']],
+      [['screencapture /tmp/screen.png', 'save a screenshot file']], ['open', 'sips']),
+    ditto: zM('copy files and folders preserving macOS metadata', 'ditto <src> <dst>',
+      'Copy a file or directory to a destination path, preserving attributes.',
+      [], [['ditto notes.txt /tmp/notes-copy.txt', 'copy notes.txt']], ['cp', 'tar']),
+    xattr: zM('display and modify macOS extended file attributes', 'xattr [-l|-w key val|-d key|-c] <file>',
+      'List, set, delete, or clear extended attributes such as com.apple.quarantine on a file.',
+      [['-l', 'show attribute names and values'], ['-w <attr> <val>', 'write an extended attribute'], ['-d <attr>', 'delete one attribute'], ['-c', 'clear all extended attributes']],
+      [['xattr -w com.apple.quarantine "0081;demo" notes.txt', 'attach a quarantine attribute'], ['xattr -l notes.txt', 'list attributes'], ['xattr -c notes.txt', 'clear all attributes']], ['chflags', 'stat', 'mdls']),
+    chflags: zM('change BSD/macOS file flags', 'chflags <hidden|nohidden|uchg|nouchg> <file>',
+      'Set or clear macOS file flags such as hidden or immutable (uchg).',
+      [], [['chflags hidden notes.txt', 'mark a file hidden in Finder'], ['chflags nohidden notes.txt', 'unhide it']], ['xattr', 'chmod']),
+    sips: zM('scriptable image processing system on macOS', 'sips [-g all|-Z pixels] <file>',
+      'Inspect image dimensions and color profile or resize an image (simulated).',
+      [['-g all', 'print image metadata properties'], ['-Z <px>', 'resample longest edge to pixels']],
+      [['sips -g all /tmp/screen.png', 'inspect image properties']], ['identify', 'file']),
+    textutil: zM('convert text and document files on macOS', 'textutil [-info|-convert txt|html|rtf] <file>',
+      'Inspect document properties or convert between plain text and HTML.',
+      [['-info', 'show document summary'], ['-convert <fmt>', 'convert to txt, html, or rtf']],
+      [['textutil -info notes.txt', 'inspect notes.txt']], ['pandoc', 'cat']),
+    afplay: zM('play an audio file from the macOS terminal', 'afplay <file>',
+      'Play an audio file using Core Audio (simulated cleanly in this sandbox).',
+      [], [['afplay chime.aiff', 'play an audio clip']], ['say']),
+    csrutil: zM('check macOS System Integrity Protection (SIP)', 'csrutil status',
+      'Report whether macOS System Integrity Protection is enabled.',
+      [], [['csrutil status', 'check SIP status']], ['spctl', 'codesign']),
+    spctl: zM('manage macOS Gatekeeper policy', 'spctl --status',
+      'Check whether macOS Gatekeeper assessments are enabled.',
+      [['--status', 'print Gatekeeper status']],
+      [['spctl --status', 'check Gatekeeper status']], ['csrutil', 'codesign']),
+    tmutil: zM('inspect macOS Time Machine status', 'tmutil [status|listlocalsnapshots]',
+      'Display Time Machine backup status and local APFS snapshots.',
+      [], [['tmutil status', 'check Time Machine state']], ['diskutil']),
+    nvram: zM('inspect macOS NVRAM firmware variables', 'nvram [-p|key]',
+      'Print simulated Apple Silicon NVRAM boot and audio variables.',
+      [['-p', 'print all firmware variables']],
+      [['nvram -p', 'show NVRAM variables']], ['sysctl']),
+    dot_clean: zM('merge macOS AppleDouble (._*) files', 'dot_clean [dir]',
+      'Clean up macOS resource-fork AppleDouble files in a directory.',
+      [], [['dot_clean .', 'clean AppleDouble files in current directory']], ['ls', 'xattr']),
+    setopt: zM('view or enable Zsh shell options', 'setopt [option ...]',
+      'With no arguments, print every currently enabled Zsh option. With option names, enable them for this session.',
+      [], [['setopt', 'list enabled Zsh options'], ['setopt extendedglob autocd', 'enable extended globbing and auto-cd']], ['unsetopt', 'set', 'zstyle']),
+    unsetopt: zM('disable Zsh shell options', 'unsetopt <option ...>',
+      'Turn off one or more Zsh shell options for this session.',
+      [], [['unsetopt nomatch', 'allow unmatched globs to pass through']], ['setopt', 'set']),
+    print: zM('Zsh built-in formatted output', 'print [-r] [-n] [-l] [-P] [args ...]',
+      'Zsh’s native output builtin. Supports `-l` (one item per line), `-n` (no trailing newline), `-r` (raw), and `-P` (prompt escape expansion like %n, %m, %~).',
+      [['-l', 'print each argument on its own line'], ['-n', 'omit trailing newline'], ['-r', 'ignore backslash escapes'], ['-P', 'expand Zsh prompt sequences (%n, %m, %~)']],
+      [['print -l alpha beta gamma', 'print each word on its own line'], ['print -P "%n@%m:%~"', 'expand Zsh prompt tokens']], ['echo', 'printf']),
+    whence: zM('locate a command the Zsh way', 'whence [-v|-a|-w|-p] <name ...>',
+      'Show how Zsh resolves each command name: alias, shell builtin, function, or filesystem path.',
+      [['-v', 'verbose description'], ['-a', 'show all matches'], ['-w', 'show command type (builtin, alias, command)'], ['-p', 'search PATH only']],
+      [['whence -v ls', 'show where ls comes from'], ['whence -w setopt', 'identify setopt as a builtin']], ['which', 'type', 'alias']),
+    autoload: zM('mark Zsh functions for lazy loading', 'autoload [-Uz] [name ...]',
+      'Register Zsh functions such as compinit, colors, or vcs_info to load on first use.',
+      [['-U', 'suppress alias expansion'], ['-z', 'load in Zsh style']],
+      [['autoload -Uz compinit', 'mark compinit for autoloading'], ['autoload', 'list autoloaded functions']], ['compinit', 'zstyle', 'zmodload']),
+    compinit: zM('initialize the Zsh completion system', 'compinit',
+      'Load and cache Zsh programmable completions.',
+      [], [['compinit', 'initialize completions']], ['autoload', 'zstyle']),
+    zstyle: zM('configure Zsh completion and module styles', 'zstyle [pattern style values ...]',
+      'View or set Zsh zstyle rules used by completion and vcs_info.',
+      [], [['zstyle', 'list configured styles'], ['zstyle ":completion:*" menu select', 'enable interactive completion menu']], ['compinit', 'setopt']),
+    zmodload: zM('list or load Zsh binary modules', 'zmodload [module ...]',
+      'Inspect loaded Zsh modules (zsh/zle, zsh/complete, zsh/parameter, ...) or load another module.',
+      [], [['zmodload', 'list loaded Zsh modules'], ['zmodload zsh/datetime', 'load datetime module']], ['autoload', 'setopt']),
+    rehash: zM('rebuild Zsh command lookup hash table', 'rehash',
+      'Refresh Zsh’s cached command paths after installing new tools.',
+      [], [['rehash', 'refresh command hash table']], ['whence', 'which']),
+    dirs: zM('display the Zsh directory stack', 'dirs [-v|-p]',
+      'Print the directories currently pushed onto the Zsh directory stack.',
+      [['-v', 'numbered vertical list'], ['-p', 'one directory per line']],
+      [['dirs -v', 'show numbered directory stack']], ['pushd', 'popd', 'cd']),
+    pushd: zM('push a directory onto the Zsh directory stack and cd into it', 'pushd [dir]',
+      'Save the current folder onto the directory stack and move into dir.',
+      [], [['pushd projects', 'save current folder and enter projects']], ['popd', 'dirs', 'cd']),
+    popd: zM('pop the top directory off the Zsh directory stack', 'popd',
+      'Return to the most recently pushed folder on the directory stack.',
+      [], [['popd', 'jump back to the previous pushed folder']], ['pushd', 'dirs', 'cd']),
+    fc: zM('list or re-run Zsh command history', 'fc [-l] [count]',
+      'Inspect recent history entries with `fc -l`.',
+      [['-l', 'list recent commands from history']],
+      [['fc -l', 'list recent command history']], ['history']),
+    typeset: zM('declare or inspect Zsh variables and attributes', 'typeset [-p|-i|-x] [name[=value]]',
+      'Set or display Zsh shell variables.',
+      [['-p', 'print variables in typeset form'], ['-x', 'export variable']],
+      [['typeset greeting="hello zsh"', 'set a variable'], ['typeset -p SHELL', 'inspect SHELL']], ['export', 'env', 'setopt']),
+    emulate: zM('select Zsh shell emulation mode', 'emulate [-LR] [zsh|sh|ksh|csh]',
+      'Show or switch Zsh compatibility emulation mode.',
+      [], [['emulate', 'show current emulation mode'], ['emulate -L zsh', 'use standard Zsh defaults']], ['setopt', 'zsh']),
+    vared: zM('inspect a Zsh variable interactively', 'vared <name>',
+      'Display the value of a Zsh variable (interactive line editing is simulated).',
+      [], [['vared PATH', 'inspect PATH value']], ['typeset', 'export']),
+    bindkey: zM('inspect Zsh Line Editor (ZLE) keybindings', 'bindkey [-l|-e|-v]',
+      'List ZLE keymaps (`emacs`, `viins`, `vicmd`) or active key bindings.',
+      [['-l', 'list available keymaps'], ['-e', 'select emacs keymap'], ['-v', 'select vi keymap']],
+      [['bindkey -l', 'list ZLE keymaps'], ['bindkey', 'show active bindings']], ['setopt', 'zmodload']),
+    zsh: zM('invoke the Z shell or check its version', 'zsh [--version|-c command]',
+      'Print the Zsh version (`zsh 5.9 (arm64-apple-darwin24.0)`) or run a one-liner with `-c`.',
+      [['--version', 'print Zsh version'], ['-c <cmd>', 'run one command string']],
+      [['zsh --version', 'show Zsh version']], ['setopt', 'emulate', 'sw_vers']),
+    open: zM('open a file, folder, URL, or macOS app', 'open [-a App|-R] <target>',
+      'On macOS, `open` launches files in their default app, reveals them in Finder (`-R`), or opens a named app (`-a`). In this sandbox it also renders any virtual file right in the terminal.',
+      [['-a <App>', 'open with a named macOS app'], ['-R', 'reveal the file in Finder'], ['<file>', 'display the file contents in the console']],
+      [['open notes.txt', 'open notes.txt'], ['open -a Safari https://moundhub.com', 'open a URL in Safari'], ['open -R notes.txt', 'reveal notes.txt in Finder']], ['cat', 'mdfind', 'mdls'])
+  });
 
   G.renderMan = function (shellId, name, m) {
     const pad = (G.MAN[shellId] && Object.values(G.MAN[shellId]).length) ? 10 : 10;
@@ -2480,77 +2765,709 @@
     };
   };
 
-  /* ================================================================ BASH / LINUX */
-  G.makeBash = function () {
-    const HOME = ['home', 'moundshroud'];
+  /* ================================================================ ZSH / MACOS COMMAND KIT */
+  G.installZshCommands = function (C, api) {
+    const getHost = () => typeof api.host === 'function' ? api.host() : (api.host || 'MacBook-Pro');
+    const getUser = () => typeof api.user === 'function' ? api.user() : (api.user || 'moundshroud');
+    const getCwd = () => typeof api.cwdPath === 'function' ? api.cwdPath() : (api.cwd ? api.cwd() : '/Users/moundshroud');
+    const getEnv = () => typeof api.env === 'function' ? api.env() : (api.env || {});
+    const getAliases = () => typeof api.aliases === 'function' ? api.aliases() : (api.aliases || {});
+    const getHist = () => typeof api.hist === 'function' ? api.hist() : (api.hist || []);
+    const readFile = p => api.read ? api.read(p) : { err: p + ': No such file or directory' };
+    const writeFile = (p, txt) => { if (api.write) api.write(p, String(txt)); };
+    const homeDir = api.homePath || '/Users/moundshroud';
+
+    /* Session-local mutable macOS / Zsh state */
+    let clipboard = '';
+    const zshOpts = new Set(['autocd', 'extendedglob', 'histignoredups', 'interactivecomments', 'nomatch', 'promptsubst', 'sharehistory']);
+    const brewInstalled = new Set(['bat', 'fd', 'gh', 'git', 'htop', 'jq', 'node', 'openssl@3', 'python@3.12', 'ripgrep', 'tmux', 'tree', 'wget', 'zsh-autosuggestions', 'zsh-syntax-highlighting']);
+    const brewCatalog = {
+      bat: '0.24.0 — Clone of cat(1) with syntax highlighting and Git integration',
+      fd: '10.2.0 — Simple, fast and user-friendly alternative to find',
+      fzf: '0.56.3 — Command-line fuzzy finder written in Go',
+      gh: '2.62.0 — GitHub command-line tool',
+      git: '2.47.1 — Distributed revision control system',
+      htop: '3.3.0 — Improved top (interactive process viewer)',
+      jq: '1.7.1 — Lightweight and flexible command-line JSON processor',
+      neovim: '0.10.2 — Ambitious Vim-fork focused on extensibility and agility',
+      node: '22.11.0 — Platform built on V8 to build network applications',
+      'openssl@3': '3.4.0 — Cryptography and SSL/TLS Toolkit',
+      'python@3.12': '3.12.7 — Interpreted, interactive, object-oriented programming language',
+      ripgrep: '14.1.1 — Search tool like grep and The Silver Searcher',
+      tmux: '3.5a — Terminal multiplexer',
+      tree: '2.1.3 — Display directories as trees (with optional color/HTML output)',
+      wget: '1.25.0 — Internet file retriever',
+      'zsh-autosuggestions': '0.7.1 — Fish-like fast/unobtrusive autosuggestions for zsh',
+      'zsh-syntax-highlighting': '0.8.0 — Fish shell like syntax highlighting for zsh'
+    };
+    const defaultsDb = {
+      'com.apple.finder': { AppleShowAllFiles: 'NO', ShowPathbar: '1', ShowStatusBar: '1', FXPreferredViewStyle: 'Nlsv' },
+      'com.apple.dock': { autohide: '0', tilesize: '48', orientation: 'bottom', 'show-recents': '1' },
+      NSGlobalDomain: { AppleInterfaceStyle: 'Dark', KeyRepeat: '2', InitialKeyRepeat: '15', AppleShowAllExtensions: '1' }
+    };
+    const xattrs = Object.create(null);
+    const fileFlags = Object.create(null);
+    const dirStack = [];
+    const autoloaded = new Set(['compinit', 'colors', 'vcs_info']);
+    const zstyles = [
+      "zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'",
+      "zstyle ':completion:*' menu select",
+      "zstyle ':vcs_info:git:*' formats ' (%b)'"
+    ];
+    const zmodules = new Set(['zsh/main', 'zsh/zle', 'zsh/complete', 'zsh/complist', 'zsh/parameter', 'zsh/stat']);
+    let keymap = 'emacs';
+    let emulation = 'zsh';
+    const ZSH_BUILTINS = new Set(['cd', 'pwd', 'echo', 'printf', 'print', 'setopt', 'unsetopt', 'whence', 'autoload', 'compinit', 'zstyle', 'zmodload', 'rehash', 'dirs', 'pushd', 'popd', 'fc', 'typeset', 'local', 'declare', 'emulate', 'vared', 'bindkey', 'export', 'unset', 'alias', 'unalias', 'type', 'set', 'history', 'source', 'eval', 'exit', 'logout', 'test', 'true', 'false', 'read', 'let', 'return', 'break', 'continue', 'help']);
+
+    /* --- macOS & Homebrew utilities --- */
+    C.sw_vers = a => {
+      if (a.includes('-productName')) return 'macOS';
+      if (a.includes('-productVersion')) return '15.2';
+      if (a.includes('-buildVersion')) return '24C101';
+      return 'ProductName:\t\tmacOS\nProductVersion:\t\t15.2\nBuildVersion:\t\t24C101';
+    };
+    C.brew = a => {
+      const sub = (a[0] || '').toLowerCase();
+      if (!sub || sub === '--help' || sub === 'help') {
+        return 'Example usage:\n  brew search TEXT|/REGEX/\n  brew info [FORMULA...]\n  brew install FORMULA...\n  brew uninstall FORMULA...\n  brew list\n  brew update && brew upgrade\n  brew services list\n  brew doctor';
+      }
+      if (sub === '--version' || sub === '-v') return 'Homebrew 4.4.8\nHomebrew/homebrew-core (git revision 9a4c2f; last commit 2026-02-12)';
+      if (sub === 'list' || sub === 'ls') return [...brewInstalled].sort().join('\n');
+      if (sub === 'install' || sub === 'add') {
+        const pkgs = a.slice(1).filter(x => !x.startsWith('-'));
+        if (!pkgs.length) return 'Error: This command requires a formula argument.';
+        const out = [];
+        for (const p of pkgs) {
+          brewInstalled.add(p);
+          out.push('==> Fetching ' + p, '==> Pouring ' + p + '--arm64_sequoia.bottle.tar.gz', '🍺  /opt/homebrew/Cellar/' + p + ': installed');
+        }
+        return out.join('\n');
+      }
+      if (sub === 'uninstall' || sub === 'remove' || sub === 'rm') {
+        const pkgs = a.slice(1).filter(x => !x.startsWith('-'));
+        if (!pkgs.length) return 'Error: This command requires a formula argument.';
+        return pkgs.map(p => brewInstalled.delete(p) ? 'Uninstalling /opt/homebrew/Cellar/' + p + '... done.' : 'Error: No such keg: /opt/homebrew/Cellar/' + p).join('\n');
+      }
+      if (sub === 'search') {
+        const q = (a[1] || '').toLowerCase();
+        const hits = Object.keys(brewCatalog).filter(k => !q || k.includes(q) || brewCatalog[k].toLowerCase().includes(q));
+        return hits.length ? '==> Formulae\n' + hits.map(k => (brewInstalled.has(k) ? k + ' ✔' : k)).join('   ') : 'Warning: No formulae found for "' + q + '".';
+      }
+      if (sub === 'info') {
+        const p = a[1];
+        if (!p) return brewInstalled.size + ' kegs installed in /opt/homebrew/Cellar (482.4MB)';
+        const desc = brewCatalog[p] || '1.0.0 — macOS formula';
+        return '==> ' + p + ': ' + desc + '\n/opt/homebrew/Cellar/' + p + ' (' + (brewInstalled.has(p) ? 'installed' : 'not installed') + ')';
+      }
+      if (sub === 'update') return 'Already up-to-date.';
+      if (sub === 'upgrade') return 'All ' + brewInstalled.size + ' installed formulae are up-to-date.';
+      if (sub === 'doctor') return 'Your system is ready to brew.';
+      if (sub === 'services') return 'Name        Status  User        File\npostgresql  started ' + getUser() + ' ~/Library/LaunchAgents/homebrew.mxcl.postgresql.plist\nredis       none    ' + getUser();
+      if (sub === '--prefix') return '/opt/homebrew';
+      return 'brew: unknown command "' + sub + '" (try: brew list, brew search, brew install, brew info, brew doctor)';
+    };
+    C.pbcopy = (a, stdin) => {
+      clipboard = stdin != null ? String(stdin).replace(/\n$/, '') : a.join(' ');
+      return '';
+    };
+    C.pbpaste = () => clipboard;
+    C.mdfind = a => {
+      let onlyIn = null, nameOnly = false;
+      const terms = [];
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] === '-name') { nameOnly = true; if (a[i + 1]) terms.push(a[++i]); }
+        else if (a[i] === '-onlyin' && a[i + 1]) { onlyIn = a[++i]; }
+        else if (!a[i].startsWith('-')) terms.push(a[i]);
+      }
+      const query = terms.join(' ').toLowerCase();
+      if (!query) return 'Usage: mdfind [-name] [-onlyin dir] query';
+      if (!api.walk || !api.resolve || !api.listTree || !api.isDir) return getCwd() + '/notes.txt';
+      const baseParts = onlyIn ? api.resolve(onlyIn) : api.resolve('.');
+      const start = api.walk(baseParts);
+      if (!start || !api.isDir(start)) return '';
+      const baseStr = baseParts.length ? '/' + baseParts.join('/') : '';
+      const entries = api.listTree(start, baseStr, []);
+      const hits = [];
+      for (const [p, node] of entries) {
+        if (api.isDir(node)) continue;
+        const text = api.textOf ? api.textOf(node) : String(node || '');
+        if (p.toLowerCase().includes(query) || (!nameOnly && text.toLowerCase().includes(query))) hits.push(p);
+      }
+      return hits.join('\n');
+    };
+    C.mdls = a => {
+      const target = a.find(x => !x.startsWith('-'));
+      if (!target) return 'Usage: mdls <file>';
+      const r = readFile(target);
+      if (r.err) return target + ': could not find ' + target + '.';
+      const name = target.split('/').pop();
+      const ext = name.includes('.') ? name.split('.').pop().toLowerCase() : '';
+      const kind = { md: 'Markdown Document', txt: 'Plain Text Document', json: 'JSON Document', js: 'JavaScript Source', sh: 'Shell Script', log: 'Log File', plist: 'Property List' }[ext] || 'Plain Text Document';
+      return [
+        'kMDItemContentCreationDate     = 2026-02-12 06:00:00 +0000',
+        'kMDItemContentModificationDate = 2026-02-12 06:58:12 +0000',
+        'kMDItemContentType             = "public.' + (ext || 'plain-text') + '"',
+        'kMDItemDisplayName             = "' + name + '"',
+        'kMDItemFSName                  = "' + name + '"',
+        'kMDItemFSSize                  = ' + String(r.text || '').length,
+        'kMDItemKind                    = "' + kind + '"'
+      ].join('\n');
+    };
+    C.defaults = a => {
+      const action = (a[0] || '').toLowerCase();
+      if (!action || action === 'domains') return Object.keys(defaultsDb).join(', ');
+      const domain = a[1] || 'NSGlobalDomain';
+      if (action === 'read') {
+        const bag = defaultsDb[domain];
+        if (!bag) return 'Domain ' + domain + ' does not exist';
+        if (a[2]) return Object.hasOwn(bag, a[2]) ? String(bag[a[2]]) : 'The domain/default pair of (' + domain + ', ' + a[2] + ') does not exist';
+        return '{\n' + Object.entries(bag).map(([k, v]) => '    ' + k + ' = "' + v + '";').join('\n') + '\n}';
+      }
+      if (action === 'write') {
+        if (!a[2] || a[3] === undefined) return 'Usage: defaults write <domain> <key> <value>';
+        const val = a[3] === '-bool' || a[3] === '-int' || a[3] === '-string' ? (a[4] ?? '') : a.slice(3).join(' ');
+        (defaultsDb[domain] = defaultsDb[domain] || {})[a[2]] = val;
+        return '';
+      }
+      if (action === 'delete') {
+        if (defaultsDb[domain] && a[2]) { delete defaultsDb[domain][a[2]]; return ''; }
+        return 'Usage: defaults delete <domain> <key>';
+      }
+      return 'Usage: defaults [domains|read|write|delete] [domain] [key] [value]';
+    };
+    C.launchctl = a => {
+      const sub = (a[0] || 'list').toLowerCase();
+      if (sub === 'list') {
+        return [
+          'PID\tStatus\tLabel',
+          '1\t0\tcom.apple.launchd',
+          '312\t0\tcom.apple.WindowServer',
+          '408\t0\tcom.apple.Finder',
+          '442\t0\tcom.apple.mDNSResponder',
+          '812\t0\tcom.moundshroud.agent',
+          '904\t0\thomebrew.mxcl.postgresql',
+          '-\t0\tcom.apple.softwareupdated'
+        ].join('\n');
+      }
+      if (sub === 'print') return 'service ' + (a[1] || 'system/com.moundshroud.agent') + ' {\n  state = running\n  pid = 812\n  path = /Applications/Moundshroud.app\n}';
+      if (sub === 'start' || sub === 'stop' || sub === 'bootstrap' || sub === 'bootout') return 'launchctl: ' + sub + ' ' + (a[1] || 'service') + ' (ok)';
+      return 'Usage: launchctl <list|print|start|stop> [label]';
+    };
+    C.diskutil = a => {
+      const sub = (a[0] || 'list').toLowerCase();
+      if (sub === 'info') {
+        return [
+          '   Device Identifier:         ' + (a[1] || 'disk3s1'),
+          '   Volume Name:               Macintosh HD',
+          '   Mounted:                   Yes',
+          '   Mount Point:               /',
+          '   File System Personality:   APFS',
+          '   Container Total Space:     500.0 GB (499963174912 Bytes)',
+          '   Container Free Space:      342.6 GB (342600000000 Bytes)',
+          '   Solid State:               Yes'
+        ].join('\n');
+      }
+      if (sub === 'apfs') {
+        return 'APFS Container (1 found)\n+-- Container disk3 500.0 GB\n    |-- disk3s1  Macintosh HD        (APFS, Mounted on /)\n    |-- disk3s5  Data                (APFS, Mounted on /System/Volumes/Data)';
+      }
+      return [
+        '/dev/disk0 (internal, physical):',
+        '   #:                       TYPE NAME                    SIZE       IDENTIFIER',
+        '   0:      GUID_partition_scheme                         500.3 GB   disk0',
+        '   1:             Apple_APFS_ISC Container disk1         524.3 MB   disk0s1',
+        '   2:                 Apple_APFS Container disk3         494.4 GB   disk0s2',
+        '/dev/disk3 (synthesized):',
+        '   #:                       TYPE NAME                    SIZE       IDENTIFIER',
+        '   1:                APFS Volume Macintosh HD            15.2 GB    disk3s1',
+        '   2:                APFS Volume Data                   142.1 GB    disk3s5'
+      ].join('\n');
+    };
+    const sysctlMap = {
+      'kern.ostype': 'Darwin',
+      'kern.osrelease': '24.1.0',
+      'kern.osproductversion': '15.2',
+      'kern.hostname': getHost() + '.local',
+      'hw.model': 'Mac15,3',
+      'hw.machine': 'arm64',
+      'hw.ncpu': '10',
+      'hw.logicalcpu': '10',
+      'hw.physicalcpu': '10',
+      'hw.memsize': '17179869184',
+      'machdep.cpu.brand_string': 'Apple M3'
+    };
+    C.sysctl = a => {
+      const bare = a.includes('-n');
+      const key = a.find(x => !x.startsWith('-'));
+      if (!key || a.includes('-a')) return Object.entries(sysctlMap).map(([k, v]) => bare ? v : k + ': ' + v).join('\n');
+      if (Object.hasOwn(sysctlMap, key)) return bare ? sysctlMap[key] : key + ': ' + sysctlMap[key];
+      const matches = Object.entries(sysctlMap).filter(([k]) => k.startsWith(key));
+      if (matches.length) return matches.map(([k, v]) => bare ? v : k + ': ' + v).join('\n');
+      return 'sysctl: unknown oid \'' + key + '\'';
+    };
+    C.system_profiler = a => {
+      const want = (a[0] || 'SPHardwareDataType').toLowerCase();
+      if (want.includes('software')) {
+        return 'Software:\n\n    System Software Overview:\n      System Version: macOS 15.2 (24C101)\n      Kernel Version: Darwin 24.1.0\n      Boot Volume: Macintosh HD\n      Computer Name: ' + getHost() + '\n      User Name: ' + getUser();
+      }
+      if (want.includes('memory')) return 'Memory:\n\n      Memory: 16 GB\n      Type: LPDDR5\n      Manufacturer: Apple';
+      if (want.includes('network')) return 'Network:\n\n    Wi-Fi (en0):\n      IPv4 Addresses: 192.168.56.40\n      Subnet Mask: 255.255.255.0\n      Router: 192.168.56.1';
+      return 'Hardware:\n\n    Hardware Overview:\n      Model Name: MacBook Pro\n      Model Identifier: Mac15,3\n      Chip: Apple M3\n      Total Number of Cores: 10 (6 performance and 4 efficiency)\n      Memory: 16 GB';
+    };
+    C.scutil = a => {
+      if (a.includes('--dns')) return 'DNS configuration\nresolver #1\n  nameserver[0] : 1.1.1.1\n  nameserver[1] : 8.8.8.8\n  if_index : 6 (en0)\n  flags    : Request A records';
+      if (a.includes('--nwi')) return 'Network information\nIPv4 network interface information\n     en0 : flags 0x5 (IPv4, DNS)\n           address 192.168.56.40';
+      if (a.includes('--get')) {
+        const key = a[a.indexOf('--get') + 1] || 'ComputerName';
+        return key === 'HostName' ? getHost() + '.local' : getHost();
+      }
+      return 'ComputerName: ' + getHost() + '\nLocalHostName: ' + getHost() + '\nHostName: ' + getHost() + '.local';
+    };
+    C.networksetup = a => {
+      const flag = (a[0] || '-listallhardwareports').toLowerCase();
+      if (flag === '-listallnetworkservices') return 'An asterisk (*) denotes that a network service is disabled.\nWi-Fi\nThunderbolt Bridge';
+      if (flag === '-getinfo') return 'DHCP Configuration\nIP address: 192.168.56.40\nSubnet mask: 255.255.255.0\nRouter: 192.168.56.1\nWi-Fi ID: 52:54:00:4e:01:28';
+      if (flag === '-getdnsservers') return '1.1.1.1\n8.8.8.8';
+      return 'Hardware Port: Wi-Fi\nDevice: en0\nEthernet Address: 52:54:00:4e:01:28\n\nHardware Port: Thunderbolt Bridge\nDevice: bridge0\nEthernet Address: 52:54:00:4e:01:29';
+    };
+    C.pmset = a => {
+      const sub = a[a.indexOf('-g') + 1] || '';
+      if (sub === 'batt') return "Now drawing from 'AC Power'\n -InternalBattery-0 (id=14286947)\t94%; charging; 0:42 remaining present: true";
+      if (sub === 'therm') return 'Note: No thermal warning level has been recorded\nCPU_Scheduler_Limit = 100\nCPU_Speed_Limit = 100';
+      if (sub === 'assertions') return 'Assertion status system-wide:\n   PreventUserIdleDisplaySleep    0\n   PreventUserIdleSystemSleep     1';
+      return 'System-wide power settings:\n sleep                10\n displaysleep         10\n disksleep            10\n lowpowermode         0';
+    };
+    C.caffeinate = a => {
+      const tIdx = a.indexOf('-t');
+      const secs = tIdx >= 0 && a[tIdx + 1] ? a[tIdx + 1] + 's' : 'session';
+      return 'caffeinate: keeping Mac awake (' + secs + ', simulated)';
+    };
+    C.say = (a, stdin) => {
+      let voice = 'Samantha';
+      const words = [];
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] === '-v' && a[i + 1]) { voice = a[++i]; continue; }
+        words.push(a[i]);
+      }
+      if (voice === '?') return 'Alex                en_US    # Most people recognize me by my voice.\nSamantha            en_US    # Hello, my name is Samantha.\nDaniel              en_GB    # Hello, my name is Daniel.';
+      const text = words.join(' ') || String(stdin || '').trim() || '(silence)';
+      return '🔊 [' + voice + '] ' + text;
+    };
+    C.osascript = a => {
+      const eIdx = a.indexOf('-e');
+      const expr = eIdx >= 0 ? a.slice(eIdx + 1).join(' ') : a.join(' ');
+      if (!expr) return 'osascript: usage: osascript -e <AppleScript>';
+      const notif = expr.match(/display\s+notification\s+"([^"]+)"(?:\s+with\s+title\s+"([^"]+)")?/i);
+      if (notif) return '🔔 [' + (notif[2] || 'macOS') + '] ' + notif[1];
+      const ret = expr.match(/^return\s+(.+)$/i);
+      if (ret) return ret[1].replace(/^["']|["']$/g, '');
+      return 'osascript: executed (' + expr + ')';
+    };
+    C.shasum = (a, stdin) => {
+      let alg = '1';
+      const files = [];
+      for (let i = 0; i < a.length; i++) {
+        if (a[i] === '-a' && a[i + 1]) { alg = a[++i]; continue; }
+        if (!a[i].startsWith('-')) files.push(a[i]);
+      }
+      if (alg === '256' && C.sha256sum) return C.sha256sum(files, stdin);
+      if (alg === '512' && C.sha256sum) {
+        const res = C.sha256sum(files, stdin);
+        const s = typeof res === 'string' ? res : (res && res.stdout) || '';
+        const [h, name] = s.split(/\s+/);
+        return h ? (h + h).slice(0, 128) + '  ' + (name || '-') : s;
+      }
+      if (C.sha1sum) return C.sha1sum(files, stdin);
+      return 'shasum: hash helper unavailable';
+    };
+    C.md5 = (a, stdin) => {
+      const quiet = a.includes('-q');
+      const sIdx = a.indexOf('-s');
+      if (sIdx >= 0 && a[sIdx + 1] !== undefined) {
+        const text = a[sIdx + 1];
+        const raw = C.md5sum ? C.md5sum([], text) : '';
+        const hex = String(typeof raw === 'string' ? raw : (raw && raw.stdout) || '').split(/\s+/)[0];
+        return quiet ? hex : 'MD5 ("' + text + '") = ' + hex;
+      }
+      const file = a.find(x => !x.startsWith('-'));
+      const raw = C.md5sum ? C.md5sum(file ? [file] : [], stdin) : '';
+      const str = typeof raw === 'string' ? raw : (raw && raw.stdout) || '';
+      if (raw && raw.stderr) return raw;
+      const hex = str.split(/\s+/)[0];
+      return quiet || !file ? hex : 'MD5 (' + file + ') = ' + hex;
+    };
+    C.vm_stat = () => [
+      'Mach Virtual Memory Statistics: (page size of 16384 bytes)',
+      'Pages free:                              184210.',
+      'Pages active:                            392418.',
+      'Pages inactive:                          210344.',
+      'Pages wired down:                        164820.',
+      'Pages occupied by compressor:             82110.'
+    ].join('\n');
+    C.plutil = a => {
+      const file = a.find(x => !x.startsWith('-'));
+      if (!file) return 'plutil: usage: plutil [-lint|-p] <file.plist>';
+      const r = readFile(file);
+      if (r.err) return file + ': file does not exist or is not readable';
+      if (a.includes('-lint')) return file + ': OK';
+      return r.text;
+    };
+    C.codesign = a => {
+      const target = a.find(x => !x.startsWith('-')) || '/Applications/Moundshroud.app';
+      if (a.includes('-v') || a.includes('--verify')) return target + ': valid on disk\n' + target + ': satisfies its Designated Requirement';
+      return 'Executable=' + target + '\nIdentifier=com.moundshroud.app\nFormat=app bundle with Mach-O universal (arm64)\nAuthority=Developer ID Application: Moundshroud Local\nSealed Resources version=2';
+    };
+    C['xcode-select'] = a => {
+      if (a.includes('-v') || a.includes('--version')) return 'xcode-select version 2409.';
+      if (a.includes('--install')) return 'xcode-select: note: Command line tools are already installed.';
+      return '/Library/Developer/CommandLineTools';
+    };
+    C.softwareupdate = a => {
+      if (a.includes('--history')) return 'Display Name                                       Version    Date\n------------                                       -------    ----\nmacOS Sequoia 15.2                                 15.2       2026-01-20\nCommand Line Tools for Xcode                       16.2       2026-01-22';
+      return 'Software Update Tool\n\nFinding available software\nNo new software available.';
+    };
+    C.dscl = a => {
+      const s = a.join(' ');
+      if (s.includes('-list') && /\/Users/i.test(s)) return 'daemon\n' + getUser() + '\nnobody\nroot';
+      if (s.includes('-list') && /\/Groups/i.test(s)) return 'admin\nstaff\nwheel';
+      return 'NFSHomeDirectory: ' + homeDir + '\nRealName: ' + getUser() + '\nRecordName: ' + getUser() + '\nUniqueID: 501\nPrimaryGroupID: 20\nUserShell: /bin/zsh';
+    };
+    C.dscacheutil = a => {
+      if (a.includes('-flushcache')) return 'dscacheutil: DNS cache flushed.';
+      const idx = a.indexOf('name');
+      const host = idx >= 0 && a[idx + 1] ? a[idx + 1] : getHost();
+      return 'name: ' + host + '\nip_address: ' + (host === 'localhost' ? '127.0.0.1' : '192.168.56.40');
+    };
+    C.pkgutil = a => {
+      if (a.includes('--pkg-info')) {
+        const id = a[a.indexOf('--pkg-info') + 1] || 'com.apple.pkg.CLTools_Executables';
+        return 'package-id: ' + id + '\nversion: 16.2.0.0.1\nvolume: /\nlocation: Library/Developer/CommandLineTools';
+      }
+      return 'com.apple.pkg.CLTools_Executables\ncom.apple.pkg.Core\ncom.moundshroud.desktop';
+    };
+    C.hdiutil = a => {
+      const sub = (a[0] || 'info').toLowerCase();
+      if (sub === 'info') return 'framework       : 654.40.2\nimages          : (none attached)';
+      return 'hdiutil: ' + sub + ' ' + (a[1] || '') + ' (ok)';
+    };
+    C.screencapture = a => {
+      const file = a.find(x => !x.startsWith('-'));
+      if (file) { writeFile(file, '[PNG image 2880x1800 macOS screenshot]'); return 'screencapture: saved ' + file; }
+      return 'screencapture: copied display image to clipboard';
+    };
+    C.ditto = a => {
+      const pos = a.filter(x => !x.startsWith('-'));
+      if (pos.length < 2) return 'Usage: ditto <src> <dst>';
+      const r = readFile(pos[0]);
+      if (r.err) return 'ditto: ' + r.err;
+      writeFile(pos[1], r.text);
+      return '';
+    };
+    C.xattr = a => {
+      const list = a.includes('-l'), clear = a.includes('-c');
+      if (a.includes('-w')) {
+        const i = a.indexOf('-w'), k = a[i + 1], v = a[i + 2], f = a[i + 3];
+        if (!k || !f) return 'Usage: xattr -w <attr> <value> <file>';
+        (xattrs[f] = xattrs[f] || {})[k] = v || '';
+        return '';
+      }
+      if (a.includes('-d')) {
+        const i = a.indexOf('-d'), k = a[i + 1], f = a[i + 2];
+        if (f && xattrs[f]) delete xattrs[f][k];
+        return '';
+      }
+      const f = a.filter(x => !x.startsWith('-')).pop();
+      if (!f) return 'Usage: xattr [-l|-w attr val|-d attr|-c] <file>';
+      if (clear) { delete xattrs[f]; return ''; }
+      const bag = xattrs[f] || {};
+      return Object.entries(bag).map(([k, v]) => list ? k + ': ' + v : k).join('\n');
+    };
+    C.chflags = a => {
+      if (a.length < 2) return 'Usage: chflags <hidden|nohidden|uchg|nouchg> <file>';
+      const flag = a[0], f = a[1];
+      fileFlags[f] = flag;
+      return '';
+    };
+    C.sips = a => {
+      const f = a.filter(x => !x.startsWith('-')).pop() || 'image.png';
+      return f + '\n  pixelWidth: 2880\n  pixelHeight: 1800\n  typeIdentifier: public.png\n  format: png\n  space: RGB';
+    };
+    C.textutil = a => {
+      const f = a.filter(x => !x.startsWith('-')).pop();
+      if (!f) return 'Usage: textutil [-info|-convert txt|html] <file>';
+      const r = readFile(f);
+      if (r.err) return 'Error reading ' + f + ': ' + r.err;
+      if (a.includes('-info')) return 'File:  ' + f + '\n  Type:  plain text\n  Length:  ' + r.text.length + ' characters';
+      return r.text;
+    };
+    C.afplay = a => '▶ Playing ' + (a[0] || 'audio') + ' via Core Audio (simulated)';
+    C.csrutil = () => 'System Integrity Protection status: enabled.';
+    C.spctl = () => 'assessments enabled';
+    C.tmutil = a => a[0] === 'listlocalsnapshots' ? 'Snapshots for disk /:\ncom.apple.TimeMachine.2026-02-12-060000.local' : 'Backup session status:\n{\n    Running = 0;\n}';
+    C.nvram = () => 'SystemAudioVolume\t%42\nboot-args\t\nprev-lang:kbd\ten-US:0';
+    C.dot_clean = a => 'dot_clean: merged AppleDouble files in ' + (a[0] || '.');
+
+    const prevOpen = C.open;
+    C.open = (a, stdin) => {
+      if (a.includes('-a')) {
+        const idx = a.indexOf('-a'), app = a[idx + 1] || 'Finder', target = a.slice(idx + 2).join(' ');
+        return 'open: launched ' + app + (target ? ' with ' + target : '') + ' (macOS)';
+      }
+      if (a.includes('-R')) {
+        const target = a.find(x => !x.startsWith('-')) || '.';
+        return 'Finder: revealed ' + target;
+      }
+      const target = a.find(x => !x.startsWith('-'));
+      if (target && /^https?:\/\//i.test(target)) return 'open: opened ' + target + ' in Safari (simulated)';
+      if (prevOpen) return prevOpen(a, stdin);
+      if (!target) return 'Usage: open [-a App|-R] <file|url>';
+      const r = readFile(target);
+      return r.err ? 'The file ' + target + ' does not exist.' : r.text;
+    };
+
+    /* --- Zsh shell builtins --- */
+    C.setopt = a => {
+      if (!a.length) return [...zshOpts].sort().join('\n');
+      for (const opt of a) {
+        const k = opt.toLowerCase().replace(/[_-]/g, '');
+        if (k.startsWith('no')) zshOpts.delete(k.slice(2)); else zshOpts.add(k);
+      }
+      return '';
+    };
+    C.unsetopt = a => {
+      if (!a.length) return 'Usage: unsetopt <option ...>';
+      for (const opt of a) zshOpts.delete(opt.toLowerCase().replace(/[_-]/g, ''));
+      return '';
+    };
+    C.print = a => {
+      let raw = false, noNl = false, lines = false, promptExp = false;
+      const out = [];
+      let flagsDone = false;
+      for (const tok of a) {
+        if (!flagsDone && tok === '--') { flagsDone = true; continue; }
+        if (!flagsDone && /^-[rnPl]+$/.test(tok)) {
+          if (tok.includes('r')) raw = true;
+          if (tok.includes('n')) noNl = true;
+          if (tok.includes('l')) lines = true;
+          if (tok.includes('P')) promptExp = true;
+          continue;
+        }
+        flagsDone = true;
+        let s = tok;
+        if (!raw) s = s.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+        if (promptExp) {
+          const cur = getCwd();
+          const tilde = cur === homeDir ? '~' : cur.startsWith(homeDir + '/') ? '~' + cur.slice(homeDir.length) : cur;
+          s = s.replace(/%n/g, getUser()).replace(/%m/g, getHost()).replace(/%~/g, tilde).replace(/%\//g, cur).replace(/%%/g, '%');
+        }
+        out.push(s);
+      }
+      const joined = out.join(lines ? '\n' : ' ');
+      return noNl ? { stdout: joined, status: 0, noNewline: true } : joined;
+    };
+    C.whence = a => {
+      const verbose = a.includes('-v'), what = a.includes('-w'), pathOnly = a.includes('-p');
+      const names = a.filter(x => !x.startsWith('-'));
+      if (!names.length) return '';
+      const als = getAliases();
+      return names.map(n => {
+        if (!pathOnly && als[n]) return what ? n + ': alias' : verbose ? n + ' is an alias for ' + als[n] : als[n];
+        if (!pathOnly && ZSH_BUILTINS.has(n)) return what ? n + ': builtin' : verbose ? n + ' is a shell builtin' : n;
+        if (C[n]) {
+          const bin = brewInstalled.has(n) || n === 'brew' ? '/opt/homebrew/bin/' + n : '/usr/bin/' + n;
+          return what ? n + ': command' : verbose ? n + ' is ' + bin : bin;
+        }
+        return n + ' not found';
+      }).join('\n');
+    };
+    C.autoload = a => {
+      const names = a.filter(x => !x.startsWith('-'));
+      if (!names.length) return [...autoloaded].sort().map(f => f + ' () {\n\t# undefined\n\tbuiltin autoload -XUz\n}').join('\n');
+      for (const n of names) autoloaded.add(n);
+      return '';
+    };
+    C.compinit = () => 'zsh compinit: completion system initialized (248 completions cached)';
+    C.zstyle = a => {
+      if (!a.length) return zstyles.join('\n');
+      zstyles.push('zstyle ' + a.map(x => /\s/.test(x) ? "'" + x + "'" : x).join(' '));
+      return '';
+    };
+    C.zmodload = a => {
+      const names = a.filter(x => !x.startsWith('-'));
+      if (!names.length) return [...zmodules].sort().join('\n');
+      for (const n of names) zmodules.add(n);
+      return '';
+    };
+    C.rehash = () => '';
+    C.dirs = a => {
+      const all = [getCwd(), ...dirStack];
+      if (a.includes('-v')) return all.map((d, i) => i + '\t' + d).join('\n');
+      if (a.includes('-p')) return all.join('\n');
+      return all.join(' ');
+    };
+    C.pushd = a => {
+      const target = a[0];
+      if (!target) {
+        if (!dirStack.length) return 'pushd: no other directory';
+        const next = dirStack.shift();
+        dirStack.unshift(getCwd());
+        if (C.cd) C.cd([next]);
+        return [getCwd(), ...dirStack].join(' ');
+      }
+      const prev = getCwd();
+      const res = C.cd ? C.cd([target]) : '';
+      if (res && typeof res === 'object' && res.status) return res;
+      if (typeof res === 'string' && /No such file|Not a directory/i.test(res)) return res;
+      dirStack.unshift(prev);
+      return [getCwd(), ...dirStack].join(' ');
+    };
+    C.popd = () => {
+      if (!dirStack.length) return 'popd: directory stack empty';
+      const next = dirStack.shift();
+      if (C.cd) C.cd([next]);
+      return [getCwd(), ...dirStack].join(' ');
+    };
+    C.fc = a => {
+      const h = getHist();
+      const n = Number(a.find(x => /^\d+$/.test(x))) || 16;
+      const slice = h.slice(-n);
+      const start = Math.max(1, h.length - slice.length + 1);
+      return slice.map((cmd, i) => String(start + i).padStart(5) + '  ' + cmd).join('\n');
+    };
+    C.typeset = a => {
+      const ev = getEnv();
+      const args = a.filter(x => !x.startsWith('-'));
+      if (!args.length) return Object.entries(ev).map(([k, v]) => 'typeset ' + k + '=' + JSON.stringify(String(v))).join('\n');
+      const out = [];
+      for (const arg of args) {
+        const m = /^([A-Za-z_]\w*)=(.*)$/.exec(arg);
+        if (m) { ev[m[1]] = m[2]; }
+        else if (Object.hasOwn(ev, arg)) out.push('typeset ' + arg + '=' + JSON.stringify(String(ev[arg])));
+      }
+      return out.join('\n');
+    };
+    C.emulate = a => {
+      const mode = a.find(x => !x.startsWith('-'));
+      if (mode) { emulation = mode; return ''; }
+      return emulation;
+    };
+    C.vared = a => {
+      const k = a[0];
+      if (!k) return 'vared: not enough arguments';
+      const ev = getEnv();
+      return Object.hasOwn(ev, k) ? k + '=' + ev[k] : 'vared: no such parameter: ' + k;
+    };
+    C.bindkey = a => {
+      if (a.includes('-l')) return '.safe\ncommand\nemacs\nisearch\nmain\nvicmd\nviins\nvisual';
+      if (a.includes('-v')) { keymap = 'viins'; return ''; }
+      if (a.includes('-e')) { keymap = 'emacs'; return ''; }
+      return '"^A" beginning-of-line\n"^E" end-of-line\n"^K" kill-line\n"^R" history-incremental-search-backward\n"^L" clear-screen  (keymap: ' + keymap + ')';
+    };
+    C.zsh = a => {
+      if (a.includes('--version') || a.includes('-v') || !a.length) return 'zsh 5.9 (arm64-apple-darwin24.0)';
+      if (a[0] === '-c' && a[1] && api.exec) return api.exec(a.slice(1).join(' '));
+      return 'zsh 5.9 (arm64-apple-darwin24.0)';
+    };
+  };
+
+  /* ================================================================ BASH / LINUX (and ZSH / MACOS) */
+  G.makeBash = function (variant) {
+    const isZsh = variant === 'zsh';
+    const SHELL_ID = isZsh ? 'zsh' : 'bash';
+    const DEFAULT_HOST = isZsh ? 'MacBook-Pro' : 'dev-box';
+    const DEFAULT_HOME = isZsh ? ['Users', 'moundshroud'] : ['home', 'moundshroud'];
+    const DEFAULT_HOME_PATH = '/' + DEFAULT_HOME.join('/');
+    const HOME = DEFAULT_HOME.slice();
     let fs, cwd, hist, env, lastStatus, pipefail, functions, positional, exported, flow, functionDepth, loopDepth, steps, argv0, shellChild;
-    const seedBase = () => ({
-      home: {
-        moundshroud: {
-          'README.md': F('# dev-box\n\nA disposable Linux box for practising the shell.\nEverything here is simulated. "reset" starts over.\n'),
-          'notes.txt': F('todo\n- rotate the staging key\n- read /var/log/auth.log\n- ship the weekly report\n'),
-          projects: {
-            'api.log': F([
-              '2026-02-12T06:02:11Z INFO  api listening on :8080',
-              '2026-02-12T06:03:44Z INFO  GET /health 200 3ms',
-              '2026-02-12T06:07:02Z WARN  slow query 812ms orders.list',
-              '2026-02-12T06:09:19Z ERROR upstream timeout /v1/pay',
-              '2026-02-12T06:09:20Z INFO  retry 1/3 /v1/pay',
-              '2026-02-12T06:09:22Z INFO  retry 2/3 /v1/pay',
-              '2026-02-12T06:09:24Z ERROR upstream timeout /v1/pay',
-              '2026-02-12T06:12:00Z INFO  GET /v1/orders 200 41ms'
-            ].join('\n')),
-            'deploy.sh': F('#!/bin/sh\nset -e\necho "building app:1.4"\ndocker build -t app:1.4 .\necho "pushing"\ndocker push registry.local/app:1.4\n', '755'),
-            'config.json': F('{\n  "host": "10.0.0.5",\n  "port": 8080,\n  "debug": false,\n  "db": "postgres://app@db:5432/app"\n}')
-          },
-          scripts: {
-            'backup.sh': F('#!/bin/sh\ntar -czf /tmp/backup.tgz /home/moundshroud/projects\necho "backup written"\n', '755')
-          },
-          docs: {
-            'cheatsheet.md': F('# cheatsheet\n\ngrep -rin "error" .\nfind . -name "*.log"\ncat projects/api.log | sort | uniq -c | sort -rn\n')
+    const seedBase = () => {
+      const userFiles = {
+        'README.md': F(isZsh
+          ? '# MacBook-Pro\n\nA disposable macOS Zsh workstation for practising the shell.\nEverything here is simulated. "reset" starts over.\n'
+          : '# dev-box\n\nA disposable Linux box for practising the shell.\nEverything here is simulated. "reset" starts over.\n'),
+        'notes.txt': F('todo\n- rotate the staging key\n- read /var/log/auth.log\n- ship the weekly report\n'),
+        projects: {
+          'api.log': F([
+            '2026-02-12T06:02:11Z INFO  api listening on :8080',
+            '2026-02-12T06:03:44Z INFO  GET /health 200 3ms',
+            '2026-02-12T06:07:02Z WARN  slow query 812ms orders.list',
+            '2026-02-12T06:09:19Z ERROR upstream timeout /v1/pay',
+            '2026-02-12T06:09:20Z INFO  retry 1/3 /v1/pay',
+            '2026-02-12T06:09:22Z INFO  retry 2/3 /v1/pay',
+            '2026-02-12T06:09:24Z ERROR upstream timeout /v1/pay',
+            '2026-02-12T06:12:00Z INFO  GET /v1/orders 200 41ms'
+          ].join('\n')),
+          'deploy.sh': F('#!/bin/sh\nset -e\necho "building app:1.4"\ndocker build -t app:1.4 .\necho "pushing"\ndocker push registry.local/app:1.4\n', '755'),
+          'config.json': F('{\n  "host": "10.0.0.5",\n  "port": 8080,\n  "debug": false,\n  "db": "postgres://app@db:5432/app"\n}')
+        },
+        scripts: {
+          'backup.sh': F('#!/bin/sh\ntar -czf /tmp/backup.tgz ' + DEFAULT_HOME_PATH + '/projects\necho "backup written"\n', '755')
+        },
+        docs: {
+          'cheatsheet.md': F('# cheatsheet\n\ngrep -rin "error" .\nfind . -name "*.log"\ncat projects/api.log | sort | uniq -c | sort -rn\n')
+        }
+      };
+      if (isZsh) {
+        userFiles['.zshrc'] = F('# Zsh configuration for macOS\nexport PATH="/opt/homebrew/bin:$PATH"\nsetopt autocd extendedglob sharehistory\nautoload -Uz compinit && compinit\nalias ll="ls -la"\n');
+        userFiles['.zprofile'] = F('eval "$(/opt/homebrew/bin/brew shellenv)"\n');
+        userFiles.Library = { Preferences: { 'com.apple.finder.plist': F('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>ShowPathbar</key><true/></dict></plist>\n') } };
+      }
+      const root = {
+        etc: {
+          hosts: F('127.0.0.1 localhost\n10.0.0.5 ' + DEFAULT_HOST + '\n10.0.0.9 gateway\n10.0.0.20 build-runner'),
+          hostname: F(DEFAULT_HOST + '\n'),
+          passwd: F('root:x:0:0:root:/root:/bin/' + SHELL_ID + '\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nsshd:x:110:65534::/run/sshd:/usr/sbin/nologin\nmoundshroud:x:' + (isZsh ? '501:20' : '1000:1000') + ':moundshroud:' + DEFAULT_HOME_PATH + ':/bin/' + SHELL_ID + '\n'),
+          group: F(isZsh ? 'wheel:*:0:root\nstaff:*:20:moundshroud\nadmin:*:80:root,moundshroud\n' : 'root:x:0:\nsudo:x:27:moundshroud\ndocker:x:999:moundshroud\nmoundshroud:x:1000:\n'),
+          shells: F('/bin/sh\n/bin/bash\n/bin/zsh\n/usr/bin/bash\n'),
+          'os-release': F(isZsh ? 'NAME="macOS"\nVERSION="15.2 (Sequoia)"\nID=darwin\nPRETTY_NAME="macOS 15.2 Sequoia"' : 'NAME="Ubuntu"\nVERSION="22.04.4 LTS (Jammy Jellyfish)"\nID=ubuntu\nPRETTY_NAME="Ubuntu 22.04.4 LTS"')
+        },
+        var: {
+          log: {
+            'app.log': F('Feb 12 06:02:11 ' + DEFAULT_HOST + ' app[812]: listening on :8080\nFeb 12 06:09:19 ' + DEFAULT_HOST + ' app[812]: upstream timeout /v1/pay\nFeb 12 06:12:00 ' + DEFAULT_HOST + ' app[812]: GET /v1/orders 200\n'),
+            'auth.log': F([
+              'Feb 12 06:01:55 ' + DEFAULT_HOST + ' sshd[1102]: Accepted publickey for moundshroud from 10.0.0.9 port 51222',
+              'Feb 12 06:14:02 ' + DEFAULT_HOST + ' sshd[1180]: Failed password for root from 10.0.0.66 port 44120',
+              'Feb 12 06:14:03 ' + DEFAULT_HOST + ' sshd[1180]: Failed password for root from 10.0.0.66 port 44121',
+              'Feb 12 06:14:04 ' + DEFAULT_HOST + ' sshd[1180]: Failed password for admin from 10.0.0.66 port 44122',
+              'Feb 12 06:14:09 ' + DEFAULT_HOST + ' sshd[1180]: error: maximum authentication attempts exceeded'
+            ].join('\n'))
           }
-        }
-      },
-      etc: {
-        hosts: F('127.0.0.1 localhost\n10.0.0.5 dev-box\n10.0.0.9 gateway\n10.0.0.20 build-runner'),
-        hostname: F('dev-box\n'),
-        passwd: F('root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nsshd:x:110:65534::/run/sshd:/usr/sbin/nologin\nmoundshroud:x:1000:1000:moundshroud:/home/moundshroud:/bin/bash\n'),
-        group: F('root:x:0:\nsudo:x:27:moundshroud\ndocker:x:999:moundshroud\nmoundshroud:x:1000:\n'),
-        shells: F('/bin/sh\n/bin/bash\n/usr/bin/bash\n'),
-        'os-release': F('NAME="Ubuntu"\nVERSION="22.04.4 LTS (Jammy Jellyfish)"\nID=ubuntu\nPRETTY_NAME="Ubuntu 22.04.4 LTS"')
-      },
-      var: {
-        log: {
-          'app.log': F('Feb 12 06:02:11 dev-box app[812]: listening on :8080\nFeb 12 06:09:19 dev-box app[812]: upstream timeout /v1/pay\nFeb 12 06:12:00 dev-box app[812]: GET /v1/orders 200\n'),
-          'auth.log': F([
-            'Feb 12 06:01:55 dev-box sshd[1102]: Accepted publickey for moundshroud from 10.0.0.9 port 51222',
-            'Feb 12 06:14:02 dev-box sshd[1180]: Failed password for root from 10.0.0.66 port 44120',
-            'Feb 12 06:14:03 dev-box sshd[1180]: Failed password for root from 10.0.0.66 port 44121',
-            'Feb 12 06:14:04 dev-box sshd[1180]: Failed password for admin from 10.0.0.66 port 44122',
-            'Feb 12 06:14:09 dev-box sshd[1180]: error: maximum authentication attempts exceeded'
-          ].join('\n'))
-        }
-      },
-      tmp: {},
-      usr: { bin: { app: F('# ELF 64-bit LSB pie executable, x86-64', '755') } }
-    });
-    /* the desktop folders and standard paths a real Ubuntu workstation has, underneath the sandbox's own files */
+        },
+        tmp: {},
+        usr: { bin: { app: F(isZsh ? '# Mach-O 64-bit executable arm64' : '# ELF 64-bit LSB pie executable, x86-64', '755') } }
+      };
+      if (isZsh) {
+        root.Users = { moundshroud: userFiles };
+        root.Applications = { 'Moundshroud.app': {}, 'Safari.app': {}, 'Terminal.app': {}, Utilities: {} };
+        root.opt = { homebrew: { bin: { brew: F('#!/bin/zsh\n# Homebrew CLI\n', '755') } } };
+        root.System = { Library: { CoreServices: { 'SystemVersion.plist': F('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>ProductName</key><string>macOS</string><key>ProductVersion</key><string>15.2</string><key>ProductBuildVersion</key><string>24C101</string></dict></plist>\n') } } };
+        root.var.log['system.log'] = F('Feb 12 06:00:01 MacBook-Pro launchd[1]: macOS 15.2 Sequoia booted (Darwin 24.1.0 arm64)\nFeb 12 06:02:11 MacBook-Pro com.moundshroud.agent[812]: ready on localhost\n');
+      } else {
+        root.home = { moundshroud: userFiles };
+      }
+      return root;
+    };
+    /* the desktop folders and standard paths a real workstation has, underneath the sandbox's own files */
     const seed = () => {
       const base = seedBase();
       if (window.TerminalPC) {
-        const pc = TerminalPC.linux({ user: 'moundshroud', host: 'dev-box', seed: 0xba5eba11, leaf: t => F(t) });
+        const pc = TerminalPC.linux({ user: 'moundshroud', host: DEFAULT_HOST, seed: isZsh ? 0x505a5348 : 0xba5eba11, leaf: t => F(t) });
+        if (isZsh && pc.home && pc.home.moundshroud) {
+          pc.Users = { moundshroud: pc.home.moundshroud };
+          delete pc.home;
+        }
         const merged = TerminalPC.merge(pc, base);
         for (const k of Object.keys(base)) delete base[k];
         Object.assign(base, merged);
       }
-      return G.mergeLoreInto(base, ['home', 'moundshroud'], false, 0xba5eba11);
+      return G.mergeLoreInto(base, DEFAULT_HOME, false, isZsh ? 0x505a5348 : 0xba5eba11);
     };
     const reset = () => {
-      lanReset();      // back on dev-box, and every office PC gets its first disk again
+      lanReset();      // back on local workstation, and every office PC gets its first disk again
       fs = seed(); cwd = HOME.slice(); hist = [];
       lastStatus = 0; pipefail = false;
-      env = { USER: 'moundshroud', SHELL: '/bin/bash', HOME: '/home/moundshroud', PWD: '/home/moundshroud', EDITOR: 'nano', TERM: 'xterm-256color', LANG: 'en_GB.UTF-8' };
-      functions = new Map(); positional = []; exported = new Set(Object.keys(env)); flow = ''; functionDepth = 0; loopDepth = 0; argv0 = 'bash'; shellChild = 0;
+      env = isZsh
+        ? { USER: 'moundshroud', SHELL: '/bin/zsh', ZSH_VERSION: '5.9', HOME: DEFAULT_HOME_PATH, PWD: DEFAULT_HOME_PATH, PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin', HOMEBREW_PREFIX: '/opt/homebrew', OSTYPE: 'darwin24.0', EDITOR: 'nano', TERM: 'xterm-256color', LANG: 'en_US.UTF-8' }
+        : { USER: 'moundshroud', SHELL: '/bin/bash', HOME: DEFAULT_HOME_PATH, PWD: DEFAULT_HOME_PATH, EDITOR: 'nano', TERM: 'xterm-256color', LANG: 'en_GB.UTF-8' };
+      functions = new Map(); positional = []; exported = new Set(Object.keys(env)); flow = ''; functionDepth = 0; loopDepth = 0; argv0 = SHELL_ID; shellChild = 0;
     };
     reset();
 
@@ -2613,7 +3530,7 @@
     /* the rest of the everyday shell that this engine never had (lsblk, lsof, watch, dd, git, jq, ssh-keygen, …) */
     if (window.TerminalSharedCommands) {
       window.TerminalSharedCommands.install(C, {
-        shell: 'bash', host: 'dev-box', user: 'moundshroud',
+        shell: SHELL_ID, host: DEFAULT_HOST, user: 'moundshroud',
         read,
         write: (p, txt) => {
           const parts = resolve(p);
@@ -3065,7 +3982,15 @@
       }).join('\n');
     };
     C.chmod = a => commandResult(Unix.chmod(a, resolve, walk, isDir));
-    C.ps = () => [
+    C.ps = () => isZsh ? [
+      '  PID TTY           TIME CMD',
+      '    1 ??         0:04.12 /sbin/launchd',
+      '  312 ??         0:18.40 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer',
+      '  408 ??         0:03.22 /System/Library/CoreServices/Finder.app/Contents/MacOS/Finder',
+      '  812 ??         0:14.08 /opt/homebrew/bin/node',
+      ' 1102 ttys000    0:00.08 -zsh',
+      ' 1210 ttys000    0:00.01 ps'
+    ].join('\n') : [
       '    PID TTY          TIME CMD',
       '      1 ?        00:00:02 systemd',
       '    812 ?        00:00:14 node',
@@ -3073,12 +3998,27 @@
       '   1102 pts/0    00:00:00 bash',
       '   1210 pts/0    00:00:00 ps'
     ].join('\n');
-    C.df = () => 'Filesystem      Size  Used Avail Use% Mounted on\ndev/vda1        40G  8.2G   30G  22% /\ntmpfs           2.0G     0  2.0G   0% dev/shm';
-    C.du = () => '184K\t/home/moundshroud/projects\n8.0K\t/home/moundshroud/docs\n4.0K\t/home/moundshroud/notes.txt';
+    C.df = () => isZsh
+      ? 'Filesystem       Size   Used  Avail Capacity Mounted on\n/dev/disk3s1s1  460Gi   15Gi  319Gi     5%   /\n/dev/disk3s5    460Gi  126Gi  319Gi    29%   /System/Volumes/Data'
+      : 'Filesystem      Size  Used Avail Use% Mounted on\ndev/vda1        40G  8.2G   30G  22% /\ntmpfs           2.0G     0  2.0G   0% dev/shm';
+    C.du = () => '184K\t' + DEFAULT_HOME_PATH + '/projects\n8.0K\t' + DEFAULT_HOME_PATH + '/docs\n4.0K\t' + DEFAULT_HOME_PATH + '/notes.txt';
     C.free = () => '               total        used        free      shared  buff/cache   available\nMem:           3.9Gi       1.2Gi       1.9Gi        12Mi       821Mi       2.4Gi\nSwap:          2.0Gi          0B       2.0Gi';
-    C.uname = a => a.includes('-a') ? 'Linux dev-box 5.15.0-91-generic #101-Ubuntu SMP x86_64 GNU/Linux' : 'Linux';
+    C.uname = a => {
+      if (isZsh) {
+        if (a.includes('-a')) return 'Darwin ' + DEFAULT_HOST + '.local 24.1.0 Darwin Kernel Version 24.1.0: RELEASE_ARM64_T8122 arm64';
+        if (a.includes('-r')) return '24.1.0';
+        if (a.includes('-m') || a.includes('-p')) return 'arm64';
+        if (a.includes('-n')) return DEFAULT_HOST + '.local';
+        return 'Darwin';
+      }
+      if (a.includes('-r')) return '5.15.0-91-generic';
+      if (a.includes('-m')) return 'x86_64';
+      return a.includes('-a') ? 'Linux dev-box 5.15.0-91-generic #101-Ubuntu SMP x86_64 GNU/Linux' : 'Linux';
+    };
     C.whoami = () => 'moundshroud';
-    C.id = () => 'uid=1000(moundshroud) gid=1000(moundshroud) groups=1000(moundshroud),27(sudo),999(docker)';
+    C.id = () => isZsh
+      ? 'uid=501(moundshroud) gid=20(staff) groups=20(staff),12(everyone),61(localaccounts),80(admin)'
+      : 'uid=1000(moundshroud) gid=1000(moundshroud) groups=1000(moundshroud),27(sudo),999(docker)';
     C.date = () => 'Thu Feb 12 06:58:12 UTC 2026';
     C.uptime = () => ' 06:58:12 up 3 days,  4:12,  1 user,  load average: 0.14, 0.09, 0.06';
     C.history = () => hist.map((h, i) => String(i + 1).padStart(4) + '  ' + h).join('\n');
@@ -3088,14 +4028,14 @@
       if (!a.length || a[0] === '-p') return printVariables(exported);
       for (const arg of a) {
         const match = /^([A-Za-z_]\w*)(?:=([\s\S]*))?$/.exec(arg);
-        if (!match) return failure('bash: export: ' + arg + ': not a valid identifier');
+        if (!match) return failure(SHELL_ID + ': export: ' + arg + ': not a valid identifier');
         if (match[2] !== undefined) assign(match[1], match[2]);
         exported.add(match[1]);
       }
       return '';
     };
     C.which = a => a.map(x => ({ ls: '/usr/bin/ls', grep: '/usr/bin/grep', node: '/usr/bin/node', docker: '/usr/bin/docker' }[x] || '')).filter(Boolean).join('\n') || 'which: no ' + (a[0] || '') + ' in (/usr/local/bin:/usr/bin:/bin)';
-    C.man = a => G.formatHelp('bash', a);
+    C.man = a => G.formatHelp(SHELL_ID, a);
     C.tar = a => {
       const file = a[a.indexOf('-f') >= 0 ? a[a.indexOf('-f') + 1] : a.find(x => !x.startsWith('-') && !/^[a-z]+$/.test(x)) || 'archive.tgz'];
       if (a.join(' ').includes('-t')) return 'drwxr-xr-x moundshroud/moundshroud 0 2026-02-12 06:20 projects/\n-rw-r--r-- moundshroud/moundshroud 812 2026-02-12 06:20 projects/api.log';
@@ -3206,22 +4146,109 @@
       return out.slice(0, len);
     };
     let aliases = { ll: 'ls -la', la: 'ls -a', dir: 'ls' };
+    /* a wildcard argument (`tree -P '*.log'`) becomes a regex the way GNU tree reads it */
+    const treeGlob = pat => {
+      const p = String(pat == null ? '' : pat).replace(/^["']|["']$/g, '');
+      if (!p) return null;
+      const rx = p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+      try { return new RegExp('^' + rx + '$'); } catch (e) { return null; }
+    };
+    const treeSize = (n, human) => {
+      const b = isDir(n) ? 4096 : textOf(n).length;
+      if (!human) return String(b);
+      if (b < 1024) return b + 'B';
+      const units = ['K', 'M', 'G'];
+      let v = b, i = -1;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return (v < 10 ? v.toFixed(1) : String(Math.round(v))) + units[i];
+    };
     C.tree = a => {
-      const t = a.find(x => !x.startsWith('-')) || '.';
-      const n = walk(resolve(t));
-      if (!isDir(n)) return t + ' [error opening dir]';
-      const showHidden = a.some(word => /^-[a-z]*a[a-z]*$/i.test(word) || word === '--all');
-      const rows = [t];
-      const rec = (node, pre) => {
-        const ks = Object.keys(node).filter(name => showHidden || !name.startsWith('.')).sort();
+      let showHidden = false, dirsOnly = false, maxDepth = Infinity, fullPath = false, sizes = false, human = false,
+        noReport = false, dirsFirst = false, include = null, exclude = null, target = '';
+      /* GNU tree reads a value after these; without this, `tree -P ".*"` used the pattern as the folder name */
+      const takesValue = new Set(['-P', '--pattern', '-I', '--exclude', '-L', '--level', '-H', '--title', '-T', '--charset',
+        '-o', '--filelimit', '--timefmt', '--sort', '--hintro', '--houtro', '--infile', '--fromfile']);
+      for (let i = 0; i < a.length; i++) {
+        const tok = String(a[i]);
+        if (tok === '--') { if (!target && a[i + 1] != null) target = String(a[++i]); continue; }
+        if (tok === '--all') { showHidden = true; continue; }
+        if (tok === '--dirsfirst') { dirsFirst = true; continue; }
+        if (tok === '--noreport') { noReport = true; continue; }
+        if (tok === '--prune') continue;
+        if (takesValue.has(tok)) {
+          const v = a[i + 1] == null ? '' : String(a[++i]);
+          if (tok === '-P' || tok === '--pattern') include = treeGlob(v);
+          else if (tok === '-I' || tok === '--exclude') exclude = treeGlob(v);
+          else if (tok === '-L' || tok === '--level') maxDepth = Math.max(0, parseInt(v, 10) || 0);
+          continue;
+        }
+        if (/^-[a-zA-Z]+$/.test(tok) && tok.length > 2) {
+          for (const ch of tok.slice(1)) {
+            if (ch === 'a') showHidden = true;
+            else if (ch === 'd') dirsOnly = true;
+            else if (ch === 'f') fullPath = true;
+            else if (ch === 's') sizes = true;
+            else if (ch === 'h') { sizes = true; human = true; }
+          }
+          continue;
+        }
+        if (/^-L\d+$/.test(tok)) { maxDepth = Math.max(0, parseInt(tok.slice(2), 10) || 0); continue; }
+        if (tok.startsWith('-')) {
+          if (tok === '-a') showHidden = true;
+          else if (tok === '-d') dirsOnly = true;
+          else if (tok === '-f') fullPath = true;
+          else if (tok === '-s') sizes = true;
+          else if (tok === '-h') { sizes = true; human = true; }
+          continue;
+        }
+        if (!target) target = tok;
+      }
+      const t = target || '.';
+      const baseParts = resolve(t);
+      const rootNode = walk(baseParts);
+      if (rootNode === undefined) return 'tree: ' + t + ': No such file or directory';
+      const rows = [fullPath ? '/' + baseParts.join('/') : t];
+      const stats = { d: 0, f: 0 };
+      const report = () => noReport ? [] : ['', stats.d + (stats.d === 1 ? ' directory, ' : ' directories, ') + stats.f + (stats.f === 1 ? ' file' : ' files')];
+      if (!isDir(rootNode)) {
+        stats.f = 1;
+        return rows.concat(report()).join('\n');
+      }
+      /* with -P, a folder only appears when it or something below it matches, so `tree -a -P ".*"`
+         is the hidden tree and not the whole visible skeleton */
+      const subtreeHas = (node, depth) => {
+        if (depth >= maxDepth) return false;
+        for (const k of Object.keys(node)) {
+          if (!showHidden && k[0] === '.') continue;
+          const child = node[k], isD = isDir(child);
+          if (dirsOnly && !isD) continue;
+          if (exclude && exclude.test(k)) continue;
+          if (include.test(k)) return true;
+          if (isD && subtreeHas(child, depth + 1)) return true;
+        }
+        return false;
+      };
+      const rec = (node, pre, depth, relParts) => {
+        if (depth >= maxDepth) return;
+        let ks = Object.keys(node).filter(k => {
+          if (!showHidden && k[0] === '.') return false;
+          const child = node[k], isD = isDir(child);
+          if (dirsOnly && !isD) return false;
+          if (exclude && exclude.test(k)) return false;
+          if (include && !include.test(k)) return isD && subtreeHas(child, depth + 1);
+          return true;
+        }).sort();
+        if (dirsFirst) ks = ks.filter(k => isDir(node[k])).concat(ks.filter(k => !isDir(node[k])));
         ks.forEach((k, i) => {
-          const last = i === ks.length - 1;
-          rows.push(pre + (last ? '└── ' : '├── ') + k + (isDir(node[k]) ? '/' : ''));
-          if (isDir(node[k])) rec(node[k], pre + (last ? '    ' : '│   '));
+          const last = i === ks.length - 1, child = node[k], isD = isDir(child);
+          if (isD) stats.d++; else stats.f++;
+          const label = fullPath ? '/' + baseParts.concat(relParts, [k]).join('/') : k + (isD ? '/' : '');
+          rows.push(pre + (last ? '└── ' : '├── ') + label + (sizes ? ' [' + treeSize(child, human) + ']' : ''));
+          if (isD) rec(child, pre + (last ? '    ' : '│   '), depth + 1, relParts.concat([k]));
         });
       };
-      rec(n, '');
-      return rows.join('\n');
+      rec(rootNode, '', 0, []);
+      return rows.concat(report()).join('\n');
     };
     C.stat = a => {
       const formatted = Unix.permissionStat(a, p => walk(resolve(p)), isDir);
@@ -3558,10 +4585,10 @@
       return { status: Number(BigInt.asUintN(8, BigInt(value))) };
     };
     C.logout = C.exit;
-    C.which = a => a.map(x => C[x] ? '/usr/bin/' + x : '').filter(Boolean).join('\n') || 'which: no ' + (a[0] || '') + ' in (/usr/local/bin:/usr/bin:/bin)';
+    C.which = a => a.map(x => C[x] ? (isZsh && (x === 'brew' || x === 'jq' || x === 'tree') ? '/opt/homebrew/bin/' : '/usr/bin/') + x : '').filter(Boolean).join('\n') || (isZsh ? (a[0] || '') + ' not found' : 'which: no ' + (a[0] || '') + ' in (/usr/local/bin:/usr/bin:/bin)');
     C.clear = () => '';
     C.reset = () => { reset(); return 'sandbox reset — the virtual disk is back to its first state'; };
-    C.help = a => G.formatHelp('bash', a);
+    C.help = a => G.formatHelp(SHELL_ID, a);
 
     function writeFile(p, text, append) {
       if (p === '/dev/null') return;
@@ -3935,7 +4962,7 @@
         return runScript(command, words, stdin, depth, stdout, stderr);
       }
       const fn = C[command];
-      if (!fn && command !== 'read') { stderr(lineOutput('bash: ' + command + ': command not found')); return 127; }
+      if (!fn && command !== 'read') { stderr(lineOutput(isZsh ? 'zsh: command not found: ' + command : 'bash: ' + command + ': command not found')); return 127; }
       let result;
       try {
         if (command === 'read') result = readLine(words, stdin);
@@ -3949,7 +4976,7 @@
       if (typeof result === 'string') stdout(byteCommands.has(command) ? result : lineOutput(result));
       else if (result) {
         if (result.stderr) stderr(lineOutput(result.stderr));
-        if (result.stdout) stdout(byteCommands.has(command) ? result.stdout : lineOutput(result.stdout));
+        if (result.stdout) stdout((byteCommands.has(command) || result.noNewline) ? result.stdout : lineOutput(result.stdout));
         return result.status ?? 0;
       }
       return 0;
@@ -4131,8 +5158,8 @@
     function lanReset() {
       lanDisks = Object.fromEntries(Object.entries(lanSeed()).filter(([, h]) => h.fs).map(([ip, h]) => [ip, h.fs]));
       lanKnown = []; sessions = []; pendingAuth = null;
-      here = { user: 'moundshroud', host: 'dev-box', ip: '192.168.56.40' };
-      HOME.splice(0, HOME.length, 'home', 'moundshroud');
+      here = { user: 'moundshroud', host: DEFAULT_HOST, ip: '192.168.56.40' };
+      HOME.splice(0, HOME.length, ...DEFAULT_HOME);
     }
     const findHost = name => {
       const n = String(name || '').toLowerCase().replace(/\.(lan|local)$/, '');
@@ -4317,7 +5344,19 @@
     C.whoami = () => here.user;
     C.hostname = () => here.host;
     C.id = a => here.user === 'moundshroud' ? idLocal(a) : 'uid=1000(' + here.user + ') gid=1000(' + here.user + ') groups=1000(' + here.user + ')';
-    C.uname = a => String(unameLocal(a)).replace('dev-box', here.host);
+    C.uname = a => String(unameLocal(a)).replace(DEFAULT_HOST, here.host);
+    if (isZsh) {
+      C.arch = () => 'arm64';
+      G.installZshCommands(C, {
+        read,
+        write: (p, txt) => writeFile(p, String(txt), false),
+        walk, resolve, listTree, isDir, textOf,
+        cwdPath: path, homePath: DEFAULT_HOME_PATH,
+        env: () => env, aliases: () => aliases, hist: () => hist,
+        host: () => here.host, user: () => here.user,
+        exec: text => { let out = ''; const w = chunk => { out += chunk; }; executeList(String(text), null, 0, w, w); return out.replace(/\n$/, ''); }
+      });
+    }
     C.exit = args => (!shellChild && sessions.length ? logout() : exitLocal(args));
     C.logout = C.exit;
 
@@ -4341,12 +5380,70 @@
       return output.replace(/\n$/, '');
     }
 
+    const zshExtraCommands = [
+      ['sw_vers', 'macOS product name, version, and build'],
+      ['zsh --version', 'show the Zsh shell version'],
+      ['brew list', 'list installed Homebrew packages'],
+      ['brew search jq', 'search Homebrew formulae'],
+      ['brew info jq', 'inspect a Homebrew formula'],
+      ['brew doctor', 'check Homebrew health'],
+      ['brew services list', 'list Homebrew background services'],
+      ['echo "hello macOS" | pbcopy', 'copy text into the macOS clipboard'],
+      ['pbpaste', 'print the current macOS clipboard'],
+      ['setopt', 'list enabled Zsh shell options'],
+      ['setopt extendedglob', 'enable a Zsh shell option'],
+      ['print -l alpha beta gamma', 'print each item on its own line (Zsh builtin)'],
+      ['print -P "%n@%m %~"', 'expand Zsh prompt escapes'],
+      ['whence -v ls', 'show how Zsh resolves a command'],
+      ['autoload -Uz compinit', 'mark compinit for Zsh autoloading'],
+      ['compinit', 'initialize the Zsh completion system'],
+      ['zstyle', 'list configured Zsh completion styles'],
+      ['zmodload', 'list loaded Zsh modules'],
+      ['bindkey -l', 'list Zsh line editor keymaps'],
+      ['dirs -v', 'inspect the Zsh directory stack'],
+      ['mdfind todo', 'Spotlight search for files containing todo'],
+      ['mdls notes.txt', 'show Spotlight metadata for notes.txt'],
+      ['defaults read com.apple.finder', 'read macOS Finder defaults'],
+      ['launchctl list', 'list macOS launchd agents and daemons'],
+      ['diskutil list', 'list macOS disks and APFS partitions'],
+      ['sysctl hw.ncpu', 'query Darwin kernel hardware parameters'],
+      ['system_profiler SPHardwareDataType', 'Mac hardware overview'],
+      ['scutil --get ComputerName', 'read Mac computer name'],
+      ['networksetup -listallhardwareports', 'list macOS network hardware ports'],
+      ['pmset -g batt', 'check MacBook battery and power source'],
+      ['caffeinate -t 30', 'keep the Mac awake (simulated)'],
+      ['say "Hello from macOS"', 'speak text with macOS speech synthesis'],
+      ['shasum -a 256 notes.txt', 'compute SHA-256 digest the macOS way'],
+      ['md5 notes.txt', 'compute BSD/macOS MD5 digest'],
+      ['vm_stat', 'Mach virtual memory page statistics'],
+      ['xcode-select -p', 'show active Xcode Command Line Tools path'],
+      ['codesign -dv /Applications/Moundshroud.app', 'inspect macOS app code signature'],
+      ['softwareupdate -l', 'check macOS software updates'],
+      ['dscl . -list /Users', 'list local macOS user accounts'],
+      ['dscacheutil -flushcache', 'flush the macOS DNS cache'],
+      ['pkgutil --pkgs', 'list installed macOS package receipts'],
+      ['hdiutil info', 'show attached disk images'],
+      ['plutil -lint /System/Library/CoreServices/SystemVersion.plist', 'validate a macOS plist file'],
+      ['csrutil status', 'check System Integrity Protection status'],
+      ['spctl --status', 'check macOS Gatekeeper status'],
+      ['tmutil status', 'check Time Machine backup status'],
+      ['nvram -p', 'inspect firmware NVRAM variables'],
+      ['open -a Safari https://moundhub.com', 'open a URL with a macOS app'],
+      ['xattr -l notes.txt', 'list extended attributes on a file'],
+      ['textutil -info notes.txt', 'inspect a document with textutil']
+    ];
+
     return {
-      id: 'bash', name: 'Bash / Linux', icon: '🐧', group: 'Unix',
+      id: SHELL_ID,
+      name: isZsh ? 'Zsh / macOS' : 'Bash / Linux',
+      icon: isZsh ? '🍎' : '🐧',
+      group: isZsh ? 'macOS' : 'Unix',
       /* every command this shell really answers to, for the help window's complete list */
       commandNames: () => Object.keys(C),
-      about: 'Bash simulation with a disposable filesystem. Compose pipelines, define functions, run loops, and execute scripts saved in the sandbox.',
-      prompt: () => pendingAuth ? pendingAuth.prompt : here.user + '@' + here.host + ':' + disp() + '$ ',
+      about: isZsh
+        ? 'Zsh / macOS simulation with a disposable /Users/moundshroud filesystem. Run Zsh builtins (setopt, print, whence), Homebrew (brew), Spotlight (mdfind), pbcopy/pbpaste, and full Unix pipelines.'
+        : 'Bash simulation with a disposable filesystem. Compose pipelines, define functions, run loops, and execute scripts saved in the sandbox.',
+      prompt: () => pendingAuth ? pendingAuth.prompt : (isZsh ? here.user + '@' + here.host + ' ' + disp() + ' % ' : here.user + '@' + here.host + ':' + disp() + '$ '),
       /* true while ssh or scp waits for a password: the terminal hides that line and keeps it out of history */
       secret: () => !!pendingAuth,
       cancelInput: () => { if (!pendingAuth) return false; pendingAuth = null; lastStatus = 130; return true; },
@@ -4358,10 +5455,10 @@
         return (path() === '/' ? '' : path()) + '/' + safe;
       },
       cwdPath: path,
-      rootPath: '/home/moundshroud',
+      rootPath: DEFAULT_HOME_PATH,
       run,
       snapshot: () => {
-        // saved from dev-box's point of view: a session on another PC ends when the page closes, like a real ssh session
+        // saved from workstation's point of view: a session on another PC ends when the page closes, like a real ssh session
         const base = sessions.length ? sessions[0] : { fs, cwd, prevCwd, env };
         return {
           fs: base.fs, cwd: base.cwd, prevCwd: base.prevCwd, env: base.env, aliases, lastStatus, pipefail, positional, argv0,
@@ -4384,7 +5481,22 @@
         const etc = walk(['etc']);
         if (isDir(etc)) for (const [name, node] of Object.entries(seed().etc || {})) if (!Object.hasOwn(etc, name)) etc[name] = node;
       },
-      commands: [
+      commands: (isZsh ? zshExtraCommands.concat([
+        ['ls -la', 'list every file with permissions, size and date'],
+        ['cd projects', 'change directory'],
+        ['pwd', 'print the working directory'],
+        ['cat README.md', 'print a whole file'],
+        ['grep -in error projects/api.log', 'search text, case-insensitive, with line numbers'],
+        ['find . -name "*.log"', 'walk the tree by name'],
+        ['cat projects/api.log | sort | uniq -c | sort -rn', 'the classic frequency pipeline'],
+        ['uname -a', 'Darwin kernel and Apple Silicon architecture'],
+        ['id', 'macOS uid, staff gid, and admin groups'],
+        ['env', 'environment variables (SHELL=/bin/zsh, ZSH_VERSION)'],
+        ['history', 'the commands you typed in this shell'],
+        ['man brew', 'a (simulated) manual page'],
+        ['help', 'every command this sandbox supports'],
+        ['reset', 'restore the virtual disk']
+      ]) : [
         ['security-tools', 'list the bundled evidence and security commands'],
         ['for name in alpha beta; do printf "<%s>\\n" "$name"; done', 'loop over a list of words'],
         ['total=0; for ((i=1; i<=4; i++)); do ((total += i)); done; printf "%s\\n" "$total"', 'calculate a running total in an arithmetic loop'],
@@ -4541,7 +5653,8 @@
         ['mkfifo /tmp/pipe', 'make a named pipe'],
         ['help', 'every command this sandbox supports'],
         ['reset', 'restore the virtual disk']
-      ].map(x => ({ ex: x[0], d: x[1] }))
+      ]).map(x => ({ ex: x[0], d: x[1] }))
     };
   };
+  G.makeZsh = function () { return G.makeBash('zsh'); };
 })();

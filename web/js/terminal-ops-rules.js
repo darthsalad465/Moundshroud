@@ -1047,7 +1047,15 @@ const TerminalOps = (function () {
       mission: m, state: st, prompt, run,
       objectives: objState, done: () => st.done,
       score, grade,
-      hintCount: () => st.hints
+      hintCount: () => st.hints,
+      completeInfo: () => ({
+        commands: Object.keys(cmds),
+        tree: tree(),
+        cwd: cwd[st.host].slice(),
+        home: homeOf[st.host].slice(),
+        hosts: [m.targetIp, hostOf.web, hostOf.db, m.webUser + '@' + m.targetIp, m.dbUser + '@' + hostOf.db],
+        env: { SHELL: '/bin/bash', USER: curUser(), HOME: homePath(), PWD: path(), DB_HOST: 'db01.' + m.domain, DB_USER: m.dbUser }
+      })
     };
   }
 

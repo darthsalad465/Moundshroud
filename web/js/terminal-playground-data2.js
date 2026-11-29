@@ -504,6 +504,7 @@
       if (cmd === 'tee-object') { const f = w.find(x => !x.startsWith('-')); if (f) writeFile(f, Array.isArray(value) ? table(value) : String(value ?? '')); return value; }
       if (cmd === 'out-string') return Array.isArray(value) ? table(value) : String(value ?? '');
       if (cmd === 'out-null') return '';
+      if (cmd === 'out-host' || cmd === 'out-gridview' || cmd === 'out-default') return Array.isArray(value) ? table(value) : String(value ?? '');
       if (cmd === 'get-member') {
         if (Array.isArray(value) && value.length) return table(Object.keys(value[0]).map(k => ({ Name: k, MemberType: 'NoteProperty' })));
         return 'TypeName: System.String';

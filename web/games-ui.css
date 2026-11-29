@@ -108,7 +108,7 @@
 .gframe #plstage .small.mute { color: color-mix(in srgb, var(--text) 62%, transparent); }
 
 /* focus mode (play.js): while a game runs, the title bar, tab bar and sub-tabs step aside and the game is scaled up to fill the window */
-html.pfocus header,html.pfocus #nav,html.pfocus #plsub,html.pfocus .ginfo{display:none!important}
+html.pfocus :where(body, #oswin) > header,html.pfocus #nav,html.pfocus #plsub,html.pfocus .ginfo{display:none!important}
 html.pfocus #p-play #plstage{padding:6px 10px}
 #pfx{position:fixed;top:8px;right:12px;z-index:9998;opacity:.9;box-shadow:0 2px 10px rgba(0,0,0,.55)}#pfx:hover{opacity:1}html.pfocus:not(.pmenu) #acengsw,html.pfocus:not(.pmenu) #actabs{display:none!important}
 html.pfocus #cvdock{display:none!important}

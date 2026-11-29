@@ -399,6 +399,26 @@
     render(); saveTabs();
   }
 
+  /* ---------- the real OWASP Juice Shop: the program on this PC, not a drawing ---------- */
+  /* The fake-internet card is a door to the app\'s own copy of Juice Shop: the server starts it (127.0.0.1:3017,
+     framed through the small proxy on 3018) and the Browser frames that, so the shop you break is the real one. */
+  const JUICE_URL = 'http://127.0.0.1:3018/';
+  let juiceWaited = 0;
+  async function openJuiceShop() {
+    let st = {};
+    try { st = await A.api('/api/juiceshop/status'); } catch (err) { }
+    if (st && st.up) { juiceWaited = 0; show(st.url || JUICE_URL, 'OWASP Juice Shop'); return; }
+    if (st && st.installed === false) { A.toast('Juice Shop is not installed in the runtime folder.'); return; }
+    if (!juiceWaited) A.toast('Starting the real OWASP Juice Shop — the first run builds its database, up to a minute.');
+    if (!juiceWaited) { try { await A.api('/api/juiceshop/start', {}); } catch (err) { } }
+    if (juiceWaited++ > 80) { juiceWaited = 0; A.toast('Juice Shop did not come up in time.'); return; }
+    setTimeout(async () => {
+      let now = {};
+      try { now = await A.api('/api/juiceshop/status'); } catch (err) { }
+      if (now && now.up) { juiceWaited = 0; show(now.url || JUICE_URL, 'OWASP Juice Shop'); }
+      else openJuiceShop();
+    }, 1500);
+  }
   /* links, forms and right-clicks inside a generated site arrive here: the frame is sandboxed, so postMessage is the only way out */
   addEventListener('message', event => {
     const srcTab = tabs.find(x => x.fr && x.fr._fake === true && x.fr.contentWindow === event.source) || null;
@@ -423,6 +443,8 @@
     if (typeof rel !== 'string') return;
     const at = srcTab.fr._cdweb;
     if (!at) return;
+    /* the portal\'s Juice Shop card opens the real program on this PC, not a drawn site */
+    if (at.site && at.site.portal && /^\/juice-shop(?:[\/?#]|$)/i.test(rel)) { openJuiceShop(); return; }
     const method = String(event.data.cdwebMethod || 'GET').toUpperCase();
     /* /random on the Fake Internet portal jumps straight to the next fake-internet site */
     if (at.site.portal && /^\/random(?:\?|$)/i.test(rel)) {

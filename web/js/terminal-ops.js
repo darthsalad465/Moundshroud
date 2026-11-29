@@ -165,10 +165,22 @@
       const out = $('toout');
       if (out) out.scrollTop = out.scrollHeight;
       const inp = $('toin');
+      if (S._tc) { try { S._tc.destroy(); } catch (e) { } S._tc = null; }
       if (inp) {
         inp.value = S.input;
         inp.oninput = e => { S.input = inp.value; };
+        S._tc = window.TerminalComplete ? window.TerminalComplete.attach(inp, () => {
+          const info = S && S.ses && S.ses.completeInfo ? S.ses.completeInfo() : null;
+          return {
+            shell: 'bash',
+            commands: () => [...new Set(['clear', 'cls', 'help', 'brief', 'objectives', 'hint', 'submit', ...(info ? info.commands : [])])],
+            tree: () => info ? { tree: info.tree, cwd: info.cwd, home: info.home } : null,
+            env: () => (info && info.env) || {},
+            extraWords: () => (info && info.hosts) || []
+          };
+        }) : null;
         inp.onkeydown = e => {
+          if (S._tc && S._tc.handleKey(e)) return;
           if (e.key === 'Enter') { e.preventDefault(); exec(inp.value); }
           else if (e.key === 'ArrowUp') {
             e.preventDefault();

@@ -44,38 +44,38 @@ html.sh:is(.afocus, .pfocus, [data-shot]) body > main { border: 0; border-radius
 
 /* ---------- top bar ---------- */
 html.sh body > header { height: 58px; padding: 0 16px 0 12px; gap: 7px; border: 0; background: transparent !important; backdrop-filter: none; box-shadow: none !important; position: relative; z-index: 8; }
-html.sh header > * { order: 5; flex: none; }
-html.sh header > #shfold { order: 0; }
-html.sh header > .mark { order: 1; width: 34px; height: 34px; margin-left: 4px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45)); transition: transform var(--d3) var(--e-spring), filter var(--d2); }
-html.sh header > .mark:hover { transform: scale(1.08) rotate(-3deg); filter: drop-shadow(0 6px 16px color-mix(in srgb, var(--acc) 55%, transparent)); }
-html.sh header > b { order: 2; margin-left: 5px; font-family: var(--f-display); font-size: 20px !important; font-weight: 600; letter-spacing: .005em; text-transform: none; background: linear-gradient(180deg, #fff3c2 10%, #ecc35f 55%, #c08a1e); -webkit-background-clip: text; background-clip: text; color: transparent; }
-html.sh header > #gs { order: 3; flex: 0 1 420px; margin-inline: auto; min-width: 200px; }
-html.sh header > .sp { display: none; }
-html.sh header > #net { order: 4; margin-right: 4px; }
-html.sh header .ib { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--mute); font-size: 13px; font-weight: 500; transition: color var(--d2), background-color var(--d2), border-color var(--d2), box-shadow var(--d2), transform var(--d1); }
-html.sh header .ib:hover { color: var(--text); background: var(--wash); border-color: var(--hair); transform: none; }
-html.sh header .ib .ic { flex: none; }
-html.sh header .hl { margin-left: 0; }
-html.sh header .hl.always { display: inline; }
-html.sh header #shfold { width: 36px; padding: 0; justify-content: center; }
-html.sh header #gs { justify-content: flex-start; height: 36px; padding: 0 10px 0 12px; border-radius: 11px; background: linear-gradient(180deg, color-mix(in srgb, var(--panel2) 65%, transparent), color-mix(in srgb, var(--panel) 55%, transparent)); border-color: var(--hair); color: var(--mute); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 2px 6px -2px rgba(0, 0, 0, .2); }
-html.sh header #gs:hover { background: color-mix(in srgb, var(--panel2) 88%, transparent); border-color: color-mix(in srgb, var(--acc) 48%, var(--line)); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 4px 14px -4px rgba(0, 0, 0, .3); }
-html.sh header #gs .hl { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
-html.sh header #gs kbd { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 55%, transparent); border: 1px solid var(--hair); opacity: .85; }
-html.sh header #newc { background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 12%, transparent)); border-color: color-mix(in srgb, var(--acc) 36%, transparent); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
-html.sh header #newc:hover { background: color-mix(in srgb, var(--acc) 28%, transparent); border-color: color-mix(in srgb, var(--acc) 55%, transparent); }
-html.sh header #cog:hover svg.ic { transform: rotate(28deg); transition: transform var(--d3) var(--e-spring); }
-html.sh header #afbtn.on { background: var(--acc); color: var(--onacc, #fff); }
-html.sh header select { height: 36px; max-width: 220px; padding: 0 30px 0 12px; border-radius: 10px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--panel2) 60%, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a59cc0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center / 14px; appearance: none; font-size: 13px; font-weight: 500; color: var(--text); cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
-html.sh header select:hover { border-color: color-mix(in srgb, var(--acc) 48%, var(--line)); background-color: color-mix(in srgb, var(--panel2) 85%, transparent); }
-html.sh header .pill { height: 26px; padding: 0 10px; border-color: var(--hair); background: var(--wash); font-weight: 500; }
-@media (max-width: 1280px) { html.sh header .hl:not(.always) { display: none; } }
-@media (max-width: 1180px) { html.sh header #talk .hl, html.sh header #newc .hl { display: none; } html.sh header select { max-width: 170px; } }
-@media (max-width: 1020px) { html.sh header > #gs { flex: none; min-width: 0; width: 36px; padding: 0; justify-content: center; margin-inline: auto 0; } html.sh header #gs .hl, html.sh header #gs kbd { display: none; } html.sh header .hl.always { display: none; } html.sh header select { max-width: 150px; } }
-@media (max-width: 900px) { html.sh body > header { gap: 2px; padding-right: 8px; } html.sh header select { max-width: 116px; } html.sh header > #net { font-size: 0; gap: 0; padding: 0 7px; } html.sh header > #net em { display: none; } }
-@media (max-width: 760px) { html.sh header > b { display: none; } }
+html.sh :where(body, #oswin) > header > * { order: 5; flex: none; }
+html.sh :where(body, #oswin) > header > #shfold { order: 0; }
+html.sh :where(body, #oswin) > header > .mark { order: 1; width: 34px; height: 34px; margin-left: 4px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .45)); transition: transform var(--d3) var(--e-spring), filter var(--d2); }
+html.sh :where(body, #oswin) > header > .mark:hover { transform: scale(1.08) rotate(-3deg); filter: drop-shadow(0 6px 16px color-mix(in srgb, var(--acc) 55%, transparent)); }
+html.sh :where(body, #oswin) > header > b { order: 2; margin-left: 5px; font-family: var(--f-display); font-size: 20px !important; font-weight: 600; letter-spacing: .005em; text-transform: none; background: linear-gradient(180deg, #fff3c2 10%, #ecc35f 55%, #c08a1e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html.sh :where(body, #oswin) > header > #gs { order: 3; flex: 0 1 420px; margin-inline: auto; min-width: 200px; }
+html.sh :where(body, #oswin) > header > .sp { display: none; }
+html.sh :where(body, #oswin) > header > #net { order: 4; margin-right: 4px; }
+html.sh :where(body, #oswin) > header .ib { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 11px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--mute); font-size: 13px; font-weight: 500; transition: color var(--d2), background-color var(--d2), border-color var(--d2), box-shadow var(--d2), transform var(--d1); }
+html.sh :where(body, #oswin) > header .ib:hover { color: var(--text); background: var(--wash); border-color: var(--hair); transform: none; }
+html.sh :where(body, #oswin) > header .ib .ic { flex: none; }
+html.sh :where(body, #oswin) > header .hl { margin-left: 0; }
+html.sh :where(body, #oswin) > header .hl.always { display: inline; }
+html.sh :where(body, #oswin) > header #shfold { width: 36px; padding: 0; justify-content: center; }
+html.sh :where(body, #oswin) > header #gs { justify-content: flex-start; height: 36px; padding: 0 10px 0 12px; border-radius: 11px; background: linear-gradient(180deg, color-mix(in srgb, var(--panel2) 65%, transparent), color-mix(in srgb, var(--panel) 55%, transparent)); border-color: var(--hair); color: var(--mute); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 2px 6px -2px rgba(0, 0, 0, .2); }
+html.sh :where(body, #oswin) > header #gs:hover { background: color-mix(in srgb, var(--panel2) 88%, transparent); border-color: color-mix(in srgb, var(--acc) 48%, var(--line)); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 4px 14px -4px rgba(0, 0, 0, .3); }
+html.sh :where(body, #oswin) > header #gs .hl { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+html.sh :where(body, #oswin) > header #gs kbd { font-size: 10.5px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--bg) 55%, transparent); border: 1px solid var(--hair); opacity: .85; }
+html.sh :where(body, #oswin) > header #newc { background: linear-gradient(180deg, color-mix(in srgb, var(--acc) 22%, transparent), color-mix(in srgb, var(--acc) 12%, transparent)); border-color: color-mix(in srgb, var(--acc) 36%, transparent); color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08); }
+html.sh :where(body, #oswin) > header #newc:hover { background: color-mix(in srgb, var(--acc) 28%, transparent); border-color: color-mix(in srgb, var(--acc) 55%, transparent); }
+html.sh :where(body, #oswin) > header #cog:hover svg.ic { transform: rotate(28deg); transition: transform var(--d3) var(--e-spring); }
+html.sh :where(body, #oswin) > header #afbtn.on { background: var(--acc); color: var(--onacc, #fff); }
+html.sh :where(body, #oswin) > header select { height: 36px; max-width: 220px; padding: 0 30px 0 12px; border-radius: 10px; border: 1px solid var(--hair); background: color-mix(in srgb, var(--panel2) 60%, transparent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a59cc0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center / 14px; appearance: none; font-size: 13px; font-weight: 500; color: var(--text); cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04); }
+html.sh :where(body, #oswin) > header select:hover { border-color: color-mix(in srgb, var(--acc) 48%, var(--line)); background-color: color-mix(in srgb, var(--panel2) 85%, transparent); }
+html.sh :where(body, #oswin) > header .pill { height: 26px; padding: 0 10px; border-color: var(--hair); background: var(--wash); font-weight: 500; }
+@media (max-width: 1280px) { html.sh :where(body, #oswin) > header .hl:not(.always) { display: none; } }
+@media (max-width: 1180px) { html.sh :where(body, #oswin) > header #talk .hl, html.sh :where(body, #oswin) > header #newc .hl { display: none; } html.sh :where(body, #oswin) > header select { max-width: 170px; } }
+@media (max-width: 1020px) { html.sh :where(body, #oswin) > header > #gs { flex: none; min-width: 0; width: 36px; padding: 0; justify-content: center; margin-inline: auto 0; } html.sh :where(body, #oswin) > header #gs .hl, html.sh :where(body, #oswin) > header #gs kbd { display: none; } html.sh :where(body, #oswin) > header .hl.always { display: none; } html.sh :where(body, #oswin) > header select { max-width: 150px; } }
+@media (max-width: 900px) { html.sh body > header { gap: 2px; padding-right: 8px; } html.sh :where(body, #oswin) > header select { max-width: 116px; } html.sh :where(body, #oswin) > header > #net { font-size: 0; gap: 0; padding: 0 7px; } html.sh :where(body, #oswin) > header > #net em { display: none; } }
+@media (max-width: 760px) { html.sh :where(body, #oswin) > header > b { display: none; } }
 /* on a light colour theme the name is a deeper gold, so it stays readable */
-html.sh[style*="color-scheme: light"] header > b { background-image: linear-gradient(180deg, #b98a22, #7d5610); }
+html.sh[style*="color-scheme: light"] :where(body, #oswin) > header > b { background-image: linear-gradient(180deg, #b98a22, #7d5610); }
 
 /* ---------- sidebar ---------- */
 html.sh body > nav#nav { display: flex; flex-direction: column; gap: 1px; padding: 6px 10px 18px; overflow: hidden auto; min-height: 0; border: 0; background: transparent !important; position: relative; scrollbar-width: none; mask-image: none; }

@@ -964,7 +964,16 @@
   const RANGE_ROLES = ['developer workstation', 'build server', 'CI runner', 'file server', 'jump host',
     'staging web server', 'mail relay', 'database replica', 'monitoring node', 'backup appliance', 'VPN endpoint',
     'print server', 'lab sandbox', 'accounting PC', 'reception desktop'];
-  const RANGE_TIERS = ['easy', 'medium', 'hard', 'extreme'];
+  /* the Open Range is graded on exactly the five levels the fake websites use, so a learner reads the same word
+     on a site card and on a practice PC; the level decides how the box is taken over, never what is on it */
+  const RANGE_TIERS = ['extremely-easy', 'easy', 'medium', 'hard', 'extreme'];
+  const RANGE_TIER_TAKE = {
+    'extremely-easy': 'the web account may run python3 through sudo without a password',
+    easy: 'NOPASSWD sudo on the deploy account, then a root shell from it',
+    medium: 'a SUID copy of find left on the image: find / -exec /bin/sh -p \\;',
+    hard: 'a world-writable script under /opt that root runs every minute',
+    extreme: 'the web account is in the docker group: mount / and chroot into it'
+  };
   const RANGE_PORTS = ['22/ssh · 80/http', '22/ssh · 80/http · 443/https', '22/ssh · 80/http · 8080/tomcat',
     '22/ssh · 3306/mysql · 80/http', '3389/rdp · 445/smb', '22/ssh · 5432/postgres · 443/https',
     '21/ftp · 22/ssh · 80/http', '22/ssh · 6379/redis · 80/http'];
@@ -1145,12 +1154,39 @@
   };
 
   function catById(id) { return CATS.find(c => c.id === id) || CATS[0]; }
+  /* A host is read the way a person reads it. The rules keep their order (a bank stays a bank), but a whole word in
+     the address always beats a fragment of one, so "cli" inside "clinic" can no longer open a pharmacy as a developer
+     tool and "suite" inside a press address no longer turns a newspaper into SaaS. A word only counts when it starts
+     or ends at a separator, which is what a hyphen, a dot and a path already are. */
   function inferCat(text, tld) {
     const clean = String(text || '').toLowerCase();
-    for (const [re, id] of HOST_RULES) if (re.test(clean)) return catById(id);
+    if (!clean) return null;
+    const words = clean.split(/[^a-z0-9]+/).filter(Boolean);
+    const edges = (at, len) => {
+      const left = at === 0 || /[^a-z0-9]/.test(clean.charAt(at - 1));
+      const right = at + len >= clean.length || /[^a-z0-9]/.test(clean.charAt(at + len));
+      return { left, right, whole: left && right };
+    };
+    /* pass one takes whole words ("zero-day" included), pass two only word-shaped prefixes and suffixes long enough
+       to be a real word rather than a coincidence */
+    for (const wholeOnly of [true, false]) {
+      for (const [re, id] of HOST_RULES) {
+        const g = new RegExp(re.source, 'gi');
+        let m;
+        while ((m = g.exec(clean)) !== null) {
+          const term = String(m[0]).toLowerCase();
+          if (m.index === g.lastIndex) g.lastIndex++;
+          if (!term) continue;
+          const e = edges(m.index, m[0].length);
+          const hit = wholeOnly ? e.whole : (!e.whole && (e.left || e.right) && term.length >= 4);
+          if (hit) return catById(id);
+        }
+      }
+    }
+    /* then the categories by their own exact name, never by a fragment */
     for (const c of CATS) {
-      if (clean.includes(c.id) || clean.includes(c.label.toLowerCase()) ||
-        (c.nouns || []).some(n => clean.includes(n))) return c;
+      const names = [c.id, c.label].concat(c.nouns || []).map(n => String(n || '').toLowerCase().trim()).filter(Boolean);
+      if (names.some(n => words.includes(n))) return c;
     }
     const ext = String(tld || '').replace(/^\./, '').toLowerCase();
     if (ext && TLD_HINTS[ext]) return catById(TLD_HINTS[ext]);
@@ -1168,6 +1204,14 @@
   }
   function composeTopic(cat, customTopic) {
     if (customTopic && String(customTopic).trim()) return String(customTopic).trim();
+    /* the topic has to belong to the category: a bakery writes about bread, not about modular architecture */
+    if (cat && Array.isArray(cat.nouns) && cat.nouns.length) {
+      const a = pick(cat.nouns);
+      const rest = cat.nouns.filter(n => n !== a);
+      const b = rest.length ? pick(rest) : a;
+      const reg = Math.random() < 0.25 ? ' in ' + pick(REGIONS) : '';
+      return cap(a) + ' and ' + b + reg;
+    }
     const subj = pick(SUBJECTS);
     const mod = Math.random() < 0.45 ? pick(MODIFIERS) + ' ' : '';
     const reg = Math.random() < 0.3 ? ' in ' + pick(REGIONS) : '';
@@ -1175,7 +1219,11 @@
   }
   function composeHeadline(site, idx) {
     const topic = site.topic || pick(SUBJECTS);
-    const subj = idx === 0 ? topic : (Math.random() < 0.55 ? topic + ' ' + pick(ANGLES) : cap(pick(SUBJECTS)));
+    /* subjects stay inside the site's own field, drawn from its category and its own listings */
+    const local = ((site.cat && site.cat.nouns) || []).map(n => cap(n))
+      .concat(site.items.slice(0, 6).map(i => i.name))
+      .concat([cap((site.cat && site.cat.label) || 'Report')]);
+    const subj = idx === 0 ? topic : (Math.random() < 0.55 ? topic + ' ' + pick(ANGLES) : pick(local));
     const templates = [
       subj + ': ' + pick(['what changed this quarter', 'a closer look at the numbers', 'inside the 2026 rollout',
         'key findings and next steps', 'community response and timeline', 'what experts are watching', 'complete breakdown']),
@@ -1579,7 +1627,7 @@
       : site.theme === 'saas' ? ['99.98% uptime', 'Stable release', 'API ready', 'Docs verified', 'Region: ' + site.region, 'Active module']
       : site.theme === 'finance' ? ['Regulated · ' + site.region, 'Live feed', 'Updated daily', 'Audited ledger', 'Verified rate', 'Institutional']
       : ['Archived record', 'Public file', 'Indexed · ' + site.region, 'Verified copy', 'Open dossier', 'Mirrored'];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 18; i++) {
       const baseItem = itemSeed[i % itemSeed.length];
       const useTopic = (spec && spec.topic && i < 4) || (spec && spec.host && i < 3) || i >= itemSeed.length;
       const itemName = useTopic && !baseItem.toLowerCase().includes(topic.toLowerCase().split(' ')[0])
@@ -1621,7 +1669,7 @@
         desc: faithfulDesc
       });
     }
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 12; i++) {
       const who = site.users[int(1, site.users.length - 1)];
       const title = composeHeadline(site, i);
       const p1 = composeBody(site, title);
@@ -1630,17 +1678,20 @@
         '% compliance across ' + int(18, 240) + ' active installations, with full metrics archived for public inspection.';
       const p3 = 'Looking ahead to next quarter, ' + site.brand + ' plans to publish updated ' + cat.label.toLowerCase() +
         ' reference guides, expand direct API access, and host open community Q&A sessions with the ' + cap(who.role) + ' desk.';
+      const p4 = 'Readers who want the working behind these numbers can ask for the underlying file at the ' +
+        (site.region || 'local') + ' office, or through the contact form. Nothing quoted above is rounded without saying so, and anything that changes after publication is noted at the top of the page rather than quietly edited.';
       site.posts.push({
         id: i + 1,
         title,
         category: i % 2 === 0 ? cat.label : cap(pick(ANGLES)),
         readMin: int(4, 11),
         body: p1,
-        paragraphs: [p1, p2, p3],
+        paragraphs: [p1, p2, p3, p4],
         takeaways: [
           'Verified ' + int(14, 72) + '% improvement in ' + topic.toLowerCase() + ' throughput across ' + site.region + '.',
           'Full records, specification tables, and ' + cat.routeLabel.toLowerCase() + ' listings are updated daily.',
-          'Open feedback from ' + int(40, 520) + ' readers and practitioners shaped the latest revision.'
+          'Open feedback from ' + int(40, 520) + ' readers and practitioners shaped the latest revision.',
+          'Photographs, records and the full ' + cat.label.toLowerCase() + ' index are kept on site and updated as things change.'
         ],
         author: who.name, authorRole: cap(who.role),
         at: Date.now() - int(1, 220) * 3600000,
@@ -1922,6 +1973,70 @@
   const money = v => '$' + v;
   const ago = at => new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' });
 
+  /* Every simulated page — a surface site or a hidden service — carries this: a small LIVE clock, and the numbers,
+     relative times and status words the page was served with keep drifting at a slow, believable pace while it stays
+     open, so the site reads as a running service rather than a snapshot. It is entirely local: no request, no network,
+     and it only touches text the page already printed. Dark pages pick it up through the same bridge (see withBridge),
+     and its CSS skipped on pages that ask for reduced motion. */
+  const LIVE_SCRIPT =
+    '<script>(function(){' +
+    'if(window.__cdLive)return;window.__cdLive=1;' +
+    'var st=document.createElement("style");' +
+    'st.textContent=".cd-live{position:fixed;right:14px;bottom:12px;z-index:2147483000;display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:999px;background:rgba(9,14,20,.86);color:#dcfce7;font:600 11px/1 ui-monospace,Consolas,monospace;letter-spacing:.05em;box-shadow:0 4px 18px rgba(0,0,0,.32);pointer-events:none;opacity:.94}.cd-live i{width:7px;height:7px;border-radius:50%;background:#22c55e;animation:cdlp 2.6s ease-out infinite}.cd-live b{font-weight:800;color:#f8fafc;letter-spacing:.09em}.cd-live s{text-decoration:none;opacity:.78;font-weight:500}.cd-flash{transition:background-color .9s ease}.cd-flash.on{background-color:rgba(34,197,94,.16)}@keyframes cdlp{0%{box-shadow:0 0 0 0 rgba(34,197,94,.5)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}@media(prefers-reduced-motion:reduce){.cd-live i{animation:none}}";' +
+    'document.head.appendChild(st);' +
+    'var chip=document.createElement("div");chip.className="cd-live";chip.setAttribute("aria-hidden","true");' +
+    'chip.innerHTML="<i></i><b>LIVE</b><s></s>";document.body.appendChild(chip);' +
+    'var label=chip.getElementsByTagName("s")[0];' +
+    'var pad=function(n){return n<10?"0"+n:""+n;};' +
+    'var clock=function(){var d=new Date();label.textContent=pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds());};' +
+    'clock();setInterval(clock,1000);' +
+    'var SKIP=/^(header|nav|script|style|noscript|svg|pre|code|textarea|button|input|select|option|a|th)$/i;' +
+    'var NUM=/^(\\d[\\d,]*)(\\.\\d+)?(\\s*(%|ms|min|s|h|k|K|M|GB|MB|KB\\/s|req\\/s|visitors|visitor|views|viewers|users|online|readers|members|threads|posts|hits|sold|left|orders|days|hours|minutes))?$/;' +
+    'var REL=/(\\d+)\\s*(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d|weeks?|wks?|months?|mos?|years?|yrs?)\\s+ago/i;' +
+    'var UNIT={"s":1000,"sec":1000,"secs":1000,"second":1000,"seconds":1000,"m":60000,"min":60000,"mins":60000,"minute":60000,"minutes":60000,"h":3600000,"hr":3600000,"hrs":3600000,"hour":3600000,"hours":3600000,"d":86400000,"day":86400000,"days":86400000,"wk":604800000,"wks":604800000,"week":604800000,"weeks":604800000,"mo":2592000000,"mos":2592000000,"month":2592000000,"months":2592000000,"y":31536000000,"yr":31536000000,"yrs":31536000000,"year":31536000000,"years":31536000000};' +
+    'var TABOO=/^(19|20)\\d{2}$/;' +
+    'var vals=[],times=[],stats=[];' +
+    'var ok=function(el){for(var n=el;n&&n!==document.body;n=n.parentNode){if(n.nodeType===1&&SKIP.test(n.tagName))return false;}return true;};' +
+    'var fmt=function(v,dec,comma){var s=dec>0?v.toFixed(dec):String(Math.round(v));if(parseFloat(s)<0)s=dec>0?(0).toFixed(dec):"0";if(comma){var p=s.split(".");p[0]=p[0].replace(/\\B(?=(\\d{3})+(?!\\d))/g,",");s=p.join(".");}return s;};' +
+    'var rel=function(ms,fresh){if(fresh&&ms<20000)return "just now";var s=Math.max(0,Math.round(ms/1000));if(s<50)return s+"s ago";var m=Math.round(s/60);if(m<60)return m+" min ago";var h=Math.round(m/60);if(h<36)return h+(h===1?" hour":" hours")+" ago";var d=Math.round(h/24);if(d<30)return d+(d===1?" day":" days")+" ago";var mo=Math.round(d/30);if(mo<24)return mo+(mo===1?" month":" months")+" ago";var y=Math.round(mo/12);return y+(y===1?" year":" years")+" ago";};' +
+    'var show=function(el){if(!el||!el.classList)return;el.classList.add("cd-flash","on");setTimeout(function(){el.classList.remove("on");},950);};' +
+    'var walk=document.createTreeWalker(document.body,4,null,false),tn;' +
+    'while((tn=walk.nextNode())){' +
+    'var raw=tn.nodeValue;if(!raw||raw.length>90)continue;var t=raw.trim();if(!t)continue;' +
+    'var p=tn.parentNode;if(!p||p.nodeType!==1||!ok(p))continue;' +
+    'var m=t.match(NUM);' +
+    'if(m&&!TABOO.test(m[1].replace(/,/g,""))){' +
+    'var v=parseFloat((m[1]+(m[2]||"")).replace(/,/g,""));if(!isFinite(v))continue;' +
+    'var unit=m[4]||"",cell=p.tagName==="TD"||p.tagName==="B"||p.tagName==="STRONG"||p.tagName==="SMALL"||p.tagName==="SPAN";' +
+    'if(!unit&&!cell)continue;if(!unit&&v<10)continue;' +
+    'var at=raw.indexOf(m[0]);' +
+    'vals.push({n:tn,pre:raw.slice(0,at),post:raw.slice(at+m[0].length),tail:m[3]||"",v:v,dec:(m[2]?m[2].length-1:0),comma:m[1].indexOf(",")>=0,pct:unit==="%"});' +
+    '}else{' +
+    'var r=t.match(REL);' +
+    'if(r){var i=raw.indexOf(r[0]),u=UNIT[r[2].toLowerCase()]||1000;' +
+    'times.push({n:tn,pre:raw.slice(0,i),post:raw.slice(i+r[0].length),t0:Date.now()-parseInt(r[1],10)*u,fresh:false});}' +
+    'else if(/^just now$/i.test(t)){var j=raw.search(/just now/i);' +
+    'times.push({n:tn,pre:raw.slice(0,j),post:raw.slice(j+8),t0:Date.now(),fresh:true});}' +
+    'else if(t==="Operational"||t==="Online"||t==="Active"||t==="All systems normal"||t==="Degraded"){stats.push({n:tn,orig:t});}' +
+    '}' +
+    '}' +
+    'var bump=function(c){var v=c.v;' +
+    'if(c.pct){v=Math.min(100,Math.max(0,v+(Math.random()-0.5)*0.08));}' +
+    'else if(c.dec>0){v=Math.max(0,v+(Math.random()-0.45)*Math.max(0.02,Math.abs(v)*0.02));}' +
+    'else{var stepN=Math.max(1,Math.round(Math.abs(v)*0.02));v=Math.max(0,v+(Math.random()<0.68?stepN:-stepN));}' +
+    'c.v=v;c.n.nodeValue=c.pre+fmt(v,c.dec,c.comma)+c.tail+c.post;show(c.n.parentNode);};' +
+    'var swaps={"Operational":"Degraded","Online":"Quiet","Active":"Idle","All systems normal":"One service degraded","Degraded":"Operational"};' +
+    'var flip=function(){var s=stats[(Math.random()*stats.length)|0];if(!s||!swaps[s.orig])return;' +
+    's.n.nodeValue=swaps[s.orig];show(s.n.parentNode);' +
+    'setTimeout(function(){if(s.n)s.n.nodeValue=s.orig;},7000+Math.random()*5000);};' +
+    'setInterval(function(){' +
+    'if(vals.length){bump(vals[(Math.random()*vals.length)|0]);' +
+    'if(vals.length>60&&Math.random()<0.5)bump(vals[(Math.random()*vals.length)|0]);}' +
+    'if(stats.length&&Math.random()<0.045)flip();' +
+    '},3200);' +
+    'setInterval(function(){var now=Date.now();for(var i=0;i<times.length;i++){var e=times[i];e.n.nodeValue=e.pre+rel(now-e.t0,e.fresh)+e.post;}},8000);' +
+    '})();<\/script>';
+
   const BRIDGE_SCRIPT =
     '<script>(function(){' +
     'function isLink(h){if(!h)return false;var c=h.charAt(0);if(c==="/"||c==="?")return true;' +
@@ -1947,7 +2062,35 @@
     'e.preventDefault();parent.postMessage({cdwebCtx:{x:e.clientX,y:e.clientY,link:h,sel:s}},"*");},true);' +
     'document.addEventListener("keydown",function(e){if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;' +
     'if(String(e.key).toLowerCase()==="t"||e.code==="KeyT"){e.preventDefault();parent.postMessage({cdwebKey:"shell"},"*");}},true);' +
-    '})();<\/script>';
+    '})();<\/script>' +
+    LIVE_SCRIPT;
+
+  /* ---- Legal names --------------------------------------------------------------------------------------------
+     Every fake site is a business, public body or publication with a registered name, and that name has to fit what
+     the site actually is: a coffee roaster is a roastery, a bank is a bank, a council is a council. The brand stays
+     the name people use; this is the entity that owns it. Generated per site from the address, so a site keeps the
+     same legal name for as long as the fake internet remembers it. */
+  const LEGAL_FORMS = ['Ltd', 'Inc.', 'LLC', 'GmbH', 'B.V.', 'S.A.', 'Pty Ltd'];
+  /* an onion service keeps an English-language operator form: its pages are written in English */
+  const DARK_FORMS = ['Ltd', 'Inc.', 'LLC', 'Cooperative'];
+  const ENTITY_WORD = /(?:\b(?:Ltd|Limited|LLC|Inc|Incorporated|Corp|Corporation|Company|Co|Group|Holdings|Bank|Savings|Authority|Agency|Ministry|Department|Council|Commission|University|College|Institute|Polytechnic|Clinic|Hospital|Foundation|Trust|Association|Society|Cooperative|Co-op|Union|Board|Bureau|Office|Studio|Labs|Laboratory|Press|Publishing|Times|Herald|Post|Journal|Daily|Gazette|Network|Networks|Systems|Solutions|Partners|Ventures|Works|Industries|Media|Technologies|Technology|Software|Foods|Beverages|Roasters|Brewery|Distillery|Kitchen|Hotel|Cafe|Bakery|Market|Store|Shop|School|Academy|Archive|Museum|Theatre|Theater|Radio|Records|Airlines|Aviation|Transit|Rail|Library|Services|Service|Portal|Center|Centre|Capital|Insurance|Properties|Estates|Motors|Outfitters|Traders|Trading))\.?$/i;
+  function legalNameFor(site) {
+    if (!site) return '';
+    if (site.legal) return site.legal;
+    const brand = String(site.brand || site.host || '').trim();
+    if (!brand) return String(site.host || '');
+    /* public bodies are named, not incorporated; a brand that already carries an entity word needs nothing added */
+    const publicBody = !!site.gov || /\.gov(?:$|\/)/i.test(String(site.host || '')) ||
+      /authority|ministry|department|council|commission|agency|bureau/i.test(String(site.kind || '') + ' ' + brand);
+    if (publicBody || ENTITY_WORD.test(brand)) return brand;
+    /* a project, board or reference site registers as a foundation or an association, not as a trading company */
+    const kind = String(site.kind || '') + ' ' + String((site.cat && site.cat.label) || '');
+    if (/wiki|directory|archive|library|index|museum|research|secure drop|whistleblow/i.test(kind)) return brand + ' Foundation';
+    if (/forum|board|community|society/i.test(kind)) return brand + ' Association';
+    if (/blog|zine|journal|press|news|magazine/i.test(kind)) return brand + ' Collective';
+    const forms = site.dark ? DARK_FORMS : LEGAL_FORMS;
+    return brand + ' ' + forms[hash32(String(site.host || brand)) % forms.length];
+  }
 
   /* ---- Per-site unique modern design system (deterministically seeded from host + id + token) ---- */
   function hash32(str) {
@@ -2020,17 +2163,52 @@
     else if (fam === 'civic' || fam === 'finance') darkProb = 0.14;
     else if (fam === 'alert') darkProb = 0.12;
     const isDark = rnd() < darkProb;
-    const surface = isDark ? rPick(darkSurfaces) : rPick(lightSurfaces);
+    const market = fam === 'commerce';
+
+    /* 12 dramatically different full-page front-end architectures, plausibly matched to each site's family
+       while still giving huge visual & structural variety even across sites in the exact same category. */
+    const archPools = {
+      editorial: ['newspaper-broadsheet', 'magazine-fullbleed', 'swiss-minimal', 'portal-3col', 'neo-brutalist', 'bento-mosaic', 'split-viewport'],
+      commerce: ['catalog-storefront', 'bento-mosaic', 'split-viewport', 'neo-brutalist', 'magazine-fullbleed', 'swiss-minimal', 'glass-aurora'],
+      saas: ['app-sidebar', 'terminal-console', 'glass-aurora', 'bento-mosaic', 'split-viewport', 'swiss-minimal', 'neo-brutalist'],
+      finance: ['app-sidebar', 'swiss-minimal', 'split-viewport', 'portal-3col', 'glass-aurora', 'bento-mosaic'],
+      civic: ['portal-3col', 'swiss-minimal', 'newspaper-broadsheet', 'app-sidebar', 'magazine-fullbleed', 'split-viewport'],
+      community: ['feed-social', 'bento-mosaic', 'neo-brutalist', 'app-sidebar', 'glass-aurora', 'portal-3col'],
+      archive: ['terminal-console', 'portal-3col', 'swiss-minimal', 'app-sidebar', 'newspaper-broadsheet', 'neo-brutalist'],
+      alert: ['split-viewport', 'portal-3col', 'swiss-minimal', 'app-sidebar', 'neo-brutalist']
+    };
+    let arch = rPick(archPools[fam] || archPools.civic);
+    if (!market && arch === 'catalog-storefront') arch = 'portal-3col';
+
+    /* Architecture-aware dark/light & surface alignment so terminal-console & glass-aurora shine, while broadsheet/swiss stay razor sharp */
+    let useDark = isDark;
+    if (arch === 'terminal-console') useDark = true;
+    else if (arch === 'newspaper-broadsheet') useDark = rnd() < 0.08;
+    else if (arch === 'glass-aurora') useDark = rnd() < 0.72;
+    else if (arch === 'neo-brutalist') useDark = rnd() < 0.18;
+
+    const surface = arch === 'newspaper-broadsheet' && !useDark ? 'newsprint-cream'
+      : arch === 'neo-brutalist' && !useDark ? 'brutal-poster'
+      : arch === 'terminal-console' ? 'crt-phosphor'
+      : arch === 'glass-aurora' && useDark ? 'aurora-slate'
+      : (useDark ? rPick(darkSurfaces) : rPick(lightSurfaces));
 
     let bg, panel, panel2, line, ink, mute, accent, accent2, accentSoft, btnInk, codeBg, codeInk;
-    if (!isDark) {
-      const satA = 62 + Math.floor(rnd() * 24);
-      const lightA = 34 + Math.floor(rnd() * 10);
+    if (!useDark) {
+      const satA = arch === 'neo-brutalist' ? 88 : 62 + Math.floor(rnd() * 24);
+      const lightA = arch === 'neo-brutalist' ? 46 : 34 + Math.floor(rnd() * 10);
       accent = 'hsl(' + hue + ',' + satA + '%,' + lightA + '%)';
-      accent2 = 'hsl(' + hue2 + ',' + Math.max(48, satA - 6) + '%,' + (lightA + 4) + '%)';
-      accentSoft = 'hsla(' + hue + ',' + satA + '%,50%,0.10)';
+      accent2 = 'hsl(' + hue2 + ',' + Math.max(52, satA - 4) + '%,' + (lightA + 4) + '%)';
+      accentSoft = 'hsla(' + hue + ',' + satA + '%,50%,0.11)';
       btnInk = '#ffffff';
-      if (surface === 'warm-linen') {
+      if (surface === 'newsprint-cream') {
+        bg = '#f6f2e9'; panel = '#fbf8f1'; panel2 = '#ede6d6'; line = '#cbc2b0';
+        ink = '#171513'; mute = '#5c554c'; codeBg = '#ece5d5'; codeInk = '#231f1b';
+      } else if (surface === 'brutal-poster') {
+        bg = 'hsl(' + ((hue + 48) % 360) + ',62%,94%)'; panel = '#ffffff';
+        panel2 = 'hsl(' + hue + ',76%,91%)'; line = '#111111';
+        ink = '#0c0c0c'; mute = '#3f3f46'; codeBg = '#fef08a'; codeInk = '#111111';
+      } else if (surface === 'warm-linen') {
         bg = 'hsl(' + ((hue % 24) + 30) + ',26%,96.5%)';
         panel = '#ffffff';
         panel2 = 'hsl(' + ((hue % 24) + 30) + ',22%,92.5%)';
@@ -2051,13 +2229,19 @@
         codeBg = '#f1f5f9'; codeInk = '#0f172a';
       }
     } else {
-      const satA = 70 + Math.floor(rnd() * 22);
-      const lightA = 62 + Math.floor(rnd() * 10);
+      const satA = arch === 'terminal-console' ? 84 : 70 + Math.floor(rnd() * 22);
+      const lightA = arch === 'terminal-console' ? 60 : 62 + Math.floor(rnd() * 10);
       accent = 'hsl(' + hue + ',' + satA + '%,' + lightA + '%)';
-      accent2 = 'hsl(' + hue2 + ',' + satA + '%,' + Math.min(76, lightA + 4) + '%)';
-      accentSoft = 'hsla(' + hue + ',' + satA + '%,60%,0.14)';
+      accent2 = 'hsl(' + hue2 + ',' + satA + '%,' + Math.min(78, lightA + 6) + '%)';
+      accentSoft = 'hsla(' + hue + ',' + satA + '%,60%,0.15)';
       btnInk = '#070b12';
-      if (surface === 'obsidian-zinc') {
+      if (surface === 'crt-phosphor') {
+        bg = '#070b0d'; panel = '#0c1216'; panel2 = '#121b21'; line = 'hsla(' + hue + ',55%,42%,0.34)';
+        ink = '#e2f1ec'; mute = '#83a09b'; codeBg = '#040709'; codeInk = accent;
+      } else if (surface === 'aurora-slate') {
+        bg = '#070914'; panel = 'rgba(17,22,42,0.72)'; panel2 = 'rgba(26,34,64,0.68)'; line = 'rgba(255,255,255,0.14)';
+        ink = '#f1f5ff'; mute = '#9fb1d8'; codeBg = 'rgba(6,9,20,0.85)'; codeInk = '#bae6fd';
+      } else if (surface === 'obsidian-zinc') {
         bg = '#09090b'; panel = '#121216'; panel2 = '#1a1a21'; line = '#272730';
         ink = '#f4f4f6'; mute = '#9c9ca8';
         codeBg = '#060608'; codeInk = '#e4e4ec';
@@ -2076,49 +2260,86 @@
       }
     }
 
-    const typoPool = fam === 'editorial'
-      ? [TYPO_STACKS[1], TYPO_STACKS[5], TYPO_STACKS[2], TYPO_STACKS[0], TYPO_STACKS[6]]
-      : fam === 'archive'
-        ? [TYPO_STACKS[4], TYPO_STACKS[2], TYPO_STACKS[0], TYPO_STACKS[6]]
-        : TYPO_STACKS;
+    const typoPool = arch === 'newspaper-broadsheet'
+      ? [TYPO_STACKS[1], TYPO_STACKS[5]]
+      : arch === 'terminal-console'
+        ? [TYPO_STACKS[4], TYPO_STACKS[6]]
+        : arch === 'swiss-minimal' || arch === 'neo-brutalist'
+          ? [TYPO_STACKS[2], TYPO_STACKS[6], TYPO_STACKS[7]]
+          : fam === 'editorial'
+            ? [TYPO_STACKS[1], TYPO_STACKS[5], TYPO_STACKS[2], TYPO_STACKS[0], TYPO_STACKS[6]]
+            : fam === 'archive'
+              ? [TYPO_STACKS[4], TYPO_STACKS[2], TYPO_STACKS[0], TYPO_STACKS[6]]
+              : TYPO_STACKS;
     const typo = rPick(typoPool);
 
-    const navStyle = rPick(fam === 'editorial'
-      ? ['masthead', 'minimal-rail', 'split-clean', 'dual-utility', 'brand-bar']
-      : ['floating-pill', 'split-clean', 'brand-bar', 'minimal-rail', 'dual-utility', 'masthead']);
+    const navStyle = arch === 'newspaper-broadsheet' ? 'masthead'
+      : arch === 'bento-mosaic' || arch === 'glass-aurora' ? 'floating-pill'
+      : arch === 'swiss-minimal' ? 'minimal-rail'
+      : rPick(fam === 'editorial'
+        ? ['masthead', 'minimal-rail', 'split-clean', 'dual-utility', 'brand-bar']
+        : ['floating-pill', 'split-clean', 'brand-bar', 'minimal-rail', 'dual-utility', 'masthead']);
     const heroStyle = rPick(['split-art', 'centered-mesh', 'bento-top', 'gradient-banner', 'editorial-split', 'minimal-stripe']);
-    const cardStyle = rPick(['soft-elevated', 'hairline-crisp', 'bento-tinted', 'editorial-ruled', 'glass-accent']);
+    const cardStyle = arch === 'neo-brutalist' ? 'hairline-crisp'
+      : arch === 'newspaper-broadsheet' || arch === 'swiss-minimal' ? 'editorial-ruled'
+      : arch === 'glass-aurora' ? 'glass-accent'
+      : arch === 'bento-mosaic' ? 'bento-tinted'
+      : rPick(['soft-elevated', 'hairline-crisp', 'bento-tinted', 'editorial-ruled', 'glass-accent']);
     const logoStyle = Math.floor(rnd() * 8);
     const gridMode = rPick(['cards-3', 'cards-2', 'bento-asym', 'list-modern']);
     const footerStyle = rPick(['multi-col', 'centered-clean', 'contrast-band']);
-    const btnRadius = rPick(['999px', '10px', '6px']);
-    const cardRadius = cardStyle === 'editorial-ruled' ? '5px' : cardStyle === 'hairline-crisp' ? '11px' : cardStyle === 'bento-tinted' ? '20px' : '16px';
-    const maxW = rPick(['980px', '1060px', '1120px', '1180px']);
-    const bgPattern = rPick(['none', 'radial-mesh', 'dot-grid', 'subtle-lines', 'top-glow']);
+    const btnRadius = arch === 'swiss-minimal' || arch === 'newspaper-broadsheet' || arch === 'neo-brutalist' || arch === 'terminal-console'
+      ? '2px'
+      : arch === 'bento-mosaic' || arch === 'glass-aurora' ? '999px'
+      : rPick(['999px', '10px', '6px']);
+    const cardRadius = arch === 'swiss-minimal' || arch === 'newspaper-broadsheet' ? '0px'
+      : arch === 'neo-brutalist' || arch === 'terminal-console' ? '3px'
+      : arch === 'bento-mosaic' ? '22px'
+      : arch === 'glass-aurora' ? '18px'
+      : (cardStyle === 'editorial-ruled' ? '5px' : cardStyle === 'hairline-crisp' ? '11px' : cardStyle === 'bento-tinted' ? '20px' : '16px');
+    const maxW = arch === 'portal-3col' || arch === 'feed-social' || arch === 'catalog-storefront' || arch === 'app-sidebar'
+      ? '1320px'
+      : arch === 'newspaper-broadsheet' ? '1160px'
+      : rPick(['980px', '1060px', '1120px', '1180px']);
+    const bgPattern = arch === 'glass-aurora' ? 'radial-mesh'
+      : arch === 'terminal-console' ? 'dot-grid'
+      : arch === 'swiss-minimal' ? 'subtle-lines'
+      : arch === 'newspaper-broadsheet' ? 'none'
+      : rPick(['none', 'radial-mesh', 'dot-grid', 'subtle-lines', 'top-glow']);
 
     let headerBg = panel, headerInk = ink, headerBorder = line;
     if (navStyle === 'brand-bar') {
-      headerBg = 'linear-gradient(110deg,hsl(' + hue + ',52%,' + (isDark ? '18%' : '22%') + '),hsl(' + hue2 + ',48%,' + (isDark ? '14%' : '18%') + '))';
+      headerBg = 'linear-gradient(110deg,hsl(' + hue + ',52%,' + (useDark ? '18%' : '22%') + '),hsl(' + hue2 + ',48%,' + (useDark ? '14%' : '18%') + '))';
       headerInk = '#ffffff';
       headerBorder = 'rgba(255,255,255,0.16)';
     } else if (navStyle === 'floating-pill') {
-      headerBg = isDark ? 'rgba(18,24,38,0.86)' : 'rgba(255,255,255,0.88)';
+      headerBg = useDark ? 'rgba(18,24,38,0.86)' : 'rgba(255,255,255,0.88)';
     }
 
     const bannerMap = {
       editorial: 'Edition · ' + new Date().toLocaleDateString([], { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' }) + ' · ' + (site.region || 'Global'),
       commerce: 'Free express delivery over $50 · Fulfilled from ' + (site.region || 'regional hub'),
       civic: 'Official digital portal · ' + (site.region || 'Regional') + ' · Public records & services',
-      finance: isCrypto ? 'Live markets · 24h volume $' + (1.1 + rnd() * 3.8).toFixed(2) + 'B · Zero-latency settlement' : 'FDIC-style protected portal · ' + (site.region || 'Member') + ' · 24/7 support',
+      finance: isCrypto ? 'Live markets · 24h volume $' + (1.1 + rnd() * 3.8).toFixed(2) + 'B · Zero-latency settlement' : 'Protected institutional portal · ' + (site.region || 'Member') + ' · 24/7 support',
       alert: 'Action required · Reference #' + site.token.toUpperCase() + ' · Verify account status',
       saas: '● All systems operational · ' + (99.9 + rnd() * 0.09).toFixed(2) + '% uptime · API v' + (2 + (seed % 3)),
       archive: 'MIRROR NODE ' + site.token.slice(0, 4).toUpperCase() + ' · SHA-256 VERIFIED · PUBLIC INDEX',
       community: site.kind + ' · ' + (140 + (seed % 4200)) + ' active members · ' + (site.region || 'Online')
     };
-    const showBanner = navStyle === 'dual-utility' || (navStyle !== 'floating-pill' && navStyle !== 'minimal-rail' && rnd() < 0.48);
+    const showBanner = arch === 'neo-brutalist' || arch === 'catalog-storefront' || navStyle === 'dual-utility' || (navStyle !== 'floating-pill' && navStyle !== 'minimal-rail' && arch !== 'app-sidebar' && arch !== 'terminal-console' && rnd() < 0.45);
+
+    const TAIL_ORDERS = [
+      ['spotlight', 'matrix', 'timeline', 'faq', 'network'],
+      ['matrix', 'timeline', 'spotlight', 'faq', 'network'],
+      ['timeline', 'spotlight', 'faq', 'matrix', 'network'],
+      ['spotlight', 'faq', 'matrix', 'timeline', 'network'],
+      ['matrix', 'spotlight', 'faq', 'timeline', 'network'],
+      ['timeline', 'matrix', 'spotlight', 'faq', 'network']
+    ];
+    const tailOrder = TAIL_ORDERS[seed % TAIL_ORDERS.length];
 
     const design = {
-      scheme: isDark ? 'dark' : 'light', isDark, surface, hue, hue2,
+      scheme: useDark ? 'dark' : 'light', isDark: useDark, surface, arch, tailOrder, hue, hue2,
       bg, panel, panel2, line, ink, mute, accent, accent2, accentSoft, btnInk,
       headerBg, headerInk, headerBorder, codeBg, codeInk,
       typo, navStyle, heroStyle, cardStyle, logoStyle, gridMode, footerStyle,
@@ -2130,7 +2351,7 @@
         [(98.4 + (seed % 15) * 0.1).toFixed(1) + '%', fam === 'commerce' ? 'On-time rating' : fam === 'finance' ? 'Settlement SLA' : 'Reliability'],
         ['Est. ' + (2004 + (seed % 21)), site.region || 'Global']
       ],
-      fingerprint: [surface, typo.id, navStyle, heroStyle, cardStyle, logoStyle, gridMode, footerStyle, hue].join(':')
+      fingerprint: [arch, surface, typo.id, navStyle, heroStyle, cardStyle, logoStyle, gridMode, footerStyle, hue].join(':')
     };
     site.design = design;
     return design;
@@ -2310,24 +2531,485 @@
   }
 
   function cardArtSvg(site, idx, label) {
+    return '<svg viewBox="0 0 800 460" preserveAspectRatio="xMidYMid slice" class="thumb-svg" aria-hidden="true">' +
+      photoInner(site, idx + 1) +
+      '<rect x="0" y="356" width="800" height="104" fill="rgba(6,10,18,0.48)"/>' +
+      '<text x="24" y="420" font-family="Segoe UI,system-ui,sans-serif" font-size="27" font-weight="700" fill="rgba(255,255,255,0.95)">' +
+      esc(String(label || site.cat.label).slice(0, 44)) + '</text></svg>';
+  }
+  /* ---------------- photographs ----------------
+     Every site needs pictures that belong to it: a bakery shows bread on a counter, a clinic shows a consulting
+     room, a bank shows a branch facade. They are drawn as layered SVG scenes — no network, no image files — seeded
+     per site so a site keeps the same photographs between visits, and lit with that site's own palette. */
+
+  const PHOTO_GROUPS = {
+    food: ['food', 'bakery', 'cafe', 'coffee', 'recipe', 'culinary', 'brewery', 'farm', 'grocery'],
+    retail: ['market', 'hardware', 'books', 'vinyl', 'sneakers', 'fashion', 'watches', 'electronics', 'florist',
+      'pet', 'nursery', 'classifieds', 'blackmarket', 'auction', 'pottery', 'tattoo', 'barber'],
+    health: ['clinic', 'dentist', 'vet', 'fitness', 'yoga'],
+    tech: ['saas', 'devtools', 'hosting', 'vpn', 'isp', 'mobile', 'opensource', 'ai-lab', 'robotics', 'smarthome',
+      'cybernews', 'modding', 'paste', 'space', 'scam'],
+    finance: ['bank', 'crypto', 'markets', 'insurance', 'loans', 'revenue', 'estate', 'jobs'],
+    travel: ['travel', 'hotel', 'campsite', 'taxi', 'flights', 'ferry', 'transit', 'parks', 'outdoors'],
+    civic: ['gov', 'gov-dept', 'gov-secret', 'police', 'border', 'prison', 'defence', 'university', 'school',
+      'library', 'archive', 'church', 'museum', 'charity', 'water', 'energy', 'grid'],
+    editorial: ['news', 'magazine', 'blog', 'gossip', 'tabloid', 'scandal', 'science', 'fan'],
+    media: ['radio', 'podcast', 'tv', 'streaming', 'cinema', 'theatre', 'music', 'anime', 'esports', 'arcade',
+      'filmdb', 'boardgames'],
+    community: ['social', 'forum', 'wiki', 'dating', 'hackerforum'],
+    home: ['furniture', 'architecture', 'plumber', 'garage', 'automotive', 'bike', 'energy', 'hardware'],
+    animal: ['pet', 'vet', 'farm'],
+    sport: ['sports', 'fitness', 'outdoors', 'esports', 'bike'],
+    logistics: ['courier', 'taxi', 'ferry', 'transit', 'flights'],
+    industrial: ['energy', 'water', 'grid', 'robotics', 'space', 'defence', 'architecture'],
+    dark: ['leaks', 'truth', 'ufo', 'flat', 'chemtrails', 'reptilian', 'moonhoax', 'mindcontrol', 'society',
+      'cult', 'anti5g', 'freeenergy', 'blackmarket', 'hackerforum']
+  };
+
+  function photoFamily(site) {
+    const id = String((site.cat && site.cat.id) || '');
+    for (const fam in PHOTO_GROUPS) if (PHOTO_GROUPS[fam].indexOf(id) >= 0) return fam;
+    const fam = site.theme || themeFamilyFor(site);
+    if (fam === 'commerce') return 'retail';
+    if (fam === 'finance') return 'finance';
+    if (fam === 'saas') return 'tech';
+    if (fam === 'editorial') return 'editorial';
+    if (fam === 'civic') return 'civic';
+    if (fam === 'community') return 'community';
+    if (fam === 'alert') return 'tech';
+    if (site.dark) return 'dark';
+    return 'editorial';
+  }
+
+  /* one seated/standing person, drawn to scale, as every photograph needs people in it */
+  const personAt = (x, y, s, tone, flip) => '<g transform="translate(' + x + ' ' + y + ') scale(' + (flip ? -s : s) + ' ' + s + ')" fill="' + tone + '">' +
+    '<circle cx="0" cy="-76" r="11" fill="#e6c4a4"/><path d="M-11 -84 q11 -7 22 0 l1 5 q-12 -4 -23 0 z" fill="#2b2320"/>' +
+    '<path d="M-7 -66 q7 -4 14 0 l1 8 -16 0 z" fill="#d9b391"/>' +
+    '<path d="M-18 -58 q18 -9 36 0 l4 30 q-22 7 -44 0 z"/>' +
+    '<path d="M-19 -55 q-9 20 -5 36 l8 1 q0 -19 7 -29 z"/>' +
+    '<path d="M19 -55 q9 20 5 36 l-8 1 q0 -19 -7 -29 z"/>' +
+    '<path d="M-15 -28 l-3 28 h9 l7 -26 z"/><path d="M15 -28 l3 28 h-9 l-7 -26 z"/></g>';
+
+
+  /* A small, recognisable motif for each subject, drawn around (0,0) with its base on y=0. */
+  function subjectMotif(fam, warm, warm2, deep2) {
+    if (fam === 'food') return '<g><ellipse cx="0" cy="0" rx="64" ry="14" fill="#000" opacity=".18"/>' +
+      '<ellipse cx="0" cy="-6" rx="56" ry="16" fill="#f7f2e8"/><ellipse cx="0" cy="-10" rx="46" ry="12" fill="#fffdf8"/>' +
+      '<path d="M-34 -14 q18 -34 46 -12 q22 20 -12 26 q-30 6 -34 -14 z" fill="#c98a3d"/>' +
+      '<path d="M-24 -20 q14 -10 24 0" stroke="#f0c890" stroke-width="3" fill="none"/>' +
+      '<path d="M30 -34 h32 v26 h-32 z" fill="#f4f1ea"/><path d="M62 -30 q14 4 0 16" stroke="#f4f1ea" stroke-width="6" fill="none"/>' +
+      '<ellipse cx="46" cy="-34" rx="16" ry="4" fill="#6b4a2e"/>' +
+      '<path d="M40 -42 q4 -10 8 0 M50 -44 q4 -8 8 0" stroke="#e8e2d4" stroke-width="2" fill="none" opacity=".6"/></g>';
+    if (fam === 'retail') return '<g><ellipse cx="0" cy="0" rx="66" ry="14" fill="#000" opacity=".18"/>' +
+      '<rect x="-58" y="-58" width="48" height="58" rx="4" fill="' + warm + '"/><rect x="-50" y="-50" width="32" height="8" rx="4" fill="#fff" opacity=".5"/>' +
+      '<rect x="-4" y="-84" width="36" height="84" rx="6" fill="' + warm2 + '"/><rect x="4" y="-96" width="20" height="14" rx="4" fill="' + deep2 + '"/>' +
+      '<path d="M40 -58 l16 58 h22 l-14 -58 z" fill="' + deep2 + '" opacity=".8"/>' +
+      '<circle cx="58" cy="-46" r="6" fill="#fff" opacity=".55"/></g>';
+    if (fam === 'health' || fam === 'animal') return '<g><ellipse cx="0" cy="0" rx="70" ry="14" fill="#000" opacity=".16"/>' +
+      '<rect x="-8" y="-70" width="16" height="70" rx="5" fill="' + warm2 + '"/><rect x="-34" y="-44" width="68" height="16" rx="5" fill="' + warm2 + '"/>' +
+      '<rect x="28" y="-46" width="34" height="46" rx="8" fill="#eef4f8"/><rect x="36" y="-38" width="18" height="6" rx="3" fill="' + warm + '"/>' +
+      '<path d="M-70 -8 q26 -46 52 -12 q16 26 34 6" stroke="' + deep2 + '" stroke-width="7" fill="none" stroke-linecap="round" opacity=".75"/></g>';
+    if (fam === 'tech' || fam === 'dark') return '<g><ellipse cx="0" cy="0" rx="76" ry="14" fill="#000" opacity=".2"/>' +
+      '<rect x="-70" y="-58" width="108" height="58" rx="6" fill="#0b1220"/><rect x="-62" y="-50" width="92" height="42" rx="3" fill="' + deep2 + '"/>' +
+      '<rect x="-56" y="-42" width="52" height="5" rx="2.5" fill="' + warm + '" opacity=".9"/>' +
+      '<rect x="-56" y="-32" width="36" height="5" rx="2.5" fill="' + warm2 + '" opacity=".8"/>' +
+      '<rect x="-56" y="-22" width="60" height="5" rx="2.5" fill="' + warm + '" opacity=".5"/>' +
+      '<rect x="52" y="-52" width="26" height="52" rx="6" fill="#0b1220"/><rect x="57" y="-45" width="16" height="30" rx="2" fill="' + warm + '" opacity=".7"/></g>';
+    if (fam === 'finance') return '<g><ellipse cx="0" cy="0" rx="72" ry="14" fill="#000" opacity=".18"/>' +
+      '<rect x="-70" y="-56" width="88" height="56" rx="6" fill="' + deep2 + '"/><polyline points="-58,-18 -36,-34 -14,-24 8,-44 22,-36" fill="none" stroke="' + warm + '" stroke-width="4"/>' +
+      '<rect x="10" y="-64" width="62" height="40" rx="5" fill="' + warm2 + '" transform="rotate(-8 41 -44)"/>' +
+      '<rect x="16" y="-56" width="26" height="5" rx="2.5" fill="#fff" opacity=".7"/></g>';
+    if (fam === 'travel') return '<g><ellipse cx="0" cy="0" rx="70" ry="13" fill="#000" opacity=".16"/>' +
+      '<rect x="-58" y="-64" width="76" height="64" rx="8" fill="' + warm2 + '"/><rect x="-40" y="-84" width="8" height="22" rx="4" fill="' + deep2 + '"/>' +
+      '<rect x="-14" y="-84" width="8" height="22" rx="4" fill="' + deep2 + '"/>' +
+      '<rect x="-48" y="-54" width="30" height="10" rx="5" fill="#fff" opacity=".45"/>' +
+      '<path d="M34 -70 l40 -14 -22 20 20 4 -42 12 12 -12 -12 -10 z" fill="#fff" opacity=".9"/></g>';
+    if (fam === 'civic') return '<g><ellipse cx="0" cy="0" rx="76" ry="13" fill="#000" opacity=".16"/>' +
+      '<rect x="-64" y="-62" width="128" height="12" fill="' + warm2 + '"/>' +
+      [-48, -20, 8, 36].map(x => '<rect x="' + x + '" y="-50" width="12" height="50" fill="' + warm + '"/>').join('') +
+      '<rect x="-64" y="-4" width="128" height="6" fill="' + deep2 + '"/><path d="M-64 -62 L0 -92 L64 -62 Z" fill="' + warm2 + '"/></g>';
+    if (fam === 'editorial') return '<g><ellipse cx="0" cy="0" rx="74" ry="13" fill="#000" opacity=".16"/>' +
+      '<rect x="-70" y="-26" width="96" height="26" rx="3" fill="#f7f4ec"/><rect x="-60" y="-44" width="86" height="22" rx="3" fill="#fff" transform="rotate(-3 -17 -33)"/>' +
+      '<rect x="-54" y="-60" width="66" height="18" rx="3" fill="#fbf9f3" transform="rotate(2 -21 -51)"/>' +
+      '<rect x="40" y="-58" width="44" height="34" rx="5" fill="' + deep2 + '"/><circle cx="62" cy="-41" r="11" fill="' + warm + '"/></g>';
+    if (fam === 'media') return '<g><ellipse cx="0" cy="0" rx="70" ry="13" fill="#000" opacity=".18"/>' +
+      '<rect x="-46" y="-56" width="72" height="56" rx="8" fill="' + deep2 + '"/><circle cx="-10" cy="-28" r="16" fill="' + warm + '"/>' +
+      '<rect x="-24" y="-60" width="24" height="8" rx="4" fill="' + deep2 + '"/>' +
+      '<rect x="40" y="-74" width="12" height="74" rx="6" fill="' + warm2 + '"/><ellipse cx="46" cy="-80" rx="18" ry="22" fill="' + deep2 + '"/>' +
+      '<path d="M46 0 l-14 18 M46 0 l14 18" stroke="' + deep2 + '" stroke-width="6"/></g>';
+    if (fam === 'community') return '<g><ellipse cx="0" cy="0" rx="72" ry="13" fill="#000" opacity=".16"/>' +
+      '<rect x="-72" y="-70" width="72" height="34" rx="17" fill="' + warm + '" opacity=".85"/><path d="M-48 -36 l-8 14 20 -14 z" fill="' + warm + '" opacity=".85"/>' +
+      '<rect x="-6" y="-48" width="66" height="30" rx="15" fill="' + warm2 + '" opacity=".7"/></g>';
+    if (fam === 'home') return '<g><ellipse cx="0" cy="0" rx="78" ry="13" fill="#000" opacity=".16"/>' +
+      '<rect x="-46" y="-52" width="92" height="52" fill="' + warm2 + '"/><path d="M-60 -52 L0 -96 L60 -52 Z" fill="' + deep2 + '"/>' +
+      '<rect x="-22" y="-30" width="22" height="30" fill="' + warm + '"/><rect x="12" y="-34" width="20" height="20" fill="' + warm + '" opacity=".8"/>' +
+      '<circle cx="60" cy="-14" r="14" fill="' + deep2 + '" opacity=".55"/></g>';
+    if (fam === 'sport') return '<g><ellipse cx="0" cy="0" rx="74" ry="13" fill="#000" opacity=".16"/>' +
+      '<circle cx="-16" cy="-30" r="30" fill="#d97706"/><path d="M-42 -44 q26 -10 52 6 M-44 -18 q24 10 48 -2 M-16 -58 v56" stroke="#7c2d12" stroke-width="3" fill="none"/>' +
+      '<rect x="30" y="-24" width="54" height="10" rx="5" fill="' + deep2 + '"/><circle cx="38" cy="-19" r="11" fill="' + deep2 + '"/><circle cx="76" cy="-19" r="11" fill="' + deep2 + '"/></g>';
+    if (fam === 'logistics') return '<g><ellipse cx="0" cy="0" rx="80" ry="13" fill="#000" opacity=".16"/>' +
+      '<rect x="-70" y="-48" width="60" height="48" rx="3" fill="#c4914e"/><rect x="-60" y="-38" width="40" height="6" rx="3" fill="#fff" opacity=".45"/>' +
+      '<rect x="-6" y="-62" width="46" height="62" rx="3" fill="#b98a4a"/>' +
+      '<rect x="44" y="-38" width="42" height="38" rx="6" fill="' + deep2 + '"/><circle cx="56" cy="-1" r="8" fill="#111"/><circle cx="76" cy="-1" r="8" fill="#111"/></g>';
+    if (fam === 'industrial') return '<g><ellipse cx="0" cy="0" rx="76" ry="13" fill="#000" opacity=".16"/>' +
+      '<circle cx="-20" cy="-36" r="30" fill="none" stroke="' + warm2 + '" stroke-width="9"/>' +
+      '<circle cx="-20" cy="-36" r="10" fill="' + warm2 + '"/><circle cx="40" cy="-20" r="20" fill="none" stroke="' + warm + '" stroke-width="7"/>' +
+      '<rect x="-70" y="-6" width="140" height="6" fill="' + deep2 + '"/></g>';
+    return '<g><ellipse cx="0" cy="0" rx="76" ry="13" fill="#000" opacity=".16"/>' +
+      '<rect x="-70" y="-56" width="140" height="56" rx="4" fill="' + warm2 + '"/>' +
+      '<rect x="-56" y="-44" width="52" height="30" rx="3" fill="' + warm + '"/><rect x="8" y="-48" width="26" height="44" rx="3" fill="' + deep2 + '" opacity=".7"/></g>';
+  }
+
+  function closeUpShot(site, fam, v, hue, hue2, warm, warm2, deep2, defs, uid) {
+    const rnd = seededRng((hue * 7919 + v * 104729) >>> 0);
+    const bokeh = Array.from({ length: 7 }, (_, i) => {
+      const x = 60 + rnd() * 680, y = 40 + rnd() * 220, r = 18 + rnd() * 46;
+      return '<circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="' + r.toFixed(0) + '" fill="' + (i % 2 ? warm : warm2) + '" opacity="' + (0.06 + rnd() * 0.1).toFixed(2) + '"/>';
+    }).join('');
+    return defs +
+      '<rect width="800" height="460" fill="hsl(' + hue + ',34%,' + (siteDesign(site).isDark ? '15%' : '88%') + ')"/>' +
+      '<rect width="800" height="300" fill="hsl(' + hue2 + ',30%,' + (siteDesign(site).isDark ? '20%' : '94%') + ')" opacity=".85"/>' +
+      bokeh +
+      '<rect y="304" width="800" height="156" fill="' + (siteDesign(site).isDark ? 'hsl(' + hue + ',22%,13%)' : 'hsl(' + hue + ',24%,78%)') + '"/>' +
+      '<ellipse cx="400" cy="352" rx="300" ry="40" fill="#000" opacity=".18"/>' +
+      '<g transform="translate(400 348) scale(3.1)">' + subjectMotif(fam, warm, warm2, deep2) + '</g>' +
+      '<rect width="800" height="460" fill="url(#' + uid + 'v)"/>' +
+      '<rect width="800" height="460" fill="url(#' + uid + 'n)"/>';
+  }
+
+  function peopleShot(site, fam, v, hue, hue2, warm, warm2, deep2, deep, defs, uid) {
     const d = siteDesign(site);
-    const h1 = (d.hue + idx * 31) % 360;
-    const h2 = (d.hue2 + idx * 19) % 360;
-    const uid = 'ca' + (d.seed || 1).toString(36) + '_' + idx;
-    const style = (d.seed + idx) % 4;
-    const motif = style === 0
-      ? '<circle cx="198" cy="36" r="54" fill="hsl(' + h2 + ',80%,72%)" opacity=".32"/><circle cx="72" cy="96" r="36" fill="hsl(' + h1 + ',85%,78%)" opacity=".28"/>'
-      : style === 1
-        ? '<rect x="148" y="16" width="84" height="84" rx="16" transform="rotate(16 190 58)" fill="hsl(' + h2 + ',82%,72%)" opacity=".30"/><rect x="28" y="26" width="46" height="46" rx="12" fill="#fff" opacity=".16"/>'
-        : style === 2
-          ? '<path d="M0 92 Q74 36 148 76 T280 48 L280 120 L0 120 Z" fill="rgba(255,255,255,0.16)"/><circle cx="222" cy="34" r="18" fill="hsl(' + h2 + ',88%,76%)" opacity=".65"/>'
-          : '<polygon points="210,12 264,108 156,108" fill="hsl(' + h2 + ',82%,72%)" opacity=".32"/><circle cx="66" cy="48" r="24" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="2.5"/>';
-    return '<svg viewBox="0 0 280 120" class="thumb-svg" aria-hidden="true">' +
-      '<defs><linearGradient id="' + uid + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="hsl(' + h1 + ',58%,34%)"/><stop offset="100%" stop-color="hsl(' + h2 + ',52%,20%)"/></linearGradient></defs>' +
-      '<rect width="280" height="120" fill="url(#' + uid + ')"/>' +
-      motif +
-      '<text x="14" y="104" font-family="Segoe UI,system-ui,sans-serif" font-size="11" font-weight="700" letter-spacing="0.8" fill="rgba(255,255,255,0.9)">' + esc(String(label || site.cat.label).slice(0, 26)) + '</text>' +
-      '</svg>';
+    const rnd = seededRng((hue * 31337 + v * 6151) >>> 0);
+    /* a room with a real window, a counter and two people working: soft background, warm daylight, shallow focus */
+    const bokeh = Array.from({ length: 6 }, (_, i) => {
+      const x = 90 + rnd() * 640, y = 70 + rnd() * 180, r = 30 + rnd() * 60;
+      return '<circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="' + r.toFixed(0) + '" fill="' + (i % 2 ? warm : warm2) + '" opacity="' + (0.05 + rnd() * 0.07).toFixed(2) + '"/>';
+    }).join('');
+    return defs +
+      '<rect width="800" height="460" fill="hsl(' + hue + ',30%,' + (d.isDark ? '15%' : '86%') + ')"/>' +
+      '<rect x="70" y="60" width="660" height="250" rx="6" fill="hsl(' + hue + ',34%,' + (d.isDark ? '22%' : '90%') + ')"/>' +
+      '<rect x="70" y="60" width="660" height="250" rx="6" fill="url(#' + uid + 's)" opacity=".55"/>' +
+      '<line x1="400" y1="60" x2="400" y2="310" stroke="' + deep2 + '" stroke-width="7" opacity=".28"/>' +
+      '<line x1="70" y1="190" x2="730" y2="190" stroke="' + deep2 + '" stroke-width="7" opacity=".22"/>' +
+      '<rect x="506" y="80" width="12" height="12" rx="6" fill="' + deep2 + '" opacity=".3"/>' +
+      bokeh +
+      '<path d="M0 340 L800 330 L800 460 L0 460 Z" fill="hsl(' + hue2 + ',24%,' + (d.isDark ? '13%' : '74%') + ')"/>' +
+      '<rect y="334" width="800" height="5" fill="' + warm + '" opacity=".3"/>' +
+      '<g transform="translate(150 350) scale(0.95)">' + subjectMotif(fam, warm, warm2, deep2) + '</g>' +
+      personAt(470, 392, 2.35, deep2, false) +
+      personAt(600, 396, 2.15, deep, true) +
+      '<rect x="0" y="392" width="800" height="68" fill="' + (d.isDark ? '#000' : '#ffffff') + '" opacity=".06"/>' +
+      '<rect width="800" height="460" fill="url(#' + uid + 'v)"/>' +
+      '<rect width="800" height="460" fill="url(#' + uid + 'n)"/>';
+  }
+
+  function photoInner(site, variant) {
+    const d = siteDesign(site);
+    const fam = photoFamily(site);
+    const v = Math.abs(Math.floor(variant || 0));
+    const rnd = seededRng(((d.seed || 1) ^ (v * 2654435761) ^ 0x5bf03635) >>> 0);
+    const hue = (d.hue + v * 17) % 360, hue2 = (d.hue2 + v * 11) % 360;
+    const warm = 'hsl(' + hue + ',58%,72%)';
+    const warm2 = 'hsl(' + hue2 + ',46%,58%)';
+    const deep = 'hsl(' + hue + ',42%,24%)';
+    const deep2 = 'hsl(' + hue2 + ',38%,15%)';
+    const uid = 'ph' + (d.seed || 1).toString(36) + v;
+    const skyTop = d.isDark ? 'hsl(' + hue + ',40%,14%)' : 'hsl(' + ((hue + 18) % 360) + ',64%,84%)';
+    const skyLow = d.isDark ? 'hsl(' + hue2 + ',36%,22%)' : 'hsl(' + hue + ',58%,69%)';
+    const floor = d.isDark ? 'hsl(' + hue2 + ',26%,17%)' : 'hsl(' + hue + ',26%,84%)';
+    const fog = d.isDark ? 'rgba(8,12,20,.55)' : 'rgba(255,255,255,.55)';
+    const sunX = 180 + Math.round(rnd() * 440), sunY = 70 + Math.round(rnd() * 60);
+    const defs = '<defs>' +
+      '<linearGradient id="' + uid + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + skyTop + '"/><stop offset="100%" stop-color="' + skyLow + '"/></linearGradient>' +
+      '<linearGradient id="' + uid + 'f" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="' + floor + '"/><stop offset="100%" stop-color="' + deep2 + '"/></linearGradient>' +
+      '<radialGradient id="' + uid + 'g" cx="' + (sunX / 8) + '%" cy="30%" r="70%"><stop offset="0%" stop-color="' + warm + '" stop-opacity=".55"/><stop offset="100%" stop-color="' + warm + '" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + uid + 'v" cx="50%" cy="46%" r="72%"><stop offset="60%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="' + (d.isDark ? '.55' : '.26') + '"/></radialGradient>' +
+      '<pattern id="' + uid + 'n" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".5" fill="#fff" opacity=".07"/></pattern>' +
+      '</defs>';
+    const base = '<rect width="800" height="460" fill="url(#' + uid + 's)"/>' +
+      '<circle cx="' + sunX + '" cy="' + sunY + '" r="150" fill="url(#' + uid + 'g)"/>' +
+      '<circle cx="' + sunX + '" cy="' + sunY + '" r="34" fill="' + (d.isDark ? 'hsl(' + hue + ',90%,80%)' : '#fff8e7') + '" opacity="' + (d.isDark ? '.85' : '.95') + '"/>';
+    const floorBand = '<path d="M0 316 L800 300 L800 460 L0 460 Z" fill="url(#' + uid + 'f)"/>' +
+      '<rect y="316" width="800" height="4" fill="' + warm + '" opacity="' + (d.isDark ? '.18' : '.35') + '"/>';
+    /* a window's light falls across the room, then grain and a lens vignette finish the frame */
+    const shaft = '<path d="M' + (sunX - 210) + ' 0 L' + (sunX + 40) + ' 0 L' + (sunX + 210) + ' 460 L' + (sunX - 40) + ' 460 Z" fill="' + warm + '" opacity=".07"/>';
+    const grain = shaft + '<rect width="800" height="460" fill="url(#' + uid + 'n)"/>' +
+      '<rect width="800" height="460" fill="url(#' + uid + 'v)"/>';
+    const hills = '<path d="M0 320 L90 ' + (300 - Math.round(rnd() * 40)) + ' L190 316 L300 ' + (306 - Math.round(rnd() * 60)) + ' L420 318 L540 ' + (298 - Math.round(rnd() * 50)) + ' L660 316 L800 ' + (308 - Math.round(rnd() * 30)) + ' L800 340 L0 340 Z" fill="' + deep + '" opacity=".38"/>';
+    const skyline = (() => {
+      let s = '', x = -20;
+      while (x < 820) {
+        const bw = 34 + Math.round(rnd() * 46), bh = 60 + Math.round(rnd() * 170);
+        s += '<rect x="' + x + '" y="' + (330 - bh) + '" width="' + bw + '" height="' + bh + '" fill="' + deep + '" opacity="' + (0.22 + rnd() * 0.22).toFixed(2) + '"/>';
+        for (let wy = 340 - bh; wy < 322; wy += 22) for (let wx = x + 7; wx < x + bw - 8; wx += 15)
+          if (rnd() > 0.55) s += '<rect x="' + wx + '" y="' + wy + '" width="6" height="8" fill="' + warm + '" opacity=".45"/>';
+        x += bw + 8;
+      }
+      return s;
+    })();
+    const trees = (n, y) => Array.from({ length: n }, (_, i) => {
+      const x = 40 + i * (720 / n) + rnd() * 30, h = 70 + rnd() * 60;
+      return '<rect x="' + (x - 3) + '" y="' + (y - h * .45) + '" width="6" height="' + h * .5 + '" fill="' + deep2 + '" opacity=".5"/>' +
+        '<circle cx="' + x + '" cy="' + (y - h * .55) + '" r="' + (h * .35) + '" fill="' + deep + '" opacity=".45"/>';
+    }).join('');
+
+    const frame = v % 3;
+    if (frame === 1) return closeUpShot(site, fam, v, hue, hue2, warm, warm2, deep2, defs, uid);
+    if (frame === 2) return peopleShot(site, fam, v, hue, hue2, warm, warm2, deep2, deep, defs, uid);
+    if (fam === 'food') {
+      const pendant = (x, y) => '<line x1="' + x + '" y1="0" x2="' + x + '" y2="' + y + '" stroke="' + deep2 + '" stroke-width="3" opacity=".5"/>' +
+        '<path d="M' + (x - 26) + ' ' + y + ' q26 -22 52 0 z" fill="' + deep2 + '" opacity=".75"/><circle cx="' + x + '" cy="' + (y + 12) + '" r="8" fill="' + warm + '"/>';
+      return defs + base +
+        'opacity=".16"' +
+        pendant(190, 96) + pendant(400, 78) + pendant(610, 104) +
+        '<rect x="60" y="150" width="180" height="130" rx="6" fill="' + deep2 + '" opacity=".82"/>' +
+        '<rect x="74" y="166" width="152" height="10" rx="4" fill="' + warm + '" opacity=".5"/>' +
+        '<rect x="74" y="188" width="110" height="6" rx="3" fill="' + warm + '" opacity=".28"/>' +
+        '<rect x="74" y="204" width="132" height="6" rx="3" fill="' + warm + '" opacity=".22"/>' +
+        '<rect x="74" y="220" width="96" height="6" rx="3" fill="' + warm + '" opacity=".2"/>' +
+        floorBand +
+        '<ellipse cx="400" cy="336" rx="250" ry="26" fill="#000" opacity=".22"/>' +
+        '<rect x="150" y="326" width="500" height="16" rx="8" fill="' + (d.isDark ? '#3b2b22' : '#a9784f') + '"/>' +
+        '<ellipse cx="400" cy="322" rx="96" ry="22" fill="#f7f2e8"/><ellipse cx="400" cy="318" rx="82" ry="17" fill="#fffdf8"/>' +
+        '<ellipse cx="382" cy="313" rx="34" ry="18" fill="' + warm2 + '" opacity=".9"/>' +
+        '<ellipse cx="420" cy="316" rx="26" ry="13" fill="' + warm + '"/>' +
+        '<path d="M356 300 q26 -22 52 -2 q20 18 -8 22 q-34 4 -44 -20 z" fill="#c98a3d"/>' +
+        '<path d="M366 296 q18 -10 30 2" stroke="#f0c890" stroke-width="3" fill="none"/>' +
+        '<path d="M470 296 q-8 -34 6 -52 M490 298 q-4 -30 10 -46" stroke="#e8e2d4" stroke-width="3" fill="none" opacity=".55"/>' +
+        '<rect x="586" y="286" width="46" height="42" rx="6" fill="#f4f1ea"/><path d="M632 296 q22 4 0 24" stroke="#f4f1ea" stroke-width="7" fill="none"/>' +
+        '<ellipse cx="609" cy="287" rx="23" ry="6" fill="#6b4a2e"/>' +
+        '<circle cx="268" cy="312" r="16" fill="#c0392b" opacity=".85"/><circle cx="296" cy="318" r="12" fill="#2f7d4f" opacity=".8"/>' +
+        personAt(690, 336, 2.1, deep2, false) + personAt(120, 340, 1.7, deep, false) +
+        grain;
+    }
+    if (fam === 'retail') {
+      const shelf = y => {
+        let s = '<rect x="60" y="' + y + '" width="330" height="7" rx="3" fill="' + deep2 + '" opacity=".7"/>';
+        for (let i = 0; i < 6; i++) {
+          const bx = 72 + i * 52, h = 20 + Math.round(rnd() * 26);
+          s += '<rect x="' + bx + '" y="' + (y - h) + '" width="34" height="' + h + '" rx="3" fill="hsl(' + ((hue + i * 41) % 360) + ',48%,' + (56 + i * 4) + '%)" opacity=".9"/>';
+          s += '<rect x="' + (bx + 4) + '" y="' + (y - h + 5) + '" width="26" height="4" rx="2" fill="#fff" opacity=".45"/>';
+        }
+        return s;
+      };
+      return defs + base +
+        'opacity=".18"' +
+        '<rect x="40" y="60" width="370" height="270" rx="8" fill="' + deep2 + '" opacity=".28"/>' +
+        shelf(118) + shelf(196) + shelf(274) +
+        '<rect x="470" y="120" width="270" height="205" rx="8" fill="' + deep + '" opacity=".5"/>' +
+        '<rect x="492" y="142" width="226" height="160" rx="6" fill="' + warm + '" opacity=".28"/>' +
+        '<ellipse cx="600" cy="330" rx="210" ry="22" fill="#000" opacity=".2"/>' +
+        '<rect x="500" y="300" width="210" height="14" rx="7" fill="' + (d.isDark ? '#2b2b33' : '#b9a48c') + '"/>' +
+        '<rect x="520" y="258" width="54" height="42" rx="5" fill="hsl(' + hue2 + ',62%,62%)"/>' +
+        '<rect x="588" y="244" width="46" height="56" rx="5" fill="hsl(' + hue + ',58%,54%)"/>' +
+        '<path d="M648 300 l20 -68 h26 l20 68 z" fill="hsl(' + ((hue + 90) % 360) + ',52%,58%)"/>' +
+        '<circle cx="681" cy="214" r="9" fill="' + warm + '"/>' +
+        floorBand +
+        personAt(230, 352, 2.4, deep2, false) +
+        '<rect x="196" y="258" width="26" height="34" rx="4" fill="' + warm + '" opacity=".9"/>' +
+        grain;
+    }
+    if (fam === 'health' || fam === 'animal') {
+      const cross = '<rect x="596" y="86" width="18" height="54" rx="4" fill="#fff" opacity=".92"/><rect x="578" y="104" width="54" height="18" rx="4" fill="#fff" opacity=".92"/>';
+      return defs + base +
+        'opacity=".18"' +
+        '<rect x="470" y="60" width="280" height="150" rx="6" fill="' + warm + '" opacity=".30"/>' +
+        '<rect x="470" y="60" width="280" height="150" rx="6" fill="none" stroke="' + deep2 + '" stroke-width="8" opacity=".35"/>' +
+        '<line x1="610" y1="60" x2="610" y2="210" stroke="' + deep2 + '" stroke-width="6" opacity=".3"/>' +
+        '<rect x="80" y="120" width="150" height="180" rx="8" fill="' + deep2 + '" opacity=".55"/>' +
+        '<rect x="96" y="140" width="118" height="8" rx="4" fill="' + warm + '" opacity=".6"/>' +
+        '<rect x="96" y="160" width="70" height="8" rx="4" fill="' + warm + '" opacity=".3"/>' +
+        cross +
+        '<rect x="300" y="250" width="330" height="18" rx="9" fill="' + (d.isDark ? '#1e2a36' : '#dfe8f0') + '"/>' +
+        '<rect x="320" y="266" width="14" height="54" rx="5" fill="' + deep2 + '" opacity=".5"/>' +
+        '<rect x="596" y="266" width="14" height="54" rx="5" fill="' + deep2 + '" opacity=".5"/>' +
+        '<rect x="330" y="222" width="90" height="30" rx="12" fill="#fff" opacity=".92"/>' +
+        '<rect x="452" y="236" width="150" height="16" rx="8" fill="' + warm + '" opacity=".45"/>' +
+        floorBand +
+        '<path d="M700 300 q-40 -50 -80 -6" stroke="' + deep2 + '" stroke-width="7" fill="none" opacity=".6"/>' +
+        '<circle cx="700" cy="298" r="13" fill="' + deep2 + '" opacity=".6"/>' +
+        (fam === 'animal'
+          ? '<g fill="' + deep2 + '" opacity=".85"><ellipse cx="250" cy="330" rx="54" ry="26"/><circle cx="300" cy="306" r="22"/><path d="M316 290 l10 -22 8 22 z"/><path d="M286 288 l2 -24 12 20 z"/><rect x="212" y="330" width="9" height="34" rx="4"/><rect x="278" y="330" width="9" height="34" rx="4"/><path d="M196 316 q-26 -18 -10 -34" stroke="' + deep2 + '" stroke-width="8" fill="none" stroke-linecap="round"/></g>' +
+            '<circle cx="600" cy="330" r="26" fill="' + warm + '" opacity=".35"/><circle cx="600" cy="318" r="7" fill="' + warm + '" opacity=".8"/><circle cx="586" cy="332" r="6" fill="' + warm + '" opacity=".8"/><circle cx="614" cy="332" r="6" fill="' + warm + '" opacity=".8"/>'
+          : personAt(430, 352, 2.5, '#f4f8fb', false)) +
+        grain;
+    }
+    if (fam === 'tech' || fam === 'dark') {
+      const codeLines = (x, y, w, n, tone) => Array.from({ length: n }, (_, i) =>
+        '<rect x="' + x + '" y="' + (y + i * 12) + '" width="' + (w * (0.35 + ((i * 37) % 60) / 100)) + '" height="5" rx="2.5" fill="' + tone + '" opacity="' + (0.35 + (i % 3) * 0.18).toFixed(2) + '"/>').join('');
+      return defs + base +
+        'opacity=".22"' +
+        '<rect x="60" y="60" width="420" height="250" rx="10" fill="#0b1220" opacity=".92"/>' +
+        '<rect x="60" y="60" width="420" height="24" rx="10" fill="#1b2434"/>' +
+        '<circle cx="80" cy="72" r="4" fill="#f87171"/><circle cx="94" cy="72" r="4" fill="#fbbf24"/><circle cx="108" cy="72" r="4" fill="#34d399"/>' +
+        codeLines(84, 104, 360, 11, 'hsl(' + hue + ',70%,70%)') +
+        '<rect x="520" y="96" width="200" height="214" rx="8" fill="#0b1220" opacity=".92"/>' +
+        Array.from({ length: 5 }, (_, i) => '<rect x="536" y="' + (114 + i * 38) + '" width="168" height="28" rx="4" fill="#151f30"/><circle cx="700" cy="' + (128 + i * 38) + '" r="4" fill="' + (i % 2 ? '#34d399' : warm) + '"/>').join('') +
+        '<ellipse cx="400" cy="352" rx="260" ry="24" fill="#000" opacity=".28"/>' +
+        '<rect x="150" y="300" width="440" height="14" rx="7" fill="' + (d.isDark ? '#22262e' : '#b9b2a6') + '"/>' +
+        '<rect x="120" y="314" width="16" height="44" rx="5" fill="' + deep2 + '" opacity=".5"/><rect x="600" y="314" width="16" height="44" rx="5" fill="' + deep2 + '" opacity=".5"/>' +
+        personAt(680, 356, 2.2, deep2, true) +
+        grain;
+    }
+    if (fam === 'finance') {
+      const col = (x) => '<rect x="' + x + '" y="170" width="30" height="150" fill="' + (d.isDark ? '#2b3550' : '#e8e2d4') + '"/><rect x="' + (x - 6) + '" y="160" width="42" height="12" rx="3" fill="' + (d.isDark ? '#3b475f' : '#d6cebd') + '"/>';
+      return defs + base +
+        'opacity=".16"' +
+        skyline +
+        '<rect x="120" y="126" width="380" height="24" rx="4" fill="' + (d.isDark ? '#39435c' : '#f2ece0') + '"/>' +
+        '<path d="M120 126 L310 70 L500 126 Z" fill="' + (d.isDark ? '#2b3550' : '#e6dccb') + '"/>' +
+        col(150) + col(220) + col(290) + col(360) + col(430) +
+        '<rect x="120" y="320" width="380" height="14" fill="' + (d.isDark ? '#2b3550' : '#ddd3c2') + '"/>' +
+        '<rect x="120" y="334" width="380" height="12" fill="' + (d.isDark ? '#242c41' : '#cfc4b1') + '"/>' +
+        '<rect x="560" y="150" width="190" height="130" rx="10" fill="' + deep2 + '" opacity=".92"/>' +
+        '<polyline points="580,244 620,214 654,228 690,186 730,200" fill="none" stroke="hsl(' + hue + ',82%,68%)" stroke-width="4" stroke-linecap="round"/>' +
+        '<rect x="576" y="166" width="90" height="8" rx="4" fill="#fff" opacity=".35"/>' +
+        '<rect x="560" y="300" width="190" height="12" rx="6" fill="' + deep2 + '" opacity=".6"/>' +
+        floorBand +
+        personAt(300, 356, 2.2, deep2, false) +
+        grain;
+    }
+    if (fam === 'travel') {
+      return defs + base +
+        hills + trees(5, 330) +
+        '<path d="M520 96 l120 -22 -58 26 60 6 -122 30 34 -22 -34 -18 z" fill="' + (d.isDark ? '#dbe6f2' : '#ffffff') + '" opacity=".92"/>' +
+        '<path d="M0 320 q200 -70 400 -10 t400 -30 L800 340 L0 340 Z" fill="' + deep + '" opacity=".35"/>' +
+        floorBand +
+        '<rect x="120" y="300" width="150" height="90" rx="10" fill="' + (d.isDark ? '#33405a' : '#b06a4a') + '"/>' +
+        '<rect x="136" y="316" width="118" height="10" rx="5" fill="#fff" opacity=".35"/>' +
+        '<rect x="196" y="270" width="8" height="34" rx="4" fill="' + deep2 + '" opacity=".6"/>' +
+        '<rect x="166" y="272" width="68" height="10" rx="5" fill="' + deep2 + '" opacity=".6"/>' +
+        personAt(620, 352, 2.4, deep2, true) +
+        grain;
+    }
+    if (fam === 'civic' || fam === 'editorial' || fam === 'logistics' || fam === 'industrial' || fam === 'media') {
+      const scene = fam === 'civic'
+        ? '<rect x="150" y="150" width="420" height="170" fill="' + (d.isDark ? '#333c52' : '#efe8da') + '"/>' +
+          '<path d="M130 150 L360 84 L590 150 Z" fill="' + (d.isDark ? '#28314a' : '#e2d6c1') + '"/>' +
+          [0, 1, 2, 3, 4].map(i => '<rect x="' + (176 + i * 78) + '" y="176" width="30" height="140" fill="' + (d.isDark ? '#3b455f' : '#faf6ee') + '" stroke="' + deep2 + '" stroke-width="2" opacity=".9"/>').join('') +
+          '<rect x="150" y="318" width="420" height="14" fill="' + (d.isDark ? '#2b3348' : '#d9cdb8') + '"/>' +
+          '<rect x="600" y="120" width="5" height="200" fill="' + deep2 + '" opacity=".7"/><path d="M605 126 l60 16 -60 16 z" fill="' + warm + '"/>'
+        : fam === 'editorial'
+          ? skyline +
+            '<rect x="120" y="300" width="300" height="14" rx="4" fill="' + (d.isDark ? '#2c3446' : '#e8e2d6') + '"/>' +
+            '<rect x="132" y="286" width="260" height="12" rx="3" fill="#f7f4ec" transform="rotate(-3 260 292)"/>' +
+            '<rect x="140" y="272" width="240" height="12" rx="3" fill="#fbf9f3" transform="rotate(2 260 278)"/>' +
+            '<rect x="150" y="256" width="200" height="12" rx="3" fill="#ffffff" transform="rotate(-1 250 262)"/>' +
+            '<rect x="520" y="230" width="120" height="80" rx="10" fill="' + deep2 + '"/><circle cx="580" cy="270" r="26" fill="' + warm + '"/>' +
+            '<rect x="556" y="212" width="48" height="20" rx="6" fill="' + deep2 + '"/>'
+          : fam === 'media'
+            ? '<rect x="80" y="70" width="640" height="230" rx="8" fill="' + deep2 + '" opacity=".82"/>' +
+              '<rect x="100" y="90" width="600" height="190" fill="hsl(' + hue + ',46%,26%)" opacity=".7"/>' +
+              Array.from({ length: 12 }, (_, i) => '<circle cx="' + (130 + i * 48) + '" cy="' + (230 + (i % 3) * 8) + '" r="16" fill="' + deep + '" opacity=".85"/>').join('') +
+              '<rect x="120" y="300" width="120" height="60" rx="8" fill="' + deep2 + '"/><circle cx="180" cy="288" r="30" fill="' + warm + '"/>' +
+              '<rect x="600" y="250" width="110" height="110" rx="14" fill="' + deep2 + '"/><circle cx="655" cy="300" r="26" fill="' + warm + '" opacity=".8"/>' +
+              '<rect x="604" y="232" width="102" height="22" rx="8" fill="' + deep2 + '"/>'
+            : fam === 'logistics'
+              ? '<rect x="60" y="120" width="700" height="210" fill="' + (d.isDark ? '#232c3d' : '#cfc7b8') + '" opacity=".55"/>' +
+                '<rect x="90" y="230" width="90" height="90" rx="4" fill="#b98a4a"/><rect x="100" y="200" width="70" height="70" rx="4" fill="#d1a463"/>' +
+                '<rect x="200" y="250" width="80" height="70" rx="4" fill="#a9793f"/><rect x="300" y="220" width="70" height="100" rx="4" fill="#c4914e"/>' +
+                '<rect x="470" y="250" width="140" height="70" rx="8" fill="' + deep2 + '"/><circle cx="500" cy="322" r="16" fill="#111"/><circle cx="590" cy="322" r="16" fill="#111"/>' +
+                '<rect x="610" y="270" width="40" height="50" rx="6" fill="' + deep2 + '"/>' +
+                '<rect x="60" y="150" width="700" height="10" fill="' + warm + '" opacity=".18"/>'
+              : '<rect x="96" y="200" width="100" height="120" fill="' + (d.isDark ? '#26303f' : '#d5ccbd') + '"/>' +
+                '<rect x="200" y="170" width="70" height="150" fill="' + (d.isDark ? '#2b3646' : '#e0d6c6') + '"/>' +
+                '<rect x="560" y="120" width="140" height="200" fill="' + (d.isDark ? '#25303f' : '#d8cfbe') + '"/>' +
+                '<path d="M576 120 q44 -70 88 0 z" fill="' + deep2 + '" opacity=".6"/>' +
+                '<circle cx="630" cy="96" r="26" fill="' + warm + '" opacity=".35"/>' +
+                '<path d="M300 300 l70 -120 70 120" stroke="' + deep2 + '" stroke-width="10" fill="none" opacity=".55"/>' +
+                '<circle cx="370" cy="186" r="12" fill="' + warm + '"/>';
+      return defs + base + 'opacity=".12"' +
+        scene + floorBand + personAt(710, 356, 2.1, deep2, true) +
+        (fam === 'editorial' ? personAt(60, 356, 1.9, deep, false) : '') +
+        grain;
+    }
+    if (fam === 'community') {
+      const bubble = (x, y, w, h, op) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (h / 2) + '" fill="' + warm + '" opacity="' + op + '"/><path d="M' + (x + 24) + ' ' + (y + h) + ' l-10 22 26 -22 z" fill="' + warm + '" opacity="' + op + '"/>';
+      return defs + base +
+        'opacity=".18"' +
+        '<circle cx="200" cy="90" r="120" fill="' + warm + '" opacity=".14"/><circle cx="640" cy="120" r="140" fill="' + warm2 + '" opacity=".12"/>' +
+        bubble(140, 150, 200, 54, '.75') + bubble(360, 210, 240, 50, '.45') + bubble(470, 130, 160, 44, '.6') +
+        '<rect x="164" y="166" width="120" height="8" rx="4" fill="#fff" opacity=".55"/><rect x="380" y="226" width="150" height="8" rx="4" fill="#fff" opacity=".5"/>' +
+        floorBand +
+        Array.from({ length: 5 }, (_, i) => personAt(120 + i * 130, 372, 2.0 + (i % 2) * 0.2, i % 2 ? deep : deep2, i % 2 === 1)).join('') +
+        grain;
+    }
+    if (fam === 'sport') {
+      return defs + base +
+        '<ellipse cx="400" cy="360" rx="330" ry="90" fill="hsl(' + hue + ',44%,' + (d.isDark ? '18%' : '62%') + ')" opacity=".55"/>' +
+        '<ellipse cx="400" cy="360" rx="240" ry="62" fill="none" stroke="#fff" stroke-width="3" opacity=".35"/>' +
+        '<ellipse cx="400" cy="360" rx="140" ry="36" fill="none" stroke="#fff" stroke-width="3" opacity=".28"/>' +
+        '<circle cx="520" cy="322" r="42" fill="#d97706"/><path d="M484 300 q36 -12 72 6 M486 340 q34 14 68 -2 M520 282 v80" stroke="#7c2d12" stroke-width="3" fill="none"/>' +
+        '<rect x="150" y="330" width="110" height="16" rx="8" fill="' + deep2 + '"/>' +
+        '<rect x="164" y="298" width="14" height="40" rx="6" fill="' + deep2 + '"/><rect x="232" y="298" width="14" height="40" rx="6" fill="' + deep2 + '"/>' +
+        '<circle cx="164" cy="294" r="14" fill="' + deep2 + '"/><circle cx="246" cy="294" r="14" fill="' + deep2 + '"/>' +
+        personAt(680, 356, 2.3, deep2, true) +
+        grain;
+    }
+    if (fam === 'home') {
+      return defs + base + hills + trees(4, 330) +
+        '<rect x="180" y="210" width="300" height="130" fill="' + (d.isDark ? '#2e3648' : '#f0e7d8') + '"/>' +
+        '<path d="M150 210 L330 110 L510 210 Z" fill="' + (d.isDark ? '#3a2f2c' : '#a65b45') + '"/>' +
+        '<rect x="210" y="240" width="50" height="50" fill="' + warm + '" opacity=".8"/>' +
+        '<rect x="300" y="240" width="50" height="50" fill="' + warm + '" opacity=".55"/>' +
+        '<rect x="390" y="250" width="54" height="90" rx="4" fill="' + deep2 + '" opacity=".7"/>' +
+        '<path d="M520 340 L800 330" stroke="' + deep + '" stroke-width="10" opacity=".4"/>' +
+        '<circle cx="600" cy="300" r="34" fill="' + deep + '" opacity=".55"/><circle cx="660" cy="316" r="26" fill="' + deep + '" opacity=".45"/>' +
+        '<rect x="92" y="286" width="70" height="8" rx="4" fill="' + deep2 + '" opacity=".5"/><rect x="110" y="270" width="8" height="60" rx="4" fill="' + deep2 + '" opacity=".5"/>' +
+        floorBand + grain;
+    }
+    /* default: a bright street with a shopfront, the fallback every remaining subject can live with */
+    return defs + base + skyline + floorBand +
+      '<rect x="120" y="200" width="300" height="140" rx="6" fill="' + (d.isDark ? '#2b3446' : '#f4efe4') + '"/>' +
+      '<rect x="140" y="220" width="260" height="70" rx="4" fill="' + warm + '" opacity=".35"/>' +
+      '<rect x="150" y="300" width="70" height="40" rx="4" fill="' + deep2 + '" opacity=".6"/>' +
+      personAt(560, 356, 2.2, deep2, true) + grain;
+  }
+
+  const photoSvg = (site, variant) => '<svg viewBox="0 0 800 460" class="photo-svg" role="img" aria-label="' +
+    esc((site.brand || site.host) + ' — ' + (site.cat ? site.cat.label : 'photograph')) + '">' + photoInner(site, variant) + '</svg>';
+
+  /* The hero keeps the 420×230 art frame the rest of the app already styles, drawn from the same photograph. */
+  const heroPhoto = site => '<svg viewBox="0 0 420 230" class="art-svg" aria-hidden="true">' +
+    '<g transform="scale(0.525 0.5)">' + photoInner(site, 0) + '</g></svg>';
+
+  function photosBand(site) {
+    const caps = [
+      ['Inside ' + site.brand, (site.cat ? site.cat.label : 'The work') + ' · ' + (site.region || 'regional desk')],
+      [site.topic ? cap(site.topic) : 'The work itself', 'Field notes, ' + new Date().getFullYear()],
+      ['Our team at work', (site.users[1] ? cap(site.users[1].name) : 'Staff') + ' · ' + (site.region || '')],
+      ['Archive and records', 'Kept by ' + site.brand],
+      [(site.cat ? cap(site.cat.routeLabel) : 'On site'), 'Photographed for this site'],
+      ['From the ' + (site.region || 'local') + ' desk', site.host]
+    ];
+    return '<h2>In Pictures</h2><div class="photo-grid">' +
+      caps.map((c, i) => '<figure class="photo"><a href="/' + (i % 2 ? 'about' : (site.cat ? site.cat.route.replace(/^\//, '') : '')) + '">' +
+        photoSvg(site, i + 1) + '</a><figcaption><b>' + esc(c[0]) + '</b><span>' + esc(c[1]) + '</span></figcaption></figure>').join('') +
+      '</div>';
+  }
+
+  function standardsBand(site) {
+    const c = site.cat || { label: 'work', routeLabel: 'pages' };
+    const rows = [
+      ['Who we are', site.brand + ' is an independent ' + String(c.label).toLowerCase() + ' based in ' + (site.region || 'the region') + ', running since ' + (new Date().getFullYear() - 3 - (site.id % 14)) + '.'],
+      ['How we work', 'Every ' + String(c.routeLabel).toLowerCase().replace(/s$/, '') + ' on this site is checked by ' + (site.users[1] ? cap(site.users[1].name) : 'our desk') + ' before it is published, and reviewed again each quarter.'],
+      ['What you can check', 'Records, specifications and dates are kept in the open. If something here is wrong, write to us and we will correct it in public.'],
+      ['Opening hours', 'Monday to Friday, 09:00–17:30 ' + (site.region || 'local time') + ' · Saturday by appointment · replies within one working day.']
+    ];
+    return '<h2>Our Standards</h2><div class="cols2"><div class="card"><table>' +
+      rows.map(r => '<tr><th style="width:34%">' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>').join('') +
+      '</table></div><div>' + photoSvg(site, 9) + '<p class="mute" style="font-size:12.5px;margin-top:6px">' +
+      esc(site.brand) + ' · ' + esc(site.region || '') + ' · photographed for this site.</p></div></div>';
+  }
+
+  function portraitSvg(site, name, i) {
+    const d = siteDesign(site);
+    const h = (d.hue + i * 47) % 360;
+    const initials = String(name || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+    return '<span class="portrait" aria-hidden="true" style="background:linear-gradient(140deg,hsl(' + h + ',42%,42%),hsl(' + ((h + 40) % 360) + ',38%,24%))">' +
+      '<svg viewBox="0 0 64 64"><circle cx="32" cy="24" r="13" fill="rgba(255,255,255,.85)"/>' +
+      '<path d="M8 64 q24 -30 48 0 z" fill="rgba(255,255,255,.85)"/></svg>' +
+      '<b>' + esc(initials) + '</b></span>';
   }
 
   /* Interconnected web graph: deterministically wires every site to 6 real peer & ecosystem sites across the Fake Internet */
@@ -2380,16 +3062,32 @@
     const headerSearch = site.portal ? '' :
       '<form action="/search" method="get" class="hdr-search"><input name="q" placeholder="Search ' + esc(site.brand) + '…"><button type="submit">Go</button></form>';
 
-    const headerHtml = d.navStyle === 'masthead' && !site.portal
-      ? '<header class="hdr-masthead"><div class="mast-top"><span class="mast-meta">' + esc(site.region || site.kind) + '</span>' +
-        '<a class="brand mast-brand" href="/">' + brandMark(site, d) + '<span>' + esc(site.brand) + '</span></a>' +
-        '<span class="mast-meta">' + esc(site.host) + '</span></div>' +
-        '<div class="mast-bar"><nav>' + navHtml + '</nav>' + headerSearch + '</div></header>'
+    const arch = site.portal ? 'portal' : (d.arch || 'bento-mosaic');
+    const relAll = site.portal ? [] : relatedSitesFor(site);
+    const relFoot = relAll.slice(0, 4);
+    const partnerLinksHtml = relFoot.map(r => '<a href="https://' + esc(r.host) + '/">' + esc(r.brand) + '</a>').join(d.footerStyle === 'multi-col' ? '' : ' · ');
+
+    const headerHtml = site.portal
+      ? '<header class="hdr-' + d.navStyle + '"><div class="hdr-in"><a class="brand" href="/">' + brandMark(site, d) + '<span>' + esc(site.brand) + '</span></a><nav>' + navHtml + '</nav></div></header>'
+      : arch === 'newspaper-broadsheet'
+        ? '<header class="hdr-broadsheet"><div class="bs-meta-bar"><span>VOL. ' + (12 + (d.seed % 40)) + ' · NO. ' + (101 + (d.seed % 890)) + '</span><span>' + esc(site.region || 'Global Edition') + ' · ' + new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + '</span><span>' + esc(site.host) + '</span></div>' +
+          '<div class="bs-title-row"><a class="brand bs-masthead" href="/">' + brandMark(site, d) + '<span>' + esc(site.brand) + '</span></a><div class="bs-tagline">' + esc(site.tagline) + '</div></div>' +
+          '<div class="bs-nav-bar"><nav>' + navHtml + '</nav>' + headerSearch + '</div></header>'
+      : arch === 'terminal-console'
+        ? '<header class="hdr-console"><div class="con-in"><div class="con-prompt"><span class="con-dot"></span><code>guest@' + esc(site.host) + ':~$</code><a class="brand" href="/" style="margin-left:8px">' + esc(site.brand) + '</a></div><nav>' + navHtml + '</nav>' + headerSearch + '</div></header>'
+      : arch === 'catalog-storefront'
+        ? '<header class="hdr-store"><div class="store-top"><a class="brand" href="/">' + brandMark(site, d) + '<span>' + esc(site.brand) + '</span></a>' +
+          '<form action="/search" method="get" class="store-search"><input name="q" placeholder="Search ' + site.items.length + ' ' + esc(site.cat.routeLabel.toLowerCase()) + ' on ' + esc(site.brand) + '…"><button type="submit">Search</button></form>' +
+          '<div class="store-actions">' + cartNav + '<a href="/login" class="signin-link">' + (site.session && site.session.admin ? 'Admin' : 'Sign in') + '</a></div></div>' +
+          '<div class="store-subnav"><nav>' + navHtml + '</nav><span class="mute" style="font-size:12px">' + esc(site.region || 'Direct') + ' · ' + esc(site.cat.label) + '</span></div></header>'
+      : d.navStyle === 'masthead'
+        ? '<header class="hdr-masthead"><div class="mast-top"><span class="mast-meta">' + esc(site.region || site.kind) + '</span>' +
+          '<a class="brand mast-brand" href="/">' + brandMark(site, d) + '<span>' + esc(site.brand) + '</span></a>' +
+          '<span class="mast-meta">' + esc(site.host) + '</span></div>' +
+          '<div class="mast-bar"><nav>' + navHtml + '</nav>' + headerSearch + '</div></header>'
       : '<header class="hdr-' + d.navStyle + '"><div class="hdr-in"><a class="brand" href="/">' + brandMark(site, d) + '<span>' + esc(site.brand) + '</span></a><nav>' + navHtml +
         '</nav>' + headerSearch + '</div></header>';
 
-    const relFoot = site.portal ? [] : relatedSitesFor(site).slice(0, 4);
-    const partnerLinksHtml = relFoot.map(r => '<a href="https://' + esc(r.host) + '/">' + esc(r.brand) + '</a>').join(d.footerStyle === 'multi-col' ? '' : ' · ');
     let footHtml;
     if (site.portal) {
       footHtml = '<div class="foot-center">Moundshroud Fake Internet · ' + esc(site.host) + ' · <a href="/all">Directory</a> · <a href="/mail">Cyber Mail sites</a> · <a href="/random">Random site</a></div>';
@@ -2399,28 +3097,94 @@
         '<div><b>Explore</b><a href="' + site.cat.route + '">' + esc(site.cat.routeLabel) + '</a><a href="/article/1">Latest stories</a><a href="/documents">Documents</a><a href="/faq">FAQ</a></div>' +
         '<div><b>Company</b><a href="/about">About</a><a href="/team">Team</a><a href="/contact">Contact</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></div>' +
         '<div><b>Across the Web</b>' + partnerLinksHtml + '<a href="https://search.moundshroud.example/">Moundshroud Search</a></div></div>' +
-        '<div class="foot-bottom">© ' + new Date().getFullYear() + ' ' + esc(site.brand) + ' · ' + esc(site.region || 'Global') + ' · ' + esc(site.host) + '</div>';
+        '<div class="foot-bottom">© ' + new Date().getFullYear() + ' ' + esc(legalNameFor(site)) + ' · registered office ' + esc(site.region || 'Global') + ' · ' + esc(site.host) + '</div>';
     } else if (d.footerStyle === 'centered-clean') {
       footHtml = '<div class="foot-center"><div style="display:inline-flex;align-items:center;gap:8px;margin-bottom:8px">' + brandMark(site, d) + '<b>' + esc(site.brand) + '</b></div>' +
         '<div class="foot-links"><a href="' + site.cat.route + '">' + esc(site.cat.routeLabel) + '</a> · <a href="/about">About</a> · <a href="/team">Team</a> · <a href="/contact">Contact</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></div>' +
         '<div class="foot-links" style="margin-top:6px;font-size:12px"><span class="mute">Linked sites:</span> ' + partnerLinksHtml + ' · <a href="https://search.moundshroud.example/">Directory</a></div>' +
-        '<div class="mute" style="margin-top:8px">© ' + new Date().getFullYear() + ' ' + esc(site.brand) + ' · ' + esc(site.host) + '</div></div>';
+        '<div class="mute" style="margin-top:8px">© ' + new Date().getFullYear() + ' ' + esc(legalNameFor(site)) + ' · ' + esc(site.host) + '</div></div>';
     } else {
       footHtml = '<div class="foot-grid"><div><b>' + esc(site.brand) + '</b><div class="mute">' + esc(site.tagline) + '</div></div>' +
         '<div><a href="' + site.cat.route + '">' + esc(site.cat.routeLabel) + '</a> · <a href="/about">About</a> · <a href="/team">Team</a> · <a href="/contact">Contact</a></div>' +
         '<div style="font-size:12px"><span class="mute">Partners &amp; web links:</span> ' + partnerLinksHtml + ' · <a href="https://search.moundshroud.example/">Search</a></div>' +
-        '<div>© ' + new Date().getFullYear() + ' ' + esc(site.brand) + ' · ' + esc(site.host) + ' · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></div></div>';
+        '<div>© ' + new Date().getFullYear() + ' ' + esc(legalNameFor(site)) + ' · ' + esc(site.host) + ' · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></div></div>';
     }
 
-    const bgCss = d.bgPattern === 'radial-mesh'
-      ? 'background-color:' + d.bg + ';background-image:radial-gradient(680px 340px at 14% 0%,hsla(' + d.hue + ',78%,55%,' + (d.isDark ? '.16' : '.09') + '),transparent 65%),radial-gradient(560px 320px at 88% 8%,hsla(' + d.hue2 + ',74%,55%,' + (d.isDark ? '.13' : '.08') + '),transparent 62%)'
-      : d.bgPattern === 'dot-grid'
-        ? 'background-color:' + d.bg + ';background-image:radial-gradient(' + (d.isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.065)') + ' 1px,transparent 1px);background-size:22px 22px'
-        : d.bgPattern === 'subtle-lines'
-          ? 'background-color:' + d.bg + ';background-image:linear-gradient(90deg,' + (d.isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.03)') + ' 1px,transparent 1px);background-size:72px 100%'
-          : d.bgPattern === 'top-glow'
-            ? 'background-color:' + d.bg + ';background-image:linear-gradient(180deg,hsla(' + d.hue + ',65%,52%,' + (d.isDark ? '.14' : '.07') + ') 0%,transparent 340px)'
-            : 'background:' + d.bg;
+    /* Architecture-specific outer page skeleton (left app sidebar, 3-col portal, 3-col social stream, 2-col storefront, or full-canvas) */
+    const railItems = site.portal ? '' : (site.items || []).slice(0, 6).map((it, idx) =>
+      '<a href="/item/' + (idx + 1) + '">' + esc(it.name.slice(0, 30)) + '</a>').join('');
+    const railPosts = site.portal ? '' : (site.posts || []).slice(0, 5).map((p, idx) =>
+      '<a href="/article/' + (idx + 1) + '"><b>' + esc(p.title.slice(0, 44)) + '</b><small>' + ago(p.at) + '</small></a>').join('');
+    const railNetwork = relAll.slice(0, 4).map(r =>
+      '<a href="https://' + esc(r.host) + '/">' + esc(r.icon) + ' ' + esc(r.brand) + '</a>').join('');
+
+    let bodyMarkup;
+    if (arch === 'app-sidebar') {
+      bodyMarkup = '<div class="arch-sidebar-wrap">' +
+        '<aside class="arch-rail">' +
+          '<a class="brand rail-brand" href="/">' + brandMark(site, d) + '<span>' + esc(site.brand) + '</span></a>' +
+          '<form action="/search" method="get" class="rail-search"><input name="q" placeholder="Quick search…"></form>' +
+          '<div class="rail-grp"><b>Navigation</b>' + navHtml + '</div>' +
+          '<div class="rail-grp"><b>' + esc(site.cat.routeLabel) + '</b>' + railItems + '</div>' +
+          '<div class="rail-grp"><b>Network</b>' + railNetwork + '</div>' +
+          '<div class="rail-foot"><span class="badge">' + esc(site.region || 'Online') + '</span><small class="mute">' + esc(site.host) + '</small></div>' +
+        '</aside>' +
+        '<div class="arch-workspace">' +
+          '<div class="ws-bar"><span><b>' + esc(site.brand) + '</b> <span class="mute">/ ' + esc(title) + '</span></span>' +
+          '<div class="ws-meta"><span class="badge">' + esc(site.cat.label) + '</span>' + cartNav + '<a href="/contact" class="pill">Support</a></div></div>' +
+          '<main>' + inner + '</main><footer>' + footHtml + '</footer>' +
+        '</div></div>';
+    } else if (arch === 'portal-3col' || arch === 'feed-social') {
+      const leftHeading = arch === 'feed-social' ? 'Channels &amp; Tags' : 'Directory Index';
+      const rightHeading = arch === 'feed-social' ? 'Trending Now' : 'Latest Bulletins';
+      bodyMarkup = (d.banner ? '<div class="topbar"><span>' + esc(d.banner) + '</span><span>' + esc(site.host) + '</span></div>' : '') +
+        headerHtml +
+        '<div class="arch-3col">' +
+          '<aside class="arch-col-left">' +
+            '<div class="rail-box"><h4>' + leftHeading + '</h4><div class="rail-links">' +
+              '<a href="/">Home</a><a href="' + site.cat.route + '">' + esc(site.cat.routeLabel) + '</a><a href="/documents">Documents</a><a href="/team">People</a><a href="/faq">FAQ</a><a href="/contact">Contact</a>' +
+            '</div></div>' +
+            '<div class="rail-box"><h4>' + esc(site.cat.routeLabel) + '</h4><div class="rail-links">' + railItems + '</div></div>' +
+          '</aside>' +
+          '<main>' + inner + '</main>' +
+          '<aside class="arch-col-right">' +
+            '<div class="rail-box"><h4>' + esc(site.brand) + ' Pulse</h4><p class="mute" style="font-size:12.5px;margin:0 0 10px">' + esc(site.tagline) + '</p>' +
+              kpiHtml(d) + '</div>' +
+            '<div class="rail-box"><h4>' + rightHeading + '</h4><div class="rail-feed">' + railPosts + '</div></div>' +
+            '<div class="rail-box"><h4>Connected Sites</h4><div class="rail-links">' + railNetwork + '</div></div>' +
+          '</aside>' +
+        '</div><footer>' + footHtml + '</footer>';
+    } else if (arch === 'catalog-storefront') {
+      bodyMarkup = (d.banner ? '<div class="topbar"><span>' + esc(d.banner) + '</span><span>' + esc(site.host) + '</span></div>' : '') +
+        headerHtml +
+        '<div class="arch-store-wrap">' +
+          '<aside class="arch-facets">' +
+            '<div class="rail-box"><h4>Departments</h4><div class="rail-links">' +
+              '<a href="' + site.cat.route + '">All ' + esc(site.cat.routeLabel) + ' (' + site.items.length + ')</a>' + railItems +
+            '</div></div>' +
+            '<div class="rail-box"><h4>Shopper Promise</h4><ul class="facet-list">' +
+              '<li>✓ Dispatched from ' + esc(site.region) + '</li><li>✓ Verified quality guarantee</li><li>✓ 30-day direct returns</li><li>✓ Tracked confirmation</li>' +
+            '</ul><a class="btn" style="width:100%;justify-content:center;margin-top:8px" href="/cart">View Cart (' + cartCount + ')</a></div>' +
+            '<div class="rail-box"><h4>Partner Shops</h4><div class="rail-links">' + railNetwork + '</div></div>' +
+          '</aside>' +
+          '<main>' + inner + '</main>' +
+        '</div><footer>' + footHtml + '</footer>';
+    } else {
+      bodyMarkup = (d.banner ? '<div class="topbar"><span>' + esc(d.banner) + '</span><span>' + esc(site.host) + '</span></div>' : '') +
+        headerHtml + '<main>' + inner + '</main><footer>' + footHtml + '</footer>';
+    }
+
+    const bgCss = arch === 'glass-aurora'
+      ? 'background-color:' + d.bg + ';background-image:radial-gradient(640px 420px at 12% 8%,hsla(' + d.hue + ',88%,58%,.28),transparent 62%),radial-gradient(600px 420px at 88% 12%,hsla(' + d.hue2 + ',86%,56%,.24),transparent 60%),radial-gradient(520px 380px at 50% 82%,hsla(' + ((d.hue + 95) % 360) + ',80%,52%,.18),transparent 65%)'
+      : d.bgPattern === 'radial-mesh'
+        ? 'background-color:' + d.bg + ';background-image:radial-gradient(680px 340px at 14% 0%,hsla(' + d.hue + ',78%,55%,' + (d.isDark ? '.16' : '.09') + '),transparent 65%),radial-gradient(560px 320px at 88% 8%,hsla(' + d.hue2 + ',74%,55%,' + (d.isDark ? '.13' : '.08') + '),transparent 62%)'
+        : d.bgPattern === 'dot-grid'
+          ? 'background-color:' + d.bg + ';background-image:radial-gradient(' + (d.isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.065)') + ' 1px,transparent 1px);background-size:20px 20px'
+          : d.bgPattern === 'subtle-lines'
+            ? 'background-color:' + d.bg + ';background-image:linear-gradient(90deg,' + (d.isDark ? 'rgba(255,255,255,0.035)' : 'rgba(15,23,42,0.035)') + ' 1px,transparent 1px);background-size:72px 100%'
+            : d.bgPattern === 'top-glow'
+              ? 'background-color:' + d.bg + ';background-image:linear-gradient(180deg,hsla(' + d.hue + ',65%,52%,' + (d.isDark ? '.14' : '.07') + ') 0%,transparent 340px)'
+              : 'background:' + d.bg;
 
     const cardCss = d.cardStyle === 'soft-elevated'
       ? 'border:1px solid ' + d.line + ';border-radius:' + d.cardRadius + ';padding:18px;background:' + d.panel + ';box-shadow:0 8px 26px rgba(0,0,0,' + (d.isDark ? '.24' : '.055') + ')'
@@ -2429,7 +3193,7 @@
         : d.cardStyle === 'editorial-ruled'
           ? 'border:0;border-top:2px solid ' + d.line + ';border-bottom:1px solid ' + d.line + ';border-radius:' + d.cardRadius + ';padding:16px 6px;background:transparent'
           : d.cardStyle === 'glass-accent'
-            ? 'border:1px solid ' + d.line + ';border-top:2px solid ' + d.accent + ';border-radius:' + d.cardRadius + ';padding:18px;background:' + (d.isDark ? 'rgba(18,25,40,0.72)' : 'rgba(255,255,255,0.82)') + ';backdrop-filter:blur(10px)'
+            ? 'border:1px solid ' + d.line + ';border-top:2px solid ' + d.accent + ';border-radius:' + d.cardRadius + ';padding:18px;background:' + (d.isDark ? 'rgba(18,25,40,0.68)' : 'rgba(255,255,255,0.78)') + ';backdrop-filter:blur(16px)'
             : 'border:1px solid ' + d.line + ';border-radius:' + d.cardRadius + ';padding:17px;background:' + d.panel;
 
     const footerCss = d.footerStyle === 'contrast-band'
@@ -2437,15 +3201,95 @@
       : 'background:' + d.panel + ';color:' + d.mute + ';border-top:1px solid ' + d.line;
     const footerLinkCss = d.footerStyle === 'contrast-band' ? 'footer a,footer b{color:#f8fafc}footer .mute{color:#94a3b8}' : '';
 
+    /* Architecture-specific CSS rules that dramatically reshape each front-end's geometry, chrome & typography */
+    const archCss =
+      /* Shared sidebar/3-col/storefront shells */
+      '.arch-sidebar-wrap{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}@media(max-width:900px){.arch-sidebar-wrap{grid-template-columns:1fr}.arch-rail{position:static!important;height:auto!important}}' +
+      '.arch-rail{position:sticky;top:0;height:100vh;overflow:auto;padding:18px 16px;background:' + d.panel + ';border-right:1px solid ' + d.line + ';display:flex;flex-direction:column;gap:14px}' +
+      '.rail-brand{font:' + d.typo.weight + ' 16px/1.2 ' + d.typo.head + ';color:' + d.ink + ';display:flex;align-items:center;gap:9px;text-decoration:none}' +
+      '.rail-search input{width:100%;padding:7px 10px;font-size:12.5px}' +
+      '.rail-grp{display:flex;flex-direction:column;gap:4px}.rail-grp b{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:' + d.mute + ';margin:4px 0 3px}' +
+      '.rail-grp a,.rail-links a{display:block;padding:5px 8px;border-radius:7px;font-size:13px;color:' + d.ink + ';opacity:.88;text-decoration:none}.rail-grp a:hover,.rail-links a:hover{background:' + d.panel2 + ';opacity:1;text-decoration:none}' +
+      '.rail-foot{margin-top:auto;padding-top:12px;border-top:1px solid ' + d.line + ';display:grid;gap:4px}' +
+      '.arch-workspace{display:flex;flex-direction:column;min-width:0}.arch-workspace main{max-width:1120px;padding:24px 28px 40px}' +
+      '.ws-bar{position:sticky;top:0;z-index:10;background:' + (d.isDark ? 'rgba(12,17,28,0.86)' : 'rgba(255,255,255,0.88)') + ';backdrop-filter:blur(12px);border-bottom:1px solid ' + d.line + ';padding:11px 28px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}' +
+      '.ws-meta{display:flex;gap:8px;align-items:center}' +
+      '.arch-3col{max-width:1360px;width:100%;margin:0 auto;padding:20px 18px 36px;display:grid;grid-template-columns:205px minmax(0,1fr) 250px;gap:20px;align-items:start;flex:1}@media(max-width:1020px){.arch-3col{grid-template-columns:1fr}.arch-col-left,.arch-col-right{order:2}}' +
+      '.arch-3col main{padding:0;max-width:none;margin:0}' +
+      '.arch-store-wrap{max-width:1360px;width:100%;margin:0 auto;padding:20px 20px 36px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;align-items:start;flex:1}@media(max-width:880px){.arch-store-wrap{grid-template-columns:1fr}}' +
+      '.arch-store-wrap main{padding:0;max-width:none;margin:0}' +
+      '.rail-box{background:' + d.panel + ';border:1px solid ' + d.line + ';border-radius:' + d.cardRadius + ';padding:14px;margin-bottom:14px}' +
+      '.rail-box h4{margin:0 0 9px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:' + d.mute + '}' +
+      '.rail-feed{display:grid;gap:8px}.rail-feed a{display:block;padding-bottom:8px;border-bottom:1px solid ' + d.line + ';color:' + d.ink + ';font-size:12.5px}.rail-feed a:last-child{border-bottom:0;padding-bottom:0}.rail-feed b{display:block;font-size:13px}.rail-feed small{color:' + d.mute + '}' +
+      '.facet-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:12.5px;color:' + d.mute + '}' +
+      /* Storefront 2-tier header */
+      'header.hdr-store{background:' + d.panel + ';border-bottom:2px solid ' + d.accent + '}' +
+      '.store-top{max-width:1360px;margin:0 auto;padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}' +
+      '.store-search{display:flex;flex:1 1 320px;max-width:560px;gap:0}.store-search input{flex:1;border-radius:' + d.btnRadius + ' 0 0 ' + d.btnRadius + ';border-right:0}.store-search button{border-radius:0 ' + d.btnRadius + ' ' + d.btnRadius + ' 0;padding:8px 18px}' +
+      '.store-actions{display:flex;gap:8px;align-items:center;margin-left:auto}' +
+      '.store-subnav{max-width:1360px;margin:0 auto;padding:8px 20px;border-top:1px solid ' + d.line + ';display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:' + d.panel2 + '}' +
+      /* Newspaper broadsheet */
+      'header.hdr-broadsheet{background:' + d.bg + ';border-bottom:3px double ' + d.ink + ';padding:10px 24px 0}' +
+      '.bs-meta-bar{max-width:' + d.maxW + ';margin:0 auto;padding-bottom:8px;border-bottom:1px solid ' + d.line + ';display:flex;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:' + d.mute + ';flex-wrap:wrap}' +
+      '.bs-title-row{max-width:' + d.maxW + ';margin:16px auto 12px;text-align:center}.bs-masthead{font-size:clamp(28px,4.5vw,46px)!important;justify-content:center;letter-spacing:-.02em;color:' + d.ink + '!important}' +
+      '.bs-tagline{font-style:italic;color:' + d.mute + ';font-size:14px;margin-top:4px}' +
+      '.bs-nav-bar{max-width:' + d.maxW + ';margin:0 auto;padding:9px 0;border-top:2px solid ' + d.ink + ';display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}' +
+      'body.arch-newspaper-broadsheet main h2{border-top:3px double ' + d.ink + ';border-bottom:1px solid ' + d.line + ';padding:8px 0;text-transform:uppercase;font-size:14px;letter-spacing:.12em}' +
+      'body.arch-newspaper-broadsheet .hero-broadsheet{border-bottom:3px double ' + d.ink + ';padding-bottom:24px;margin-bottom:26px}' +
+      'body.arch-newspaper-broadsheet .bs-cols{display:grid;grid-template-columns:1.1fr 1.6fr 1fr;gap:22px;margin-top:16px}@media(max-width:860px){body.arch-newspaper-broadsheet .bs-cols{grid-template-columns:1fr}}' +
+      'body.arch-newspaper-broadsheet .bs-col-mid{border-left:1px solid ' + d.line + ';border-right:1px solid ' + d.line + ';padding:0 20px}@media(max-width:860px){body.arch-newspaper-broadsheet .bs-col-mid{border:0;padding:0}}' +
+      'body.arch-newspaper-broadsheet .dropcap::first-letter{float:left;font:700 44px/.85 Georgia,serif;padding:4px 8px 0 0;color:' + d.accent + '}' +
+      /* Neo-brutalist */
+      'body.arch-neo-brutalist .card,body.arch-neo-brutalist .hero,body.arch-neo-brutalist .hi-card,body.arch-neo-brutalist .web-card,body.arch-neo-brutalist table,body.arch-neo-brutalist .faq-list details{border:2.5px solid ' + d.ink + '!important;box-shadow:5px 5px 0 ' + d.ink + '!important;border-radius:3px!important}' +
+      'body.arch-neo-brutalist .btn,body.arch-neo-brutalist button{border:2px solid ' + d.ink + '!important;box-shadow:3px 3px 0 ' + d.ink + ';text-transform:uppercase;letter-spacing:.04em}' +
+      'body.arch-neo-brutalist .badge{border:2px solid ' + d.ink + ';background:' + d.accent + ';color:' + d.btnInk + ';transform:rotate(-1.5deg)}' +
+      'body.arch-neo-brutalist h1{text-transform:uppercase;font-size:clamp(30px,4.4vw,48px);line-height:1.04}' +
+      'body.arch-neo-brutalist h2{display:inline-block;background:' + d.accent + ';color:' + d.btnInk + ';padding:5px 12px;border:2px solid ' + d.ink + ';box-shadow:4px 4px 0 ' + d.ink + ';text-transform:uppercase;font-size:15px;letter-spacing:.05em}' +
+      'body.arch-neo-brutalist .hero-brutal{display:grid;grid-template-columns:1.25fr 1fr;gap:22px;align-items:stretch;background:' + d.panel2 + ';padding:28px;margin-bottom:26px}@media(max-width:780px){body.arch-neo-brutalist .hero-brutal{grid-template-columns:1fr}}' +
+      /* Terminal console */
+      'header.hdr-console{background:#05080a;border-bottom:1px dashed ' + d.accent + ';font-family:Consolas,"Cascadia Mono",monospace}' +
+      '.con-in{max-width:' + d.maxW + ';margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}.con-prompt{display:flex;align-items:center;gap:6px}.con-dot{width:8px;height:8px;border-radius:50%;background:' + d.accent + ';box-shadow:0 0 8px ' + d.accent + '}' +
+      'body.arch-terminal-console{font-family:Consolas,"Cascadia Mono",monospace;font-size:13.5px}' +
+      'body.arch-terminal-console h1,body.arch-terminal-console h2,body.arch-terminal-console h3{font-family:Consolas,"Cascadia Mono",monospace}' +
+      'body.arch-terminal-console h2::before{content:"// ";color:' + d.accent + '}' +
+      'body.arch-terminal-console .card,body.arch-terminal-console .hi-card,body.arch-terminal-console .web-card,body.arch-terminal-console .hero{border:1px dashed ' + d.line + ';border-radius:2px;box-shadow:none}' +
+      'body.arch-terminal-console .hero-console{border:1px solid ' + d.accent + ';background:#080e12;padding:22px;margin-bottom:24px}' +
+      'body.arch-terminal-console .con-bar{font-size:11.5px;color:' + d.accent + ';border-bottom:1px dashed ' + d.line + ';padding-bottom:8px;margin-bottom:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}' +
+      /* Swiss minimal */
+      'body.arch-swiss-minimal .card,body.arch-swiss-minimal .hero,body.arch-swiss-minimal .hi-card,body.arch-swiss-minimal .web-card,body.arch-swiss-minimal table,body.arch-swiss-minimal .faq-list details{border-radius:0!important;box-shadow:none!important}' +
+      'body.arch-swiss-minimal .hi-grid{gap:0;border-top:2px solid ' + d.ink + ';border-left:1px solid ' + d.line + '}' +
+      'body.arch-swiss-minimal .hi-card{border:0;border-right:1px solid ' + d.line + ';border-bottom:1px solid ' + d.line + '}' +
+      'body.arch-swiss-minimal .hero-swiss{border-top:4px solid ' + d.ink + ';border-bottom:1px solid ' + d.ink + ';padding:28px 0;margin-bottom:30px;display:grid;grid-template-columns:88px 1.2fr 1fr;gap:22px;align-items:start}@media(max-width:820px){body.arch-swiss-minimal .hero-swiss{grid-template-columns:1fr}}' +
+      'body.arch-swiss-minimal .swiss-num{font:800 54px/1 ' + d.typo.head + ';color:' + d.accent + ';letter-spacing:-.04em}' +
+      'body.arch-swiss-minimal .arch-sec{border-top:2px solid ' + d.ink + ';padding-top:16px;margin-top:34px}' +
+      /* Split viewport */
+      '.hero-splitview{display:grid;grid-template-columns:1fr 1fr;border-radius:' + d.cardRadius + ';overflow:hidden;border:1px solid ' + d.line + ';margin-bottom:28px;box-shadow:0 18px 42px rgba(0,0,0,' + (d.isDark ? '.36' : '.10') + ')}@media(max-width:800px){.hero-splitview{grid-template-columns:1fr}}' +
+      '.sv-left{background:linear-gradient(140deg,hsl(' + d.hue + ',64%,' + (d.isDark ? '26%' : '32%') + '),hsl(' + d.hue2 + ',58%,' + (d.isDark ? '17%' : '22%') + '));color:#ffffff;padding:38px 34px;display:flex;flex-direction:column;justify-content:center}' +
+      '.sv-left .lede,.sv-left .mute{color:rgba(255,255,255,0.85)}.sv-left .badge{background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.3)}.sv-left .btn{background:#fff;color:#0f172a}.sv-left .btn-ghost{background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.3)}' +
+      '.sv-right{background:' + d.panel + ';padding:28px;display:flex;flex-direction:column;justify-content:center;gap:14px}' +
+      /* Full-bleed magazine */
+      '.hero-fullbleed{margin:-30px calc(50% - 50vw) 28px;padding:52px max(24px,calc(50vw - ' + d.maxW + '/2));background:linear-gradient(130deg,hsl(' + d.hue + ',48%,16%),hsl(' + d.hue2 + ',44%,11%));color:#ffffff}' +
+      '.hero-fullbleed .lede,.hero-fullbleed .mute{color:rgba(255,255,255,0.82)}.hero-fullbleed .badge{background:rgba(255,255,255,0.15);color:#fff;border-color:rgba(255,255,255,0.28)}.hero-fullbleed .btn{background:#fff;color:#0f172a}.hero-fullbleed .btn-ghost{background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.28)}' +
+      'body.arch-magazine-fullbleed .arch-sec.band-alt{background:' + d.panel2 + ';margin:26px calc(50% - 50vw);padding:26px max(24px,calc(50vw - ' + d.maxW + '/2));border-top:1px solid ' + d.line + ';border-bottom:1px solid ' + d.line + '}' +
+      /* Bento mosaic */
+      '.hero-mosaic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:26px}@media(max-width:860px){.hero-mosaic{grid-template-columns:1fr 1fr}}@media(max-width:520px){.hero-mosaic{grid-template-columns:1fr}}' +
+      '.mos-main{grid-column:span 2;grid-row:span 2;background:' + d.panel + ';border:1px solid ' + d.line + ';border-radius:24px;padding:28px;display:flex;flex-direction:column;justify-content:space-between}' +
+      '.mos-art{grid-column:span 2;background:' + d.panel2 + ';border:1px solid ' + d.line + ';border-radius:24px;padding:14px;display:flex;align-items:center}' +
+      '.mos-tile{background:' + d.panel + ';border:1px solid ' + d.line + ';border-radius:22px;padding:16px;display:flex;flex-direction:column;justify-content:space-between}' +
+      /* Glass aurora */
+      'body.arch-glass-aurora .card,body.arch-glass-aurora .hero,body.arch-glass-aurora .hi-card,body.arch-glass-aurora .web-card,body.arch-glass-aurora table,body.arch-glass-aurora .faq-list details{background:' + (d.isDark ? 'rgba(18,24,48,0.58)' : 'rgba(255,255,255,0.68)') + '!important;backdrop-filter:blur(18px);border:1px solid ' + (d.isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.12)') + ';box-shadow:0 12px 34px rgba(0,0,0,' + (d.isDark ? '.32' : '.08') + ')}' +
+      '.hero-aurora{text-align:center;padding:40px 28px;border-radius:24px;margin-bottom:26px}' +
+      '.hero-aurora .lede{margin-left:auto;margin-right:auto}.hero-aurora .hero-row{justify-content:center}';
+
     const trapMeta = site.trapped && site.virus
       ? '<meta name="x-cd-trap" content="' + esc(site.virus.name) + '"><!-- [simulated fake-virus trap: ' + esc(site.virus.name) + ' · script ' + esc(site.virus.scriptPath) + '] -->'
       : '';
-    return '<!doctype html>\n<html lang="en" data-design="' + esc(d.fingerprint) + '"><head><meta charset="utf-8">' +
+    return '<!doctype html>\n<html lang="en" data-design="' + esc(d.fingerprint) + '" data-arch="' + esc(arch) + '"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' + trapMeta + '<title>' + esc(title) + ' · ' + esc(site.brand) + '</title>' +
       '<style>' +
       ':root{color-scheme:' + d.scheme + ';--ac:' + d.accent + ';--ac2:' + d.accent2 + ';--bg:' + d.bg + ';--p:' + d.panel + ';--p2:' + d.panel2 + ';--ln:' + d.line + ';--ink:' + d.ink + ';--mu:' + d.mute + '}' +
       '*{box-sizing:border-box}' +
-      'body{margin:0;' + bgCss + ';color:' + d.ink + ';font:15px/1.64 ' + d.typo.body + ';min-height:100vh;display:flex;flex-direction:column}' +
+      'body{margin:0;' + bgCss + ';color:' + d.ink + ';font:15px/1.64 ' + d.typo.body + ';min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}' +
       'a{color:' + d.accent + ';text-decoration:none;transition:opacity .15s,border-color .15s}a:hover{text-decoration:underline}' +
       '.topbar{background:' + d.accent + ';color:' + d.btnInk + ';font-size:12px;padding:7px 24px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-weight:600;letter-spacing:.01em}' +
       'header{background:' + d.headerBg + ';color:' + d.headerInk + ';border-bottom:1px solid ' + d.headerBorder + '}' +
@@ -2458,11 +3302,11 @@
       '.mast-brand{font-size:24px !important;letter-spacing:-.03em}.mast-meta{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:' + d.mute + '}' +
       '.mast-bar{max-width:' + d.maxW + ';margin:0 auto;padding:10px 0;border-top:1px solid ' + d.line + ';display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}' +
       'header .brand,footer .brand{display:inline-flex;align-items:center;gap:10px;font:' + d.typo.weight + ' 17.5px/1.15 ' + d.typo.head + ';letter-spacing:' + d.typo.track + ';color:' + d.headerInk + ';text-decoration:none}' +
-      'header.hdr-masthead .brand,footer .brand{color:' + d.ink + '}' +
+      'header.hdr-masthead .brand,header.hdr-store .brand,footer .brand{color:' + d.ink + '}' +
       'nav{display:flex;gap:15px;font-size:13.5px;flex-wrap:wrap;align-items:center}' +
       'header nav a{color:' + d.headerInk + ';opacity:.86;font-weight:550}header nav a:hover{opacity:1;text-decoration:none}' +
-      'header.hdr-masthead nav a{color:' + d.ink + '}' +
-      'header nav a.signin-link,header nav a.pill-btn{padding:5px 12px;border-radius:' + d.btnRadius + ';border:1px solid ' + d.headerBorder + ';background:' + (d.navStyle === 'brand-bar' ? 'rgba(255,255,255,0.14)' : d.panel2) + ';opacity:1}' +
+      'header.hdr-masthead nav a,header.hdr-broadsheet nav a,header.hdr-store nav a{color:' + d.ink + '}' +
+      'header nav a.signin-link,header nav a.pill-btn,.store-actions a{padding:5px 12px;border-radius:' + d.btnRadius + ';border:1px solid ' + d.headerBorder + ';background:' + (d.navStyle === 'brand-bar' ? 'rgba(255,255,255,0.14)' : d.panel2) + ';opacity:1}' +
       '.hdr-search{display:flex;gap:6px;margin-left:auto;max-width:250px;flex:1 1 160px}.hdr-search input{padding:6px 10px;font-size:13px;min-width:0;flex:1;border-radius:' + d.btnRadius + '}.hdr-search button{padding:6px 13px;font-size:12.5px;border-radius:' + d.btnRadius + '}' +
       'main{padding:30px 24px 44px;max-width:' + d.maxW + ';width:100%;margin:0 auto;flex:1}' +
       'h1{font:' + d.typo.weight + ' ' + d.typo.h1 + '/1.12 ' + d.typo.head + ';margin:0 0 10px;letter-spacing:' + d.typo.track + '}' +
@@ -2479,9 +3323,18 @@
       '.hero-bento{display:grid;grid-template-columns:7fr 5fr;gap:14px;margin-bottom:26px}@media(max-width:780px){.hero-bento{grid-template-columns:1fr}}' +
       '.hero-minimal{background:transparent;border:0;border-left:4px solid ' + d.accent + ';border-radius:0;padding:10px 0 10px 24px;box-shadow:none;margin-bottom:26px}' +
       '.kpi-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px;padding-top:18px;border-top:1px solid ' + d.line + '}' +
-      '.hero-gradient .kpi-strip{border-top-color:rgba(255,255,255,0.2)}.kpi b{display:block;font:800 18px/1.2 ' + d.typo.head + '}.kpi small{font-size:12px;color:' + d.mute + '}.hero-gradient .kpi small{color:rgba(255,255,255,0.78)}' +
+      '.hero-gradient .kpi-strip,.hero-fullbleed .kpi-strip{border-top-color:rgba(255,255,255,0.2)}.kpi b{display:block;font:800 18px/1.2 ' + d.typo.head + '}.kpi small{font-size:12px;color:' + d.mute + '}.hero-gradient .kpi small,.hero-fullbleed .kpi small{color:rgba(255,255,255,0.78)}' +
       '.art-svg{width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,' + (d.isDark ? '.32' : '.12') + ')}' +
       '.thumb-svg{width:100%;height:112px;display:block;border-radius:10px;margin-bottom:12px;object-fit:cover}' +
+      '.photo-svg{width:100%;height:auto;display:block;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,' + (d.isDark ? '.34' : '.12') + ')}' +
+      '.photo{margin:0}.photo figcaption{display:flex;flex-direction:column;gap:2px;padding:8px 2px 0;font-size:12.5px;color:' + d.mute + '}' +
+      '.photo figcaption b{font-size:13px;color:' + d.ink + '}' +
+      '.photo.lead{margin:16px 0 18px}.photo.lead figcaption{font-size:12.5px}' +
+      '.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:6px 0 8px}' +
+      '.photo-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:10px 0 6px}' +
+      '.portrait{position:relative;display:grid;place-items:center;width:52px;height:52px;border-radius:50%;overflow:hidden;flex:none;box-shadow:inset 0 -14px 22px rgba(0,0,0,.28)}' +
+      '.portrait svg{position:absolute;inset:0;width:100%;height:100%}.portrait b{position:relative;font-size:11px;color:rgba(12,16,22,.72);letter-spacing:.04em;margin-top:2px}' +
+      '@media(max-width:640px){.photo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
       '.hero-row{display:flex;gap:11px;align-items:center;flex-wrap:wrap;margin-top:16px}' +
       '.btn{display:inline-flex;align-items:center;gap:6px;background:' + d.accent + ';color:' + d.btnInk + ';padding:9px 18px;border-radius:' + d.btnRadius + ';font-weight:650;font-size:13.5px;text-decoration:none;transition:transform .12s,opacity .15s}.btn:hover{opacity:.92;transform:translateY(-1px);text-decoration:none}' +
       '.btn-ghost{display:inline-flex;align-items:center;gap:6px;border:1px solid ' + d.line + ';color:' + d.ink + ';background:' + d.panel2 + ';padding:9px 16px;border-radius:' + d.btnRadius + ';font-weight:600;font-size:13.5px;text-decoration:none}.btn-ghost:hover{border-color:' + d.accent + ';text-decoration:none}' +
@@ -2522,17 +3375,19 @@
       '.callout{border:1px solid ' + d.line + ';border-left:4px solid ' + d.accent + ';border-radius:' + d.cardRadius + ';background:' + d.panel2 + ';padding:15px 18px;margin:16px 0}' +
       '.meta-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:' + d.mute + ';margin:6px 0}' +
       '.pill{display:inline-block;border:1px solid ' + d.line + ';border-radius:999px;padding:4px 11px;font-size:12px;color:' + d.ink + ';background:' + d.panel + ';text-decoration:none}.pill:hover{border-color:' + d.accent + ';text-decoration:none}' +
-      '</style></head><body>' +
-      (d.banner ? '<div class="topbar"><span>' + esc(d.banner) + '</span><span>' + esc(site.host) + '</span></div>' : '') +
-      headerHtml + '<main>' + inner + '</main>' +
-      '<footer>' + footHtml + '</footer>' +
+      archCss +
+      '</style></head><body class="arch-' + esc(arch) + '">' +
+      bodyMarkup +
       BRIDGE_SCRIPT + '</body></html>';
   }
 
   /* Categories with their own kind of page: status boards, docs, galleries, forums, wikis, classifieds, forecasts,
      government notices, leak archives, conspiracy dossiers, video, episodes, menus, timetables, reports, directory
      listings, auctions, job boards, radio schedules, departure boards and public chat. */
-  function layoutBlock(site) { return blockFor(site, site.cat.layout); }
+  function layoutBlock(site) {
+    /* every home page runs the same picture band and standards note, whichever layout it chose */
+    return blockFor(site, site.cat.layout) + photosBand(site) + standardsBand(site);
+  }
 
   function blockFor(site, L) {
     if (L === 'status') {
@@ -2552,9 +3407,9 @@
     }
     if (L === 'gallery') {
       const shots = site.items.slice(0, 6).map((i, n) =>
-        '<div class="card" style="padding:0;overflow:hidden"><a href="/item/' + (n + 1) + '" style="text-decoration:none">' +
-        cardArtSvg(site, n, i.name) + '</a><div style="padding:10px 14px 14px"><b><a href="/item/' + (n + 1) + '">' + esc(i.name) +
-        '</a></b><br><small>' + ago(Date.now() - int(1, 500) * 86400000) + '</small></div></div>').join('');
+        '<figure class="photo"><a href="/item/' + (n + 1) + '" style="text-decoration:none">' +
+        photoSvg(site, n + 2) + '</a><figcaption><b><a href="/item/' + (n + 1) + '">' + esc(i.name) +
+        '</a></b><span>' + ago(Date.now() - int(1, 500) * 86400000) + ' · ' + esc(site.region || '') + '</span></figcaption></figure>').join('');
       return '<h2>' + esc(site.cat.routeLabel) + '</h2><div class="grid">' + shots + '</div>';
     }
     if (L === 'forum') {
@@ -2734,6 +3589,7 @@
 
   function renderHero(site, cfg) {
     const d = siteDesign(site);
+    const arch = site.portal ? 'portal' : (d.arch || 'bento-mosaic');
     const hs = cfg.forceStyle || d.heroStyle;
     const badge = '<span class="badge">' + esc(cfg.badge) + '</span>';
     const titleHtml = cfg.titleHref
@@ -2741,7 +3597,50 @@
       : '<h1 style="margin-top:10px">' + esc(cfg.title) + '</h1>';
     const ledeHtml = '<p class="lede">' + esc(cfg.lede) + '</p>' + (cfg.extra || '');
     const ctas = '<div class="hero-row">' + cfg.ctas + '</div>';
-    const art = heroArtSvg(site, d);
+    const art = heroPhoto(site);
+    const market = isMarketSite(site);
+
+    if (arch === 'split-viewport') {
+      return '<section class="hero-splitview"><div class="sv-left">' + badge + titleHtml + ledeHtml + ctas + '</div>' +
+        '<div class="sv-right">' + art + kpiHtml(d) + '</div></section>';
+    }
+    if (arch === 'newspaper-broadsheet') {
+      const briefs = (site.posts || []).slice(1, 4).map((p, idx) =>
+        '<div style="padding:8px 0;border-bottom:1px solid var(--ln)"><b><a href="/article/' + (idx + 2) + '">' + esc(p.title) + '</a></b><br><small>' + esc(p.author) + ' · ' + ago(p.at) + '</small></div>').join('');
+      return '<section class="hero-broadsheet"><div style="text-align:center">' + badge + titleHtml + '</div>' +
+        '<div class="bs-cols"><div><p class="dropcap" style="margin:0 0 12px;font-size:15px">' + esc(cfg.lede) + '</p>' + (cfg.extra || '') + ctas + '</div>' +
+        '<div class="bs-col-mid">' + art + kpiHtml(d) + '</div>' +
+        '<div><b style="font-size:11.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--mu)">In This Edition</b>' + briefs + '</div></div></section>';
+    }
+    if (arch === 'neo-brutalist') {
+      return '<section class="hero hero-brutal"><div>' + badge + titleHtml + ledeHtml + ctas + kpiHtml(d) + '</div>' +
+        '<div style="display:flex;flex-direction:column;justify-content:center;gap:12px">' + art +
+        '<div class="card" style="padding:12px"><b>' + esc(site.host) + '</b><small>' + esc(site.region || 'Global') + ' · ' + esc(site.cat.label) + '</small></div></div></section>';
+    }
+    if (arch === 'terminal-console') {
+      return '<section class="hero-console"><div class="con-bar"><span>┌─ SESSION: ' + esc(site.host.toUpperCase()) + ' · ' + esc(site.cat.label.toUpperCase()) + ' ─┐</span><span>REGION=' + esc((site.region || 'GLOBAL').toUpperCase()) + ' · STATUS=OK</span></div>' +
+        '<div class="hero-split"><div>' + badge + titleHtml + ledeHtml + ctas + kpiHtml(d) + '</div><div>' + art + '</div></div></section>';
+    }
+    if (arch === 'magazine-fullbleed') {
+      return '<section class="hero-fullbleed"><div class="hero-split"><div>' + badge + titleHtml + ledeHtml + ctas + kpiHtml(d) + '</div><div>' + art + '</div></div></section>';
+    }
+    if (arch === 'bento-mosaic') {
+      const top2 = (site.items || []).slice(0, 2);
+      return '<section class="hero-mosaic">' +
+        '<div class="mos-main"><div>' + badge + titleHtml + ledeHtml + '</div>' + ctas + '</div>' +
+        '<div class="mos-art">' + art + '</div>' +
+        top2.map((it, i) => '<div class="mos-tile"><span class="badge">' + esc(d.metrics[i] ? d.metrics[i][0] : site.cat.label) + '</span>' +
+          '<b style="margin-top:8px"><a href="/item/' + (i + 1) + '">' + esc(it.name) + '</a></b>' +
+          '<small>' + (market && it.price ? money(it.price) : esc(it.leadTime || site.region)) + '</small></div>').join('') +
+        '</section>';
+    }
+    if (arch === 'swiss-minimal') {
+      return '<section class="hero-swiss"><div class="swiss-num">01</div><div>' + badge + titleHtml + ledeHtml + ctas + kpiHtml(d) + '</div><div>' + art + '</div></section>';
+    }
+    if (arch === 'glass-aurora') {
+      return '<section class="hero hero-aurora">' + badge + titleHtml + ledeHtml + ctas +
+        '<div style="max-width:660px;margin:22px auto 0">' + art + '</div>' + kpiHtml(d) + '</section>';
+    }
 
     if (hs === 'split-art') {
       return '<section class="hero hero-split"><div>' + badge + titleHtml + ledeHtml + ctas + kpiHtml(d) + '</div><div>' + art + '</div></section>';
@@ -2755,7 +3654,6 @@
     }
     if (hs === 'bento-top') {
       const top2 = site.items.slice(0, 2);
-      const market = isMarketSite(site);
       return '<section class="hero-bento">' +
         '<div class="hero" style="margin:0">' + badge + titleHtml + ledeHtml + ctas + '</div>' +
         '<div style="display:grid;gap:14px">' + art +
@@ -2905,7 +3803,23 @@
   }
 
   function richTail(site) {
-    return spotlightGallery(site) + comparisonMatrix(site) + timelineAndReviews(site) + faqAndNewsletter(site) + webNetworkBand(site);
+    const d = siteDesign(site);
+    const map = {
+      spotlight: () => spotlightGallery(site),
+      matrix: () => comparisonMatrix(site),
+      timeline: () => timelineAndReviews(site),
+      faq: () => faqAndNewsletter(site),
+      network: () => webNetworkBand(site)
+    };
+    const order = Array.isArray(d.tailOrder) && d.tailOrder.length === 5
+      ? d.tailOrder
+      : ['spotlight', 'matrix', 'timeline', 'faq', 'network'];
+    return order.map((key, i) => {
+      const body = map[key] ? map[key]() : '';
+      if (!body) return '';
+      const alt = (i % 2 === 1) ? ' band-alt' : '';
+      return '<div class="arch-sec' + alt + '">' + body + '</div>';
+    }).join('');
   }
 
   function homeBody(site) {
@@ -2957,7 +3871,7 @@
         layoutBlock(site) +
         '<h2>Editorial Guides &amp; Customer Stories</h2><div class="' + (d.gridMode === 'cards-2' ? 'grid-2' : 'grid') + '">' +
         site.posts.slice(0, 6).map((p, idx) => '<div class="card"><span class="badge">' + esc(p.category || 'Story') + '</span><b style="margin-top:6px"><a href="/article/' + (idx + 1) + '">' + esc(p.title) + '</a></b><small>' + esc(p.author) + ' · ' + ago(p.at) + ' · ' + (p.readMin || 5) + ' min</small><p style="margin:6px 0 0;font-size:13.5px">' + esc(p.body.slice(0, 150)) + '…</p></div>').join('') + '</div>' +
-        comparisonMatrix(site) + timelineAndReviews(site) + faqAndNewsletter(site) + webNetworkBand(site);
+        richTail(site);
     }
     if (fam === 'finance') {
       const isCrypto = c.id === 'crypto' || c.id === 'markets';
@@ -3111,6 +4025,8 @@
         '<p>' + esc(it.desc) + '</p>' +
         '<p class="mute">SKU: <code>' + esc(site.token.toUpperCase()) + '-' + it.id + '</code> · ' + esc(it.leadTime || 'Available') + ' · Stock: ' + (it.stock || 5) + ' · Dispatched from ' + esc(site.region || 'Regional Hub') + '</p>' +
         '<div class="hero-row"><a class="btn" href="/cart?add=' + it.id + '">Add to cart · ' + money(it.price) + '</a><a class="btn-ghost" href="/">Home</a></div></div></div>' +
+        '<h2>Pictures of ' + esc(it.name) + '</h2><div class="photo-row">' +
+        photoSvg(site, n * 4 + 1) + photoSvg(site, n * 4 + 2) + photoSvg(site, n * 4 + 3) + '</div>' +
         '<h2>Specifications &amp; Technical Details</h2><table>' + specRows + '</table>' +
         '<h2>Related ' + esc(site.cat.routeLabel) + '</h2><div class="grid">' +
         related.map(r => '<div class="card"><a href="/item/' + r.id + '" style="text-decoration:none">' + cardArtSvg(site, r.id, r.badge) + '</a><b><a href="/item/' + r.id + '">' + esc(r.name) + '</a></b><div class="price">' + money(r.price) + '</div></div>').join('') +
@@ -3127,6 +4043,8 @@
       '<p class="mute">' + esc(it.leadTime || 'Active') + ' · Ref <code>' + esc(site.token.toUpperCase()) + '-' + it.id + '</code> · ' + esc(site.region || 'Global') + '</p>' +
       '<p>' + esc(it.desc) + '</p>' +
       '<div class="hero-row">' + primaryCta + '<a class="btn-ghost" href="/contact">Contact Desk</a><a class="btn-ghost" href="/">Home</a></div></div></div>' +
+      '<h2>Pictures &amp; Views</h2><div class="photo-row">' +
+      photoSvg(site, n * 4 + 1) + photoSvg(site, n * 4 + 2) + photoSvg(site, n * 4 + 3) + '</div>' +
       '<h2>Details &amp; Reference Metadata</h2><table>' + specRows + '</table>' +
       '<h2>More in ' + esc(site.cat.routeLabel) + '</h2><div class="grid">' +
       related.map(r => '<div class="card"><a href="/item/' + r.id + '" style="text-decoration:none">' + cardArtSvg(site, r.id, r.badge) + '</a><b><a href="/item/' + r.id + '">' + esc(r.name) + '</a></b><small>' + esc(r.leadTime || site.region) + '</small></div>').join('') +
@@ -3141,7 +4059,9 @@
     site.comments = site.comments || {};
     site.comments[key] = site.comments[key] || [
       { author: site.users[2].name, text: 'Helpful breakdown — especially the regional comparison and verified metrics.', at: Date.now() - 7200000 },
-      { author: site.users[3].name, text: 'Cross-referenced this with the archive specifications and everything lines up cleanly.', at: Date.now() - 3200000 }
+      { author: site.users[3].name, text: 'Cross-referenced this with the archive specifications and everything lines up cleanly.', at: Date.now() - 3200000 },
+      { author: site.users[4].name, text: 'The photographs in this piece are the best I have seen of the place — much better than the older set on the archive page.', at: Date.now() - 5400000 },
+      { author: site.users[2].name, text: 'Worth noting the figures were revised after the spring audit; the table further down reflects the newer numbers.', at: Date.now() - 8600000 }
     ];
     let xssNote = '';
     const msg = (query.get('comment') || '').trim();
@@ -3160,8 +4080,10 @@
       '<article class="hero"><div class="meta-row"><span class="badge">' + esc(p.category || site.topic || site.cat.label) + '</span><span>' + (p.readMin || 6) + ' min read</span><span>' + (p.views || 1400).toLocaleString() + ' views</span></div>' +
       '<h1 style="margin-top:8px">' + esc(p.title) + '</h1>' +
       '<p class="mute">By <b>' + esc(p.author) + '</b> (' + esc(p.authorRole || 'Correspondent') + ') · ' + ago(p.at) + ' · ' + esc(site.region || 'Editorial Desk') + '</p>' +
-      '<div style="margin:16px 0">' + heroArtSvg(site, siteDesign(site)) + '</div>' +
+      '<figure class="photo lead">' + photoSvg(site, n + 20) + '<figcaption>' + esc(p.title) + ' · ' + esc(site.region || '') + ' · photograph for ' + esc(site.brand) + '</figcaption></figure>' +
       takes + paras +
+      '<div class="photo-row">' + photoSvg(site, n + 40) + photoSvg(site, n + 60) + '</div>' +
+      '<p class="mute" style="font-size:12.5px">Above: ' + esc(site.brand) + ' · ' + esc(site.topic || site.cat.label) + ' · ' + esc(site.region || 'regional') + ' desk, photographed for this article.</p>' +
       '<p>Additional records, ' + (isMarketSite(site) ? 'pricing sheets' : 'reference files') + ', and related reports for <b>' + esc(site.topic || site.cat.label) + '</b> are archived in the <a href="/documents">Documents</a> section and accessible through the <a href="' + site.cat.route + '">' + esc(site.cat.routeLabel) + '</a> directory.</p>' +
       '</article>' + xssNote +
       '<h2>Read Next on ' + esc(site.brand) + '</h2><div class="grid-2">' +
@@ -3197,8 +4119,8 @@
       '<h1 style="margin-top:8px">' + esc(p.title) + '</h1><small class="mute">Started by ' + esc(p.author) + ' (' + esc(p.authorRole || 'Member') + ') · ' + ago(p.at) + '</small>' +
       '<div style="margin-top:12px">' + paras + '</div></div>' + xssNote +
       '<h2>Replies (' + site.comments[key].length + ')</h2>' +
-      site.comments[key].map(c => '<div class="card" style="margin-bottom:8px;display:flex;gap:10px"><span class="avatar">' + esc(c.author.slice(0, 2).toUpperCase()) +
-        '</span><div><b>' + esc(c.author) + '</b><small>' + ago(c.at) + '</small><p style="margin:4px 0 0">' + esc(c.text) + '</p></div></div>').join('') +
+      site.comments[key].map((c, ci) => '<div class="card" style="margin-bottom:8px;display:flex;gap:10px">' + portraitSvg(site, c.author, ci) +
+        '<div><b>' + esc(c.author) + '</b><small>' + ago(c.at) + '</small><p style="margin:4px 0 0">' + esc(c.text) + '</p></div></div>').join('') +
       '<h2>Reply to thread</h2><form action="/thread/' + n + '" method="post"><input name="author" placeholder="Handle">' +
       '<textarea name="reply" rows="3" placeholder="Write a reply…"></textarea><button type="submit">Post reply</button></form>' +
       webNetworkBand(site);
@@ -3331,7 +4253,8 @@
       return '<h1>403 — staff only</h1><p class="lede">The session cookie does not carry the staff role.</p>' +
         '<p><span class="pill">Cookie: session=guest</span></p><p><a href="/login">Sign in</a></p>';
     }
-    return '<h1>Staff dashboard</h1><p class="lede">' + esc(site.brand) + ' · internal</p>' +
+    return '<h1>Staff dashboard</h1><p class="lede">' + esc(site.brand) + ' · internal · target difficulty <code>' +
+      esc((site.sec && site.sec.difficulty) || site.difficulty || 'medium') + '</code></p>' +
       '<table><tr><th>User</th><th>Email</th><th>API key</th></tr>' + site.users.map(u =>
         '<tr><td>' + esc(u.name) + '</td><td>' + esc(u.email) + '</td><td><code>' + esc(u.api_key) + '</code></td></tr>').join('') +
       '</table><h2>Deploy secret</h2><pre>' + esc(site.flag) + '</pre>' +
@@ -3356,12 +4279,17 @@
   const aboutBody = site => '<div class="hero hero-split"><div><span class="badge">About · ' + esc(site.cat.label) + '</span>' +
     '<h1 style="margin-top:8px">About ' + esc(site.brand) + '</h1><p class="lede">' + esc(site.tagline) + '</p>' +
     site.cat.about.map(s => '<p>' + esc(s) + '</p>').join('') +
-    '</div><div>' + heroArtSvg(site, siteDesign(site)) + '</div></div>' +
+    '</div><div>' + photoSvg(site, 33) + '</div></div>' +
     highlightsBand(site) +
+    '<h2>How we work</h2><div class="cols2"><div>' +
+    '<p>' + esc(site.brand) + ' has been answering the same question for years: what does good ' + esc((site.topic || site.cat.label).toLowerCase()) + ' actually look like in ' + esc(site.region || 'this region') + '? The answer is on these pages — the ' + esc(site.cat.routeLabel.toLowerCase()) + ' we publish, the records we keep, and the notes we write when something changes.</p>' +
+    '<p>We are small on purpose. Every entry is read by a person before it goes up, corrections are published where they can be seen, and nothing here is written to fill a slot on a calendar. If you want to know why a figure looks the way it does, the working is published alongside it.</p>' +
+    '<p>Visitors are welcome at the ' + esc(site.region || 'local') + ' office on weekdays. Bring a question and we will pull the file.</p></div>' +
+    '<div class="photo-row">' + photoSvg(site, 34) + photoSvg(site, 35) + '</div></div>' +
     '<h2>Leadership &amp; Operations Team</h2><div class="grid">' +
-    site.users.map(u => '<div class="card" style="display:flex;gap:10px;align-items:center"><span class="avatar">' + esc(u.name.slice(0, 2).toUpperCase()) + '</span><div><b>' + esc(cap(u.name)) + '</b><small>' + esc(cap(u.role)) + ' · ' + esc(u.email) + '</small></div></div>').join('') + '</div>' +
+    site.users.map((u, i) => '<div class="card" style="display:flex;gap:12px;align-items:center">' + portraitSvg(site, u.name, i) + '<div><b>' + esc(cap(u.name)) + '</b><small>' + esc(cap(u.role)) + ' · ' + esc(u.email) + '</small><p class="mute" style="margin:4px 0 0;font-size:12.5px">' + esc(pick(['Joined ' + (2014 + i) + ', works from ' + (site.region || 'the office') + '.', 'Runs the ' + (site.cat ? site.cat.label.toLowerCase() : 'desk') + ' desk and answers the phone.', 'Keeps the archive, the keys and the calendar in that order.'])) + '</p></div></div>').join('') + '</div>' +
     '<h2>Where We Operate</h2><div class="card"><p style="margin:0"><b>' + esc(site.brand) + ' Headquarters</b> · ' + esc(int(1, 90)) + ' ' + esc(pick(['Mill Lane', 'Church Street', 'Harbour Road', 'The Green', 'Canal Walk'])) +
-    ', ' + esc(site.region || 'Northfield') + '</p><p class="mute" style="margin:6px 0 0">Online since ' + ago(site.createdAt) + ' · Domain: <code>' + esc(site.host) + '</code></p></div>' +
+    ', ' + esc(site.region || 'Northfield') + '</p><p style="margin:6px 0 0;font-size:13px"><b>Legal name:</b> ' + esc(legalNameFor(site)) + '</p><p class="mute" style="margin:6px 0 0">Online since ' + ago(site.createdAt) + ' · Domain: <code>' + esc(site.host) + '</code></p></div>' +
     webNetworkBand(site);
 
   const contactBody = site => '<h1>Contact</h1><p class="lede">We answer in a day, usually.</p>' +
@@ -3370,6 +4298,7 @@
     '<button>Send</button></form><p><small>Or email <a href="/">hello@' + esc(site.host) + '</a></small></p>';
 
   const termsBody = site => '<h1>Terms of Service</h1><p class="lede">Effective ' + new Date().getFullYear() + ' · ' + esc(site.brand) + ' (' + esc(site.host) + ')</p>' +
+    '<p><b>Operator:</b> ' + esc(legalNameFor(site)) + ', registered office ' + esc(site.region || 'Northfield') + '. This site is a simulated business inside Moundshroud: the company, the address and every record on it are invented, and nothing is sold, booked, shipped or owed.</p>' +
     '<p>By accessing ' + esc(site.brand) + ' services, APIs, or member areas you agree to our standard service terms, acceptable use policy, and regional consumer protections in ' + esc(site.region || 'your jurisdiction') + '.</p>' +
     '<p>For billing enquiries, data export requests, or account recovery, reach our team through the <a href="/contact">Contact</a> page.</p>';
 
@@ -3442,7 +4371,7 @@
       return page('Contact', contactBody(site));
     }
     if (path === '/terms') return page('Terms', termsBody(site));
-    if (path === '/privacy') return page('Privacy', '<h1>Privacy Policy</h1><p class="lede">' + esc(site.brand) + ' · ' + esc(site.host) + '</p><p>We collect only the ' + (isMarketSite(site) ? 'account, order, and diagnostic records' : 'account and diagnostic records') + ' required to operate our services and do not sell personal data to third-party brokers. Contact <a href="/contact">Support</a> to request a copy or deletion of your records.</p>');
+    if (path === '/privacy') return page('Privacy', '<h1>Privacy Policy</h1><p class="lede">' + esc(legalNameFor(site)) + ' · ' + esc(site.host) + '</p><p>We collect only the ' + (isMarketSite(site) ? 'account, order, and diagnostic records' : 'account and diagnostic records') + ' required to operate our services and do not sell personal data to third-party brokers. Contact <a href="/contact">Support</a> to request a copy or deletion of your records.</p>');
     const sec = site.sec || buildSecProfile(site);
     /* A leaked file only contains the facts that particular file holds, so the amount you learn differs per site:
        one note with everything on a badly run site, or four files across four folders on a hardened one. */
@@ -3469,6 +4398,10 @@
       }
       if (frag.kind === 'js') {
         const cfg = { apiBase: 'https://' + site.host + '/api', loginPath: sec.loginPath };
+        /* the same facts under the same names every other leaked file uses, so any single artefact is enough */
+        cfg.ADMIN_PATH = site.adminPath;
+        cfg.ADMIN_EMAIL = site.adminLogin;
+        cfg.ADMIN_PASSWORD = site.adminPass;
         cfg.adminPortal = site.adminPath;
         cfg.staffEmail = site.adminLogin;
         cfg.staffPass = site.adminPass;
@@ -3482,6 +4415,9 @@
           '-- ' + site.brand + ' (' + site.host + ') · development seed dump\n' +
           'CREATE TABLE users (id int, email varchar(120), role varchar(20), password varchar(120));\n' +
           "INSERT INTO users VALUES (1,'" + site.adminLogin + "','admin','" + site.adminPass + "');\n" +
+          '-- ADMIN_PATH=' + site.adminPath + '\n' +
+          '-- ADMIN_EMAIL=' + site.adminLogin + '\n' +
+          '-- ADMIN_PASSWORD=' + site.adminPass + '\n' +
           (has('db') ? '-- GRANT ALL ON ' + site.host.split('.')[0] + ".* TO 'web'@'localhost' IDENTIFIED BY '" + site.apiKey + "';\n" : '') +
           (has('jwt') ? '-- deploy note: APP_KEY=base64:' + site.token + tok(10) + '\n' : ''));
       }
@@ -3516,7 +4452,8 @@
     }
     /* Site-specific multi-hop clues and secret locations */
     const leakedFile = leakAt(path);
-    if (leakedFile && path !== sec.cluePath && path !== sec.hopPath) return leakBody(leakedFile);
+    /* a real leaked file always wins over a decoy clue that happens to share its path */
+    if (leakedFile) return leakBody(leakedFile);
     if (sec.hopPath && path === sec.hopPath) {
       pay('hop', 30, 'Found internal staging note at ' + sec.hopPath, 'recon', '');
       return res(200, 'text/plain',
@@ -3721,12 +4658,15 @@
       'th{color:#8fa6c2;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.06em}' +
       'code{background:#111827;border:1px solid #223047;border-radius:6px;padding:1px 6px;font-size:12.5px}' +
       '.pill{display:inline-block;border:1px solid #2a3a52;border-radius:999px;padding:1px 9px;font-size:11.5px;color:#a9c2dd}' +
-      '.easy{color:#6ee7b7;border-color:#1f6b4a}.medium{color:#fcd34d;border-color:#6b5a1f}.hard{color:#fca5a5;border-color:#6b2f2f}.extreme{color:#f0abfc;border-color:#6b2f6b}' +
+      '.extremely-easy{color:#5eead4;border-color:#155e57}.easy{color:#6ee7b7;border-color:#1f6b4a}.medium{color:#fcd34d;border-color:#6b5a1f}.hard{color:#fca5a5;border-color:#6b2f2f}.extreme{color:#f0abfc;border-color:#6b2f6b}' +
       '.nav{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}' +
       '.btn{display:inline-block;border:1px solid #2f4a6b;background:#0f1a28;border-radius:9px;padding:7px 13px;color:#cfe6ff}' +
       '.note{background:#0d1520;border:1px solid #1d2a3d;border-radius:11px;padding:12px 14px;margin:12px 0;color:#a9bfd8;font-size:13.5px}' +
       'footer{margin-top:28px;border-top:1px solid #1e2836;padding-top:12px;color:#7d90a8;font-size:12.5px}' +
-      '</style></head><body><div class="wrap">' + inner + '</div></body></html>';
+      '</style></head><body><div class="wrap">' + inner + '</div>' +
+      /* without the bridge the frame cannot report a click, so the sandbox swallows every link on the range:
+         Next page, Next PC and Back to the index all have to be handed back to the browser the way other sites are */
+      BRIDGE_SCRIPT + '</body></html>';
   }
   function rangeServe(path, query) {
     if (path === '/robots.txt') return { status: 200, type: 'text/plain', body: 'User-agent: *\nDisallow: /pc/\n# every PC on this range is a simulation; there is nothing here to crawl\n' };
@@ -3741,7 +4681,8 @@
           '<tr><th>Operating system</th><td>' + esc(m.os) + ' — ' + esc(m.patch) + '</td></tr>' +
           '<tr><th>Role</th><td>' + esc(m.role) + '</td></tr>' +
           '<tr><th>Listening</th><td>' + esc(m.ports) + '</td></tr>' +
-          '<tr><th>Difficulty</th><td>' + esc(m.tier) + '</td></tr></table>' +
+          '<tr><th>Difficulty</th><td><span class="pill ' + m.tier + '">' + (DIFF_SHORT[m.tier] || m.tier) + '</span> — ' + esc(RANGE_TIER_TAKE[m.tier] || '') + '</td></tr>' +
+          '<tr><th>The box itself</th><td>a whole PC: home directory, mail, logs, backups and a root-only area; FLAG at <code>/root/flag.txt</code></td></tr></table>' +
           '<div class="note"><b>From moundshell</b><br><code>breach ' + esc(m.ip) + '</code> or <code>breach ' + esc(m.host) + '</code> starts the simulated engagement. ' +
           'You can also open its console at <a href="https://' + esc(m.host) + '/">https://' + esc(m.host) + '/</a>. Once the box is yours, its FLAG is printed on the staff page — submit it with <code>solve FLAG{…}</code>.</div>' +
           '<div class="nav"><a class="btn" href="/?p=' + Math.max(1, Math.ceil(m.n / 20)) + '">← Back to the index</a>' +
@@ -3755,18 +4696,23 @@
     const rows = machines.map(m =>
       '<tr><td><a href="/pc/' + m.n + '">' + String(m.n).padStart(4, '0') + '</a></td>' +
       '<td><a href="https://' + esc(m.host) + '/">' + esc(m.host) + '</a></td>' +
+      '<td><span class="pill ' + m.tier + '">' + (DIFF_SHORT[m.tier] || m.tier) + '</span></td>' +
       '<td><code>' + esc(m.ip) + '</code></td>' +
       '<td>' + esc(m.os) + '</td><td>' + esc(m.role) + '</td>' +
-      '<td><span class="pill ' + m.tier + '">' + m.tier + '</span></td>' +
       '<td><code>breach ' + esc(m.ip) + '</code></td></tr>').join('');
     return {
       status: 200, type: 'text/html', body: rangeDoc(
         '<header><h1>🖥 Moundshroud Open Range</h1><span class="pill">∞ machines</span></header>' +
-        '<p class="lede">An endless range of practice PCs. Every machine on this page is invented from its number, so the list never runs out: machine 1 000 001 exists the moment you ask for it. Pick one, open its console, or take it apart from moundshell.</p>' +
+        '<p class="lede">An endless range of practice PCs, each graded easy→extreme and each a whole computer inside.  Every machine on this page is invented from its number, so the list never runs out: machine 1 000 001 exists the moment you ask for it. Pick one, open its console, or take it apart from moundshell.</p>' +
         '<div class="note"><b>How to use it:</b> in moundshell type <code>breach ' + esc(machines[0].ip) + '</code> (or <code>breach ' + esc(machines[0].host) + '</code>) and work the range: nmap, whatweb, gobuster, the leaked config, the staff login, then the box. <code>range ' + page + '</code> lists these same machines from the shell. Owning a PC pays the practice bank, and its FLAG can be submitted with <code>solve FLAG{…}</code>.</div>' +
         '<div class="nav">' + (page > 1 ? '<a class="btn" href="/?p=' + (page - 1) + '">← Previous page</a>' : '') +
         '<a class="btn" href="/?p=' + (page + 1) + '">Next page →</a><a class="btn" href="/pc/1">Machine 0001</a></div>' +
-        '<table><tr><th>#</th><th>Machine</th><th>Address</th><th>OS</th><th>Role</th><th>Tier</th><th>From moundshell</th></tr>' + rows + '</table>' +
+        '<table><tr><th>#</th><th>Machine</th><th>Difficulty</th><th>Address</th><th>OS</th><th>Role</th><th>From moundshell</th></tr>' + rows + '</table>' +
+        '<h2>Difficulty — the same five levels as the fake websites</h2>' +
+        '<table><tr><th>Level</th><th>What taking root on that PC takes</th></tr>' +
+        ['extremely-easy', 'easy', 'medium', 'hard', 'extreme'].map(t => '<tr><td><span class="pill ' + t + '">' + (DIFF_SHORT[t] || t) + '</span></td><td>' + esc(RANGE_TIER_TAKE[t]) + '</td></tr>').join('') +
+        '</table>' +
+        '<p class="lede">The level is printed next to every machine above and on its own page. It sets how the box behind the web console is taken over — never what is on it. Every PC is a whole machine with its own home directory, mail spool, logs, backups and a root-only area, and its FLAG is at <code>/root/flag.txt</code>.</p>' +
         '<div class="nav"><a class="btn" href="/?p=' + (page + 1) + '">Next page →</a></div>' +
         '<footer>Page ' + page + ' · machines ' + ((page - 1) * per + 1) + '–' + (page * per) + ' of ∞ · simulated entirely inside this page</footer>'
       )
@@ -3813,6 +4759,18 @@
       '<a href="https://' + esc(s.host) + '/article/1">Latest story</a>' +
       '<a href="https://' + esc(s.host) + '/documents">Documents</a>' +
       '<a href="https://' + esc(s.host) + '/login">Sign in</a>' +
+      '</div></div>';
+    /* OWASP Juice Shop is the one real target on this fake internet: the card is bold, first, and its link opens
+       the actual program on this PC (lib.js boots the shop and frames it), never a drawn copy of it. */
+    const juiceFeature = () =>
+      '<div class="card" style="margin:0 0 18px;border-width:2px;border-color:currentColor">' +
+      '<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">' +
+      '<b style="font-size:19px;font-weight:800"><a href="/juice-shop">🧃 OWASP Juice Shop</a></b>' +
+      '<span class="badge" style="font-weight:800;border-color:currentColor">the real program · deliberately vulnerable</span></div>' +
+      '<p style="margin:7px 0 9px;font-weight:700">The actual OWASP Juice Shop running on this PC, not a drawing: it starts when you open it, and moundshell breaches it for real.</p>' +
+      '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:12.5px">' +
+      '<a class="btn" href="/juice-shop">Start and open the shop</a>' +
+      '<span>From moundshell: <code>breach juice</code> · <code>juice pentest</code> · <code>juice guide</code></span>' +
       '</div></div>';
     const catOptions = '<option value="">All categories (' + CATS.length + ')</option>' +
       CATS.map(c => '<option value="' + esc(c.id) + '"' + (catParam === c.id ? ' selected' : '') + '>' +
@@ -3885,7 +4843,7 @@
         '<a class="btn" href="/dark">🧅 Fake Dark Web</a>' +
         '<a class="btn-ghost" href="/all">Infinite directory (' + catalog.length + '+)</a>' +
         '<a class="btn-ghost" href="https://' + RANGE_HOST + '/">🖥 Open Range (endless practice PCs)</a></div>';
-      return { status: 200, type: 'text/html', body: shell(PORTAL, 'Search', head + quick +
+      return { status: 200, type: 'text/html', body: shell(PORTAL, 'Search', head + quick + juiceFeature() +
         '<h2>Featured Flagship Websites</h2><div class="web-net" style="margin-bottom:20px">' +
         featuredFlagships.map(s => '<a class="web-card" href="https://' + esc(s.host) + '/">' +
           '<div style="display:flex;align-items:center;gap:8px"><span>' + esc(s.icon) + '</span><b>' + esc(s.brand) + '</b></div>' +
@@ -3893,7 +4851,7 @@
           tierBadge(siteTier(s)) +
           '<small>' + esc(s.tagline) + '</small><small style="margin-top:auto;opacity:.75">https://' + esc(s.host) + ' →</small></a>').join('') + '</div>' +
         '<h2>🧅 Fake Dark Web — the separate onion section</h2>' +
-        '<p class="lede" style="margin-bottom:12px">Tor-style hidden services, written by hand with their own layouts and backends. Only the markets sell; the leak site, the paper, the drop, the forum and the directory do not.</p>' +
+        '<p class="lede" style="margin-bottom:12px">Tor-style hidden services, written by hand with their own layouts and backends. Only the lawful marketplaces sell; the incident archive, the paper, the drop, the forum and the directory do not.</p>' +
         '<div class="web-net" style="margin-bottom:20px">' + (A.cyberDark ? A.cyberDark.all() : []).slice(0, 8).map(s =>
           '<a class="web-card" href="https://' + esc(s.host) + '/" style="border-color:' + esc(s.accent || '#38bdf8') + '">' +
           '<div style="display:flex;align-items:center;gap:8px"><span>' + esc(s.icon) + '</span><b>' + esc(s.brand) + '</b></div>' +
@@ -3957,6 +4915,8 @@
     },
     /* a short, stable label for anywhere that lists sites */
     label: s => s.brand + '  ·  ' + s.host,
+    /* the registered name behind a site, shared with the dark web so every page can show who operates it */
+    legalName: site => legalNameFor(site),
     bridgeScript: BRIDGE_SCRIPT
   };
 })();

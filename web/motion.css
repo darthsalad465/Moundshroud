@@ -34,10 +34,10 @@
 #loadbar.done { opacity: 0; transition: opacity 260ms ease-out, transform 180ms var(--ease-out); }
 
 /* ---------- the app bar and tab bar: crisper edges, calmer hover ---------- */
-header { box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent), 0 8px 24px color-mix(in srgb, var(--bg) 30%, transparent); transition: box-shadow var(--t-mid) var(--ease-out); }
+:where(body, #oswin) > header { box-shadow: 0 1px 0 color-mix(in srgb, var(--line) 70%, transparent), 0 8px 24px color-mix(in srgb, var(--bg) 30%, transparent); transition: box-shadow var(--t-mid) var(--ease-out); }
 /* once the page has scrolled, the bar sits visibly above the content instead of floating flat */
-body.scrolled header { box-shadow: 0 1px 0 var(--line), 0 12px 32px color-mix(in srgb, var(--bg) 62%, transparent); }
-nav button { position: relative; }
+:is(body.scrolled > header, body.scrolled #oswin > header) { box-shadow: 0 1px 0 var(--line), 0 12px 32px color-mix(in srgb, var(--bg) 62%, transparent); }
+nav:where(#nav) button { position: relative; }
 @media (hover: hover) {
   .card, .hit, .tile, .bk, .stat { will-change: auto; }
   .card:hover, .hit:hover, .tile:hover, .bk:hover { transform: translateY(-2px); box-shadow: var(--elv2); }
@@ -49,7 +49,7 @@ nav button { position: relative; }
 /* ---------- keyboard focus: always visible, never ugly ---------- */
 :focus-visible { outline: 2px solid color-mix(in srgb, var(--acc) 80%, transparent); outline-offset: 2px; border-radius: 8px; }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 1px; }
-.ib:focus-visible, .pri:focus-visible, .chip:focus-visible, nav button:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 22%, transparent); }
+.ib:focus-visible, .pri:focus-visible, .chip:focus-visible, nav:where(#nav) button:focus-visible { box-shadow: 0 0 0 4px color-mix(in srgb, var(--acc) 22%, transparent); }
 ::selection { background: color-mix(in srgb, var(--acc) 38%, transparent); color: var(--text); }
 
 /* ---------- skeletons: a page that is still fetching should look like it is filling in, not empty ---------- */
@@ -85,7 +85,7 @@ input[type=range]:hover::-webkit-slider-thumb, input[type=range]:focus-visible::
 
 /* ---------- notifications: a quiet stack at the bottom. The thin bar along the bottom edge shows how long the
    message has left before it slides away, so nothing ever just vanishes on you. ---------- */
-#nts { position: fixed; left: 50%; bottom: calc(22px + var(--nts-lift, 0px)); transform: translateX(-50%); z-index: 5000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; max-width: min(560px, 92vw); }
+#nts { position: fixed; left: 50%; bottom: calc(22px + var(--nts-lift, 0px)); transform: translateX(-50%); z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; max-width: min(560px, 92vw); }
 .nt { position: relative; display: flex; gap: 10px; align-items: center; pointer-events: auto; cursor: pointer; padding: 9px 12px 10px; border-radius: 14px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(14px) saturate(1.3); color: var(--text); box-shadow: var(--elv2); font-size: 13.5px; line-height: 1.35; overflow: hidden; max-width: 100%; animation: ntIn 260ms var(--ease-spring) both; }
 .nt.gone { animation: ntOut 200ms var(--ease-out) both; }
 @keyframes ntIn { from { opacity: 0; transform: translateY(14px) scale(.96) } to { opacity: 1; transform: none } }

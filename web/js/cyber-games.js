@@ -1536,7 +1536,14 @@
         $('ti').focus();
       }
     };
+    const cgTC = window.TerminalComplete ? window.TerminalComplete.attach($('ti'), () => ({
+      shell: 'bash',
+      commands: () => Object.keys(cmds),
+      tree: () => ({ tree, cwd: cwd.slice(), home: homeParts() }),
+      env: () => activeObj().env || { USER: 'you', HOME: '/home/you', SHELL: '/bin/bash', PATH: '/usr/local/bin:/usr/bin:/bin', HOSTNAME: activeObj().host || 'moundshroud' }
+    })) : null;
     $('ti').onkeydown = e => {
+      if (cgTC && cgTC.handleKey(e)) return;
       if (e.key === 'Tab') { e.preventDefault(); autocomplete(); return; }
       if (e.ctrlKey && (e.key === 'l' || e.key === 'L')) { e.preventDefault(); $('to').innerHTML = ''; return; }
       if (e.ctrlKey && (e.key === 'c' || e.key === 'C')) {

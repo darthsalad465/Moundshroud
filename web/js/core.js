@@ -23,6 +23,26 @@ A.api = async (path, body) => {
    A.notify(kind, message, ms) is for when the kind matters (info, ok, warn, err): it picks the colour, the
    icon and how long to stay. Hovering holds one still, clicking dismisses it, and only the newest four are kept. */
 let nthost = null;
+/* A pop-up only paints while it sits inside the subtree that is full screen: a fixed element left in <body> is not
+   drawn at all once something else owns the screen. So the notification stack, and anything else the app raises on
+   top, is mounted into document.fullscreenElement while something is full screen and moved back afterwards. That is
+   how a message still reaches you from a full-screen terminal, the Cyber Desktop or a game. */
+A.topHost = () => {
+  const fs = typeof document !== 'undefined' ? document.fullscreenElement : null;
+  return fs && fs.appendChild && !/^(?:IFRAME|VIDEO|CANVAS|IMG|EMBED|OBJECT)$/.test(fs.tagName || '') ? fs : document.body;
+};
+A.topMount = el => {
+  if (!el) return el;
+  const host = A.topHost();
+  if (el.parentNode !== host || host.lastElementChild !== el) host.appendChild(el);
+  return el;
+};
+let ntsWatch = false;
+const watchNts = () => {
+  if (ntsWatch || typeof document === 'undefined') return;
+  ntsWatch = true;
+  document.addEventListener('fullscreenchange', () => { if (nthost) A.topMount(nthost); });
+};
 const KIND = { info: 'i', ok: '✓', warn: '!', err: '✕' };
 const guessKind = m => {
   const s = String(m == null ? '' : m).trim();
@@ -32,7 +52,8 @@ const guessKind = m => {
 };
 A.notify = (kind, m, ms) => {
   const k = KIND[kind] ? kind : 'info';
-  if (!nthost) { nthost = document.createElement('div'); nthost.id = 'nts'; nthost.setAttribute('aria-live', 'polite'); document.body.appendChild(nthost); }
+  if (!nthost) { nthost = document.createElement('div'); nthost.id = 'nts'; nthost.setAttribute('aria-live', 'polite'); }
+  watchNts(); A.topMount(nthost);
   const el = document.createElement('div');
   el.className = 'nt nt-' + k;
   el.innerHTML = '<span class="nti"></span><span class="ntm"></span><button class="ntx" type="button" aria-label="Dismiss">&times;</button><i class="ntp"></i>';

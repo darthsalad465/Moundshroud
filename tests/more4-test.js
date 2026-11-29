@@ -21,8 +21,19 @@ module.exports = async ok => {
   const a = Y.args('dQw4w9WgXcQ', 'split', 'C:/x', 'C:/ff.exe');
   ok('downloads: yt-dlp gets only a YouTube address built from a video id, after --', a[a.length - 2] === '--' && a[a.length - 1] === 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' && a.includes('--ignore-config') && a.includes('--no-playlist'));
   ok('downloads: the four choices are whole, picture and sound apart, sound only and picture only', Y.FORMATS.both.f.includes('+') && Y.FORMATS.split.f.includes(',') && Y.FORMATS.audio.extra.includes('mp3') && !Y.FORMATS.video.f.includes('ba'));
-  ok('downloads: anything but an 11-character video id is refused', !!Y.start({ vid: 'https://evil.example/x' }).error && !!Y.start({ vid: '--exec=calc' }).error);
+  const net = require('../lib/net.js'), on = net.on;
+  try {
+    net.on = () => true;
+    ok('downloads: invalid IDs are rejected before the downloader is started',
+      Y.start({ vid: 'https://invalid.example/x' }).error === 'That is not a YouTube video.' &&
+      Y.start({ vid: '--not-an-id!' }).error === 'That is not a YouTube video.');
+  } finally {
+    net.on = on;
+  }
   ok('downloads: files are only played or deleted inside the downloads folder', Y.inHome(path.join(Y.HOME, 'a', 'b.mp4')) && !Y.inHome(path.join(Y.HOME, '..', 'secret.txt')) && !Y.inHome('C:/Windows/win.ini'));
   ok('downloads: changes need POST', /req\.method === 'POST' && \/\^\\\/api\\\/tv\\\/dl\\\/\(start\|cancel\|folder\|move\|rename\|remove\)\$\//.test(rd('server.js')));
-  ok('logo: Today shows a large copy of the logo', /td-logobox/.test(rd('web/js/today.js')) && /:not\(\.td-logobox\)/.test(rd('web/shroud.css')));
+  const today = rd('web/js/today.js');
+  ok('today: the welcome area has a greeting and a labeled ask form',
+    /class="td-welcome"/.test(today) && /<h1>\$\{greet\(\)\}/.test(today) &&
+    /class="td-ask"/.test(today) && /<label[^>]*for="tdq"/.test(today));
 };

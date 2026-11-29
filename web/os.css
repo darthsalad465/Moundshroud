@@ -6,7 +6,7 @@
 html.os{--os-wall:linear-gradient(160deg,#0b1220,#0e1726 55%,#070b12)}
 html.os body{display:block!important;padding:0!important;gap:0;overflow:hidden;background:var(--os-wall,#0b1220)!important;background-color:#0b1220!important;background-attachment:fixed!important}
 /* hide the page's own top nav, but never navs inside an app surface such as the Cyber Desktop dock or menus */
-html.os nav:not(.cd-shell nav,.cd-shell nav *,.tpg-manual nav,.tpg-manual nav *){display:none!important}
+html.os #nav{display:none!important}
 html.os #shfold{display:none!important}
 html.os .shs{display:none!important}
 
@@ -16,6 +16,13 @@ html.os{--os-bar-h:60px;--os-accent:#8b7cff;--os-icon:44px;--os-cellw:92px;--os-
 /* a maximised window is the whole screen, taskbar included, the way a full-screen app covers the panel */
 #oswin.maxed{border:0;border-radius:0;box-shadow:none;transition:none}
 #oswin.drag{transition:none}
+/* ---------- what the app opens has to come out over the window ---------- */
+/* Dialogs, Settings, the command palette, right-click menus, the VM overlay, the photo viewer and the book
+   readers are all attached to <body> at 60-3900, so with the window at 7200 they opened underneath it: the panel
+   was there in the page, but nothing of it showed and its buttons did nothing, which reads as a dead button.
+   They now layer above the window and the taskbar; the Start menu (8100), the lock screen (9000) and
+   full-screen modals (9500) still stay above them. */
+html.os :is(#ov, #setx, #cmdx, #ctxm, #vm, .ph-view, .olfull, .gbk, .sb-reader) { z-index: 7400 !important; }
 html.os-motion-off #oswin{transition:none}
 #oswin.drag{transition:none;box-shadow:0 40px 110px rgba(0,0,0,.7)}
 #oswin > header{flex:none;height:48px;padding:0 8px 0 12px!important;gap:7px;border:0!important;border-bottom:1px solid rgba(255,255,255,.1)!important;border-radius:0!important;background:rgba(18,22,34,.95)!important;backdrop-filter:blur(22px) saturate(1.2);box-shadow:none!important;cursor:default}

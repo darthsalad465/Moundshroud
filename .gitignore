@@ -95,3 +95,15 @@ id_ed25519*
 /data/globe-tiles/
 /data/globe-packs/
 /data/offline-adapters.json
+
+# Deep Eye (real): its own Python environment, logs and the reports it writes
+tools/deep-eye/.venv/
+tools/deep-eye/__pycache__/
+tools/deep-eye/reports/
+tools/deep-eye/config/config.yaml
+tools/deep-eye/config/moundshroud-run.yaml
+tools/deep-eye/.pip-install.log
+/data/deepeye/
+
+# The toolbox (Prepare > Stock up): programs the user downloads, not part of the app
+/nomad/toolbox/

@@ -278,11 +278,8 @@
   function setTurbo(on) {
     turbo = !!on;
     setS('ow_turbo', turbo ? '1' : '0');
-    if (turbo) {
-      const tk = document.getElementById('think'), stk = document.getElementById('showthink');
-      if (tk && tk.checked) { tk.checked = false; setS('think', '0'); }
-      if (stk && stk.checked) { stk.checked = false; setS('showthink', '0'); }
-    }
+    /* Turbo asks for short, direct answers on its own requests; it never reaches into the user's Think harder and Show
+       thinking boxes, because unticking them behind their back is exactly how the reasoning stopped being shown. */
     syncUiState();
     return turbo;
   }

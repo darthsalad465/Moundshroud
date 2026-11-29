@@ -6,7 +6,7 @@
   A.scanner = {
     render(root) {
       let png = null, stream = null, lastQr = null;
-      root.innerHTML = '<div class="scroll pad" style="flex:1"><div style="max-width:820px;margin:0 auto"><h2 style="margin:0 0 4px">📷 Scanner</h2><div class="small mute" style="margin-bottom:10px">Turn a photo, screenshot, QR code, or scanned page into text. Uses Windows OCR and offline QR decoding (jsQR). Everything stays on this PC.</div>' +
+      root.innerHTML = '<div class="scroll pad" style="flex:1"><div style="max-width:min(1180px,100%);width:100%;margin:0 auto"><h2 style="margin:0 0 4px">📷 Scanner</h2><div class="small mute" style="margin-bottom:10px">Turn a photo, screenshot, QR code, or scanned page into text. Uses Windows OCR and offline QR decoding (jsQR). Everything stays on this PC.</div>' +
         '<div id="scdrop" style="border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;cursor:pointer">Drop an image here, paste one (Ctrl+V), or <b>choose a file</b><input type="file" id="scfile" accept="image/*" style="display:none"></div>' +
         '<div class="row" style="gap:8px;margin:8px 0;flex-wrap:wrap"><button class="ib" id="sccam">📷 Use the camera</button><button class="ib" id="scsnap" style="display:none">📸 Take photo</button><button class="pri" id="scread" disabled>🔍 Read the text</button><button class="ib" id="scqr" disabled>📱 Read QR code</button></div>' +
         '<video id="scvid" autoplay playsinline muted style="display:none;max-width:100%;border-radius:10px"></video><img id="scimg" style="display:none;max-width:100%;max-height:300px;border-radius:10px;border:1px solid var(--line)">' +

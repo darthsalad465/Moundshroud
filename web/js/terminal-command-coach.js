@@ -4,6 +4,7 @@
   const fileCommands = new Set(['cd', 'ls', 'cat', 'head', 'tail', 'find', 'grep', 'stat', 'chmod', 'sort', 'wc', 'touch', 'mkdir', 'cp', 'mv', 'rm', 'tee', 'base64', 'xxd']);
   const safeTopics = {
     bash: [...fileCommands, 'pwd', 'printf', 'echo', 'sed', 'awk', 'cut', 'tr', 'uniq', 'test', 'set', 'diff', 'jq', 'file', 'tree', 'sha256sum'],
+    zsh: [...fileCommands, 'pwd', 'printf', 'print', 'echo', 'sed', 'awk', 'cut', 'tr', 'uniq', 'test', 'set', 'setopt', 'unsetopt', 'whence', 'brew', 'sw_vers', 'pbcopy', 'pbpaste', 'mdfind', 'mdls', 'defaults', 'launchctl', 'diskutil', 'sysctl', 'shasum', 'md5', 'open', 'diff', 'jq', 'file', 'tree'],
     powershell: ['Get-ChildItem', 'Set-Location', 'Get-Location', 'Get-Content', 'Select-String', 'Select-Object', 'Where-Object', 'Sort-Object', 'Measure-Object', 'Test-Path', 'Get-FileHash'],
     cmd: ['dir', 'cd', 'type', 'find', 'findstr', 'sort', 'copy', 'mkdir'],
     python: ['print', 'len', 'range', 'sum', 'sorted', 'int', 'enumerate', 'zip'],
@@ -14,9 +15,9 @@
     network: ['dig', 'ping'],
     crypto: ['base64', 'base64url', 'base32', 'hex', 'rot13', 'url', 'entropy']
   };
-  const cli = new Set(['bash', 'powershell', 'cmd', 'network', 'crypto', 'git', 'docker']);
+  const cli = new Set(['bash', 'zsh', 'powershell', 'cmd', 'network', 'crypto', 'git', 'docker']);
   const locations = {
-    bash: ['pwd', 'ls -la'], powershell: ['Get-Location', 'Get-ChildItem -Force'], cmd: ['cd', 'dir /a']
+    bash: ['pwd', 'ls -la'], zsh: ['pwd', 'ls -la'], powershell: ['Get-Location', 'Get-ChildItem -Force'], cmd: ['cd', 'dir /a']
   };
   const aliases = { 'select-string': 'Select-String', sls: 'Select-String', gci: 'Get-ChildItem', gc: 'Get-Content' };
   const unsafeTopic = /\b(?:nmap|masscan|hping3|hydra|john|hashcat|msfconsole|metasploit|gobuster|ffuf|nikto|sqlmap|aircrack|smbclient|rpcclient|snmpwalk|ldapsearch|enum4linux|netcat|ncat|nc|ssh|socat)\b/i;
@@ -25,7 +26,7 @@
 
   function topicFor(shell, line) {
     const name = head(line);
-    if (shell === 'bash' && fileCommands.has(name) && !line.trim().startsWith(name)) return '';
+    if ((shell === 'bash' || shell === 'zsh') && fileCommands.has(name) && !line.trim().startsWith(name)) return '';
     if (shell === 'powershell') {
       if (name === 'ls' || name === 'dir') return 'Get-ChildItem';
       if (name === 'cat' || name === 'type') return 'Get-Content';

@@ -18,6 +18,8 @@
     hash(libName(book)).toString(16).padStart(8, '0').slice(0, 6) + '}';
   const SITE_PAY = { 'extremely-easy': 70, easy: 90, medium: 140, hard: 200, extreme: 280 };
   const sitePay = site => SITE_PAY[String((site && site.difficulty) || '').toLowerCase()] || 120;
+  const PC_PAY = { 'extremely-easy': 60, easy: 100, medium: 150, hard: 220, extreme: 300 };
+  const pcPay = pc => PC_PAY[String((pc && pc.tier) || '').toLowerCase()] || 150;
   const LIB_PAY = 60;
   const wall = raw => String(raw == null ? '' : raw).trim()
     .replace(/^[\s`"'“”‘’]+/, '').replace(/[\s`"'“”‘’]+$/, '');
@@ -66,6 +68,16 @@
     const sites = w && w.all ? w.all() : [];
     const site = sites.find(s => String(s.flag || '').toUpperCase() === upper);
     if (site) return pay('flag:site:' + site.host, sitePay(site), 'Site flag: ' + site.brand + ' · ' + site.host, 'site');
+    /* a leaked user's PC: FLAG{pc_<a>_<b>_<c>_<d>_<token>} names the machine, so the same flag is checked against
+       that machine's own record and its difficulty sets the payout */
+    const pcHit = /^FLAG\{PC_(\d{1,3})_(\d{1,3})_(\d{1,3})_(\d{1,3})_([A-Z0-9]+)\}$/.exec(upper);
+    if (pcHit) {
+      const P = (typeof A !== 'undefined' && A.cyberPcs) || null;
+      const pc = P && P.find([pcHit[1], pcHit[2], pcHit[3], pcHit[4]].join('.'));
+      if (pc && String(pc.flag || '').toUpperCase() === upper) {
+        return pay('flag:pc:' + pc.ip, pcPay(pc), 'PC flag: ' + pc.hostname + ' · ' + pc.ip + ' (' + pc.tier + ')', 'pc');
+      }
+    }
     const list = await books();
     const book = list.find(x => libFlag(x).toUpperCase() === upper);
     if (book) return pay('flag:library:' + libName(book), LIB_PAY, 'Library flag: ' + (book.title || libName(book)), 'library');
@@ -93,6 +105,8 @@
       '                 `browser` lists every library too.',
       '    Open Range   https://range.moundshroud.lab is an endless index of practice PCs; `range` lists them and',
       '                 `breach <ip>` starts the engagement. Each PC prints its FLAG on its own staff page.',
+      '    Leaked PCs   every website dump carries its users\' IPs. `nmap <ip>` shows that PC\'s tier, its leaked',
+      '                 password opens `ssh user@<ip>`, and its FLAG sits at /root/flag.txt (home on the softest tier).',
       '',
       '  PROGRESS',
       '    Websites     ' + siteCount + ' of ' + sites.length + ' submitted',

@@ -2,7 +2,7 @@
 (() => {
   const TP = window.TerminalPlayground;
   const factories = {
-    bash: TP.makeBash, powershell: TP.makePowershell, cmd: TP.makeCmd, python: TP.makePython,
+    bash: TP.makeBash, powershell: TP.makePowershell, cmd: TP.makeCmd, zsh: TP.makeZsh, python: TP.makePython,
     node: TP.makeNode, sql: TP.makeSql, git: TP.makeGit, docker: TP.makeDocker,
     network: TP.makeNetwork, crypto: TP.makeCrypto
   };
@@ -34,15 +34,17 @@
       title, task, hint, answer: String(answer), setup, options, ticket
     });
 
-    if (['bash', 'powershell', 'cmd'].includes(id)) {
+    if (['bash', 'powershell', 'cmd', 'zsh'].includes(id)) {
       const file = 'readings.csv';
       const setup = {
         bash: [`printf '${data.join('\\n')}\\n' > ${file}`],
+        zsh: [`printf '${data.join('\\n')}\\n' > ${file}`],
         powershell: data.map((row, i) => (i ? 'Add-Content ' : 'Set-Content ') + file + ' ' + row),
         cmd: data.map((row, i) => 'echo ' + row + ' ' + (i ? '>> ' : '> ') + file)
       }[id];
       const hint = {
         bash: [`grep '${target},' ${file}`, `cat ${file}`, `cut -d, -f2 ${file} | sort -n`, `cut -d, -f2 ${file} | grep -v '^$' | sort -n`, `cat ${file}`],
+        zsh: [`grep '${target},' ${file}`, `cat ${file}`, `cut -d, -f2 ${file} | sort -n`, `cut -d, -f2 ${file} | grep -v '^$' | sort -n`, `cat ${file}`],
         powershell: [`Select-String ${target}, ${file}`, ...Array(4).fill(`Get-Content ${file}`)],
         cmd: [`findstr ${target}, ${file}`, ...Array(4).fill(`type ${file}`)]
       }[id][variant];

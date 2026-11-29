@@ -155,7 +155,7 @@
     sv.onclick = async e => { const b = e.target.closest('[data-vget]'); if (!b) return; b.disabled = true; b.textContent = '…'; const x = await A.api('/api/inv/get', { id: 'voice:' + b.dataset.vget }).catch(err => ({ error: err.message })); if (x.error) { A.notify('err', x.error); b.disabled = false; b.textContent = 'Download'; } else { A.notify('ok', 'Downloading the voice. It appears under Voices above when it is done.'); setTimeout(() => inventory(my), 2500); } };
   }
   P.sections.stock = async function (b, my) {
-    b.innerHTML = '<div class="scroll pad" style="flex:1"><h2>Stock up while the internet works</h2><div class="mute small">Everything Moundshroud can download is here: offline libraries, AI models, voices, the voice-typing model, the chess engine, the picture and music makers, tools and music. Downloads keep going in the background and appear where they belong when finished. Everything already on this PC is listed first, with its size, and can be removed (you are asked first, and told what stops working and whether it can be downloaded again).</div><div id="smsg" class="card" style="margin-top:10px"></div><div id="sinv"></div><h3 style="margin:22px 0 4px">Download more</h3><div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="pri" id="sgetall" title="Download all core tools: chess engine, CyberChef, library engine, Tor Browser, picture maker, music maker">⬇ Download all core tools</button><span class="small mute" id="sgetallst" style="align-self:center"></span></div><div id="slist"></div><div id="sbundle"></div><div id="smod"></div><div id="smodname"></div><div id="smnew"></div><div id="svoice"></div><div class="small mute" style="margin:10px 0">Any other Kiwix library (.zim file) dropped into <b>nomad\\library</b> is picked up automatically. Browse more at library.kiwix.org. The chess engine is checked against the size and SHA-256 published with the Stockfish release before it is unpacked, and the source is written into <b>engines\\stockfish\\ENGINE-SOURCE.txt</b>.</div></div>';
+    b.innerHTML = '<div class="scroll pad" style="flex:1"><h2>Stock up while the internet works</h2><div class="mute small">Everything Moundshroud can download is here: offline libraries, AI models, voices, the voice-typing model, the chess engine, the picture and music makers, tools and music, plus a curated <b>open-source toolbox</b> (WinRAR, yt-dlp, Wireshark, Ghidra, VeraCrypt and dozens more) fetched from each project’s own release. Downloads keep going in the background and appear where they belong when finished. Everything already on this PC is listed first, with its size, and can be removed (you are asked first, and told what stops working and whether it can be downloaded again).</div><div id="smsg" class="card" style="margin-top:10px"></div><div id="sinv"></div><h3 style="margin:22px 0 4px">Download more</h3><div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="pri" id="sgetall" title="Download all core tools: chess engine, CyberChef, library engine, Tor Browser, picture maker, music maker">⬇ Download all core tools</button><span class="small mute" id="sgetallst" style="align-self:center"></span></div><div id="slist"></div><div id="sbundle"></div><div id="smod"></div><div id="smodname"></div><div id="smnew"></div><div id="svoice"></div><div id="stools"></div><div class="small mute" style="margin:10px 0">Any other Kiwix library (.zim file) dropped into <b>nomad\\library</b> is picked up automatically. Browse more at library.kiwix.org. The chess engine is checked against the size and SHA-256 published with the Stockfish release before it is unpacked, and the source is written into <b>engines\\stockfish\\ENGINE-SOURCE.txt</b>.</div></div>';
     /* the AI engine and the small Qwen family that come with the app */
     const bundleCard = async my => {
       const el = $('sbundle'); if (!el) return;
@@ -260,7 +260,59 @@
       setTimeout(draw, 3000);
     };
     inventory(my);
+    toolsShelf(my);
   };
+
+  /* ---------- the open-source toolbox: a curated shelf of programs, each from its project's own release ---------- */
+  async function toolsShelf(my) {
+    const el = $('stools'); if (!el) return;
+    clearTimeout(P._tbT);
+    let r; try { r = await A.api('/api/toolbox'); } catch (e) { r = null; }
+    if (my !== tok || !$('stools')) return;
+    if (!r || !r.groups) { el.innerHTML = '<h3 style="margin:22px 0 4px">🧰 Open-source toolbox</h3><div class="small bad">The list could not be read. It is kept inside Moundshroud, so try again in a moment.</div>'; return; }
+    const jobs = r.jobs || {}, n = r.groups.length, groups = [...new Set(r.groups.map(t => t.group))];
+    if (!P._tbg) P._tbg = 'Everything';
+    let last = '';
+    el.innerHTML = '<h3 style="margin:22px 0 4px">🧰 Open-source toolbox <span class="badge">' + n + ' programs</span></h3>' +
+      '<div class="small mute">The programs people usually go searching for: archives, video, passwords, encryption, network and security tools, repair disks and developer kit. Each one comes from the project that makes it, never from a mirror, an advert or a “download manager”, so there is nothing to get wrong. Moundshroud downloads the file into <b>nomad\\toolbox</b> and stops there: it never runs an installer for you.</div>' +
+      '<div class="card row" style="padding:8px 10px;margin:8px 0;gap:8px;flex-wrap:wrap"><input id="tbfind" placeholder="Search ' + n + ' programs: archive, video, password, pentest, recovery..." style="flex:1;min-width:220px"><button class="ib" id="tbfolder">📂 Downloads folder</button></div>' +
+      '<div id="tbchips" class="row" style="gap:6px;flex-wrap:wrap;margin:0 0 10px">' + ['Everything'].concat(groups).map(g => '<button class="ib' + (P._tbg === g ? ' on' : '') + '" data-tbg="' + esc(g) + '">' + esc(g) + '</button>').join('') + '</div>' +
+      '<div id="tblist">' + r.groups.map(t => {
+        const g = t.group !== last ? (last = t.group, '<div class="grp" data-tbgrp>' + esc(t.group) + '</div>') : '';
+        const j = jobs[t.id], direct = t.direct;
+        return g + '<div class="card row" data-tb="' + esc((t.name + ' ' + t.desc + ' ' + t.licence + ' ' + t.group).toLowerCase()) + '" data-g="' + esc(t.group) + '" style="padding:8px 12px;margin:0 0 6px;gap:10px;align-items:flex-start">' +
+          '<div style="flex:1;min-width:0"><b>' + esc(t.name) + '</b> <span class="badge">' + esc(t.licence) + '</span>' + (t.mb ? ' <span class="badge">' + fmtSize(t.mb) + '</span>' : '') +
+          '<div class="small mute">' + esc(t.desc) + '</div>' +
+          '<div class="small mute" style="opacity:.72;overflow-wrap:anywhere">' + (direct ? 'Official release: ' : 'Official page: ') + esc(t.home.replace(/^https?:\/\//, '')) + '</div>' +
+          (j && j.status === 'downloading' ? '<div class="bar" style="margin-top:5px"><i style="width:' + (j.pct || 0) + '%"></i></div><div class="small mute">' + esc(j.note || 'downloading') + (j.pct ? ' · ' + j.pct + '%' : '') + '</div>' : '') +
+          (j && j.status === 'error' ? '<div class="small bad" style="margin-top:3px">' + esc(j.error) + '</div>' : '') + '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">' + (t.have ? '<span class="ok small" style="align-self:center">✓ Downloaded</span>' : '') +
+          (direct ? '<button class="ib" data-tbget="' + esc(t.id) + '"' + (t.have || (j && j.status === 'downloading') ? ' disabled' : '') + '>' + (j && j.status === 'downloading' ? (j.pct || 0) + '%' : j && j.status === 'error' ? 'Retry' : t.have ? 'Download again' : 'Download') + '</button>' : '') +
+          '<button class="ib" data-tbpage="' + esc(t.id) + '" title="Open the project\'s own download page">Official page ↗</button></div></div>';
+      }).join('') + '</div>';
+    const apply = () => {
+      const q = (($('tbfind') && $('tbfind').value) || '').trim().toLowerCase(), cat = P._tbg || 'Everything';
+      el.querySelectorAll('[data-tb]').forEach(x => { x.style.display = (!q || x.dataset.tb.indexOf(q) >= 0) && (cat === 'Everything' || x.dataset.g === cat) ? '' : 'none'; });
+      el.querySelectorAll('[data-tbgrp]').forEach(h => { let k = 0, s = h.nextElementSibling; while (s && !s.hasAttribute('data-tbgrp')) { if (s.hasAttribute('data-tb') && s.style.display !== 'none') k++; s = s.nextElementSibling; } h.style.display = k ? '' : 'none'; });
+      const chips = $('tbchips'); if (chips) [...chips.querySelectorAll('[data-tbg]')].forEach(b => b.classList.toggle('on', b.dataset.tbg === cat));
+    };
+    const find = $('tbfind'); if (find) { find.value = P._tbq || ''; find.oninput = () => { P._tbq = find.value; apply(); }; }
+    const chips = $('tbchips'); if (chips) chips.onclick = e => { const b = e.target.closest('[data-tbg]'); if (!b) return; P._tbg = b.dataset.tbg; apply(); };
+    const fol = $('tbfolder'); if (fol) fol.onclick = () => A.api('/api/toolbox/folder', {}).catch(() => { });
+    el.onclick = async e => {
+      const g = e.target.closest('[data-tbget]');
+      if (g) {
+        g.disabled = true; g.textContent = 'Starting…';
+        const x = await A.api('/api/toolbox/get', { id: g.dataset.tbget }).catch(err => ({ error: err.message }));
+        if (x.error) A.notify('err', x.error); else A.notify('ok', 'Downloading from the project’s own release. It lands in nomad\\toolbox and is not run.');
+        setTimeout(() => toolsShelf(my), 1200); return;
+      }
+      const p = e.target.closest('[data-tbpage]');
+      if (p) { const x = await A.api('/api/toolbox/page', { id: p.dataset.tbpage }).catch(err => ({ error: err.message })); if (x.error) A.notify('err', x.error); }
+    };
+    apply();
+    if (Object.values(jobs).some(j => j.status === 'downloading')) P._tbT = setTimeout(() => { if (my === tok) toolsShelf(my); }, 2500);
+  }
 
   /* ---------------- BINDER ---------------- */
   P.sections.binder = function (b, my) {

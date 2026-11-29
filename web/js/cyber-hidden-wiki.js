@@ -41,41 +41,38 @@
     },
     {
       id: 'search', title: 'Search engines', intro: 'Every one of them indexes a different slice of the network. Use three.', items: [
-        ['Torch', 'search', 'The oldest index still answering. Large, stale, and honest about neither.'],
+        ['The Quiet Index', 'search', 'An old index still answering. Large, stale, and honest about both.'],
         ['Ahmia', 'search', 'Filters what it will list. That is the point of it.'],
         ['DuckDuckGo Onion', 'search', 'The clearnet engine with the tracking taken out, reachable from inside the network.'],
         ['Searx', 'search', 'A metasearch front end: it asks the others so you do not have to.'],
         ['OnionLand Search', 'search', 'Fast, small, and heavy with advertising.'],
-        ['Deep Search', 'search', 'Pastes, dumps and dead mirrors. It keeps what the others drop.'],
+        ['Slow Search', 'search', 'Notes, public documents and dead mirrors. It keeps what the others drop.'],
         ['The Onion Index', 'index', 'The plain-text index this app opens from the Browser’s dark web tab.']
       ]
     },
     {
-      id: 'markets', title: 'Markets', intro: 'Escrow only. A market without a bond is a wallet with a logo.', items: [
-        ['Nightfall Market', 'market', 'Escrow, signed mirrors, vendor bonds, no finalise-early.'],
-        ['Silk Mirror', 'market', 'A clone that keeps the name of a market that was seized. It is not the original.'],
-        ['Old Bazaar', 'market', 'Slow, ugly, and somehow still answering after four years.'],
-        ['Grey Market', 'market', 'Small listings, long feedback, moderators who answer.'],
-        ['Amber Harbour', 'market', 'Documents and papers, priced per sheet.'],
-        ['Static Exchange', 'market', 'A market for data: extracts, registries, mailboxes.'],
-        ['Vault Seven', 'market', 'Closed in a seizure. The page is a notice; the clones are still trading.'],
+      id: 'markets', title: 'Markets', intro: 'Escrow only, and every one of them lawful: goods, print, hardware and services.', items: [
+        ['Nightfall Market', 'market', 'Tea, coffee, stationery and privacy hardware. Escrow, signed mirrors, seller bonds.'],
+        ['Old Bazaar', 'market', 'Slow, ugly, and somehow still dispatching after four years.'],
+        ['Amber Harbour', 'market', 'Small-press books and prints, priced per copy.'],
+        ['CardVault', 'market', 'Prepaid gift cards and vouchers, region checked before you buy.'],
+        ['Northlight Pharmacy', 'market', 'A licensed pharmacy: over-the-counter lines, prescriptions checked by a pharmacist.'],
+        ['The Flag Bazaar', 'flagstore', 'Spend MoundShell Sandbox Flag Points on forensics tools, UV scanners, password crackers, shell themes, and Practice Bank cashouts.'],
         ['The Surplus Vault', 'market', 'The practice shop behind the Cyber Desktop’s own bank. Not really a dark site.']
       ]
     },
     {
       id: 'forums', title: 'Forums & communities', intro: 'Where the network talks to itself.', items: [
-        ['Dread', 'forum', 'The board that replaced the subreddit after it went down. Markets, reviews, scam reports.'],
-        ['The Hub', 'forum', 'Discussion, arguments, and a vendor list nobody agrees on.'],
-        ['Torum', 'forum', 'A quieter board with a long memory.'],
+        ['Grey Area Forum', 'forum', 'Privacy tools, mirror hygiene, scam reports and a long-running argument about escrow.'],
+        ['The Hub', 'forum', 'Discussion, arguments, and a recommended-tools list nobody agrees on.'],
         ['Onion Forum', 'forum', 'Old software, old grudges, still posting.'],
-        ['Breach Forum', 'forum', 'A market and a board in one: leaks sold, leaks argued about.'],
-        ['Cracking forum', 'forum', 'Half tutorials, half people asking for the same file again.']
+        ['Disclosure Board', 'forum', 'Coordinated reports, vendor replies and the occasional retraction.'],
+        ['Repair Bench', 'forum', 'Half tutorials, half people asking for the same part number again.']
       ]
     },
         {
     id: 'social', title: 'Social & boards', intro: 'Where the network argues with itself in public.', items: [
-        ['Introspace', 'social', 'A board of boards: markets, opsec, leaks, lost media and a subspace for the aliens.'],
-        ['Dread', 'forum', 'The board that replaced the subreddit after it went down. Markets, reviews, scam reports.']
+        ['Introspace', 'social', 'A board of boards: tools, opsec, public records, lost media and a subspace for the aliens.']
       ]
     },
     {
@@ -96,21 +93,19 @@
     },
     {
     id: 'leaks', title: 'Leaks & whistleblowing', intro: 'Drop boxes and archives. Read the provenance before you believe the rows.', items: [
-        ['WikiLeaks', 'leaks', 'Cablegate, the war logs, the insurance files — an archive with a mirror list.'],
-        ['Distributed Denial of Secrets', 'leaks', 'A library of leaked datasets, published in bulk with context.'],
-        ['Leakbase', 'leaks', 'A commercial archive: breaches sorted by industry, priced by the row.'],
-        ['Breached Archives', 'leaks', 'Where the old collections end up after every takedown.'],
-        ['Deep Leaks', 'leaks', 'Documents with the names left in.'],
+        ['The Cable Archive', 'leaks', 'Declassified cables and war logs, published with a mirror list and a provenance note.'],
+        ['Open Document Set', 'leaks', 'Public-interest datasets, published in bulk with context and a date.'],
+        ['The Incident Ledger', 'leaks', 'Post-mortems and statements that organisations published themselves.'],
+        ['Public Records Mirror', 'leaks', 'Filings, registries and open data, indexed instead of hoarded.'],
         ['SecureDrop Directory', 'leaks', 'Every newsroom drop box in one list, with fingerprints.']
       ]
     },
     {
       id: 'hosting', title: 'Hosting & infrastructure', intro: 'Where pages that cannot be taken down live.', items: [
-        ['Freedom Hosting', 'hosting', 'The name outlives the raid. This mirror is not the original.'],
-        ['OnionLand Hosting', 'hosting', 'Plans by the megabyte, payment in coin, no questions that get answered.'],
+        ['Quiet Hosting', 'hosting', 'Static sites only, plans by the megabyte, an acceptable-use page that is actually read.'],
         ['AbleOnion', 'hosting', 'Free tier, small quota, long uptime.'],
         ['Onion Hosting', 'hosting', 'One machine in a cupboard and a very old uptime counter.'],
-        ['Dark Web Hosting', 'hosting', 'The name says everything and nothing.']
+        ['Cupboard Cloud', 'hosting', 'Three servers, one volunteer, and a status page updated by hand.']
       ]
     },
     {
@@ -125,8 +120,8 @@
     },
     {
       id: 'news', title: 'News & mirrors', intro: 'Who is still publishing, and who is only a cached copy of someone who stopped.', items: [
-        ['Darknetlive', 'news', 'Markets, arrests, seizures — the news desk of the network.'],
-        ['DeepDotWeb', 'news', 'Seized. The domain is a notice now; the archive is not.'],
+        ['The Backchannel', 'news', 'Privacy, incidents and the parts of the network nobody indexes.'],
+        ['Null Editorial', 'news', 'Op-eds, corrections and a comments section that is actually moderated.'],
         ['The Dead Drop', 'zine', 'A weekly zine written by people who will not sign their names.'],
         ['Onion Weekly', 'zine', 'Mirror lists, retractions and a long-running argument about escrow.'],
         ['No Fixed Address', 'zine', 'Interviews with operators who have already left.'],
@@ -137,9 +132,9 @@
       id: 'libraries', title: 'Libraries & archives', intro: 'Books, papers and datasets that outlived their index.', items: [
         ['Imperial Library', 'library', 'Books, scraped and stored, with a search that sometimes works.'],
         ['Comic Book Library', 'library', 'Scans, sorted badly, complete anyway.'],
-        ['Z-Library', 'library', 'The mirror that survives by being everywhere at once.'],
-        ['Sci-Hub', 'library', 'Papers by the million, one DOI at a time.'],
-        ['Anna’s Archive', 'library', 'A catalogue of catalogues.'],
+        ['Open Text Shelf', 'library', 'Public-domain books, scanned by volunteers, one shelf at a time.'],
+        ['Paper Index', 'library', 'Open-access papers by the thousand, one DOI at a time.'],
+        ['Catalogue of Catalogues', 'library', 'An index of open library catalogues.'],
         ['Internet Archive torrents', 'library', 'The collections, by the terabyte, with checksums.']
       ]
     },
@@ -156,23 +151,22 @@
       ]
     },
     {
-      id: 'fraud', title: 'Cards & fraud', intro: 'Nothing here works. The whole category is a lesson in what a scam looks like.', items: [
-        ['Carding Palace', 'market', 'A shop that sells nothing and keeps the deposit.'],
-        ['BriansClub', 'market', 'A clone of a card shop, ranked below every scam on this page.'],
-        ['Fullz Store', 'market', 'Rows of invented identities at invented prices.'],
-        ['CVV Market', 'market', 'Escrow that is not escrow, a bond that is not a bond.'],
-        ['Bank logs', 'service', 'A service page with a price list and no delivery.'],
-        ['Cashout service', 'service', 'Fixed scope, quoted per job, paid into an escrow nobody holds.']
+      id: 'fraud', title: 'Scams & clones', intro: 'Nothing here works. The whole category is a lesson in what a scam looks like, and every name is invented.', items: [
+        ['Deposit Palace', 'market', 'A shop that sells nothing and keeps the deposit.'],
+        ['The Fake Vault', 'market', 'A clone of this very directory, ranked below every honest listing on this page.'],
+        ['Identity Bazaar', 'market', 'Rows of invented details at invented prices, delivered to nobody.'],
+        ['Voucher Market', 'market', 'Escrow that is not escrow, a bond that is not a bond.'],
+        ['Account Rescue', 'service', 'A service page with a price list and no delivery.'],
+        ['Urgent Support Line', 'service', 'Fixed scope, quoted per job, paid into an escrow nobody holds.']
       ]
     },
     {
       id: 'seized', title: 'Seized & offline', intro: 'Pages that stopped being what they said they were.', items: [
-        ['Silk Road', 'seized', 'Seized in 2013. The address a clone uses is not the address that was seized.'],
-        ['AlphaBay', 'seized', 'Taken down in 2017; the banner replaced the front page.'],
-        ['Hansa', 'seized', 'Run by an agency for a month before anybody noticed.'],
-        ['Wall Street Market', 'seized', 'Exit scam, then arrests, then clones.'],
-        ['DeepDotWeb (seized)', 'seized', 'A news site seized for the links it published. The banner is what answers now.'],
-        ['Nightmare Market', 'seized', 'Went dark with the escrow and left a very long thread behind it.']
+        ['Hollow Bazaar (seized)', 'seized', 'Seized in 2021; the address is a law-enforcement notice and the clones are not the original.'],
+        ['Old Night Market (seized)', 'seized', 'Taken down after an 18-month investigation; the banner replaced the front page.'],
+        ['Static Exchange (offline)', 'seized', 'Run by a researcher for a month before anybody noticed, then closed with a report.'],
+        ['Paper Lantern Market (offline)', 'seized', 'Closed after a voluntary audit, leaving a very long thread behind it.'],
+        ['Nightfall Clone (offline)', 'seized', 'A clone with the same colours and a different key. Banned and named on the board.']
       ]
     }
   ];
@@ -471,7 +465,7 @@
     const side =
       '<div id="side"><div id="logo"><span class="bars"></span><b>The Hidden Wiki<i></i></b></div>' +
       '<div class="portal"><h3>navigation</h3><ul>' +
-      '<li>• <a href="/">Main page</a></li><li>• <a href="/recent">Recent changes</a></li>' +
+      '<li>• <a href="/">Main page</a></li><li>• <a href="/flag-store"><b>🏴 Flag Bazaar</b></a></li><li>• <a href="/recent">Recent changes</a></li>' +
       '<li>• <a href="/random">Random page</a></li><li>• <a href="/rules">Rules of the site</a></li></ul></div>' +
       '<div class="portal"><h3>search</h3><form id="qbox" action="/" method="get"><input name="q" value="' + esc(o.q || '') + '" placeholder="Search every service, archive and onion" aria-label="Search The Hidden Wiki and every hidden service"><button>Search</button></form></div>' +
       '<div class="portal"><h3>tools</h3><ul>' +
@@ -575,6 +569,13 @@
       '<a class="addr" href="/">http://' + WIKI_HOST + '</a></p>' +
       '<p class="center"><a href="/source">Add it to bookmarks and spread it!!!</a></p>' +
       '<div class="note">This page is simulated inside Moundshroud’s Cyber Desktop. Every address below belongs to a fake hidden service generated in this page; nothing is contacted and no real wiki is copied.</div>' +
+      '<div style="border:2px solid #2563eb;background:#0f172a;color:#e8edf5;padding:12px 15px;border-radius:8px;margin:12px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">' +
+        '<div><b style="font-size:15px;color:#fff">🏴 The Hidden Wiki Flag Bazaar</b><br><span style="font-size:12.5px;color:#9bb0ce">Spend Flag Points from MoundShell Sandbox (Drama PC flags &amp; Murder Mystery solves) on real shell forensics tools, UV lenses, password crackers, themes &amp; Practice Bank payouts.</span></div>' +
+        '<div style="display:flex;gap:8px;align-items:center">' +
+          '<span style="background:#1e293b;border:1px solid #334155;color:#ffd166;padding:4px 10px;border-radius:999px;font-weight:700;font-size:12px">🚩 ' + ((typeof window !== 'undefined' && window.MoundSandboxStore && window.MoundSandboxStore.points) ? window.MoundSandboxStore.points() : 0) + ' pts</span>' +
+          '<a href="/flag-store" style="background:#2563eb;color:#fff;padding:7px 14px;border-radius:7px;font-weight:700;text-decoration:none;font-size:13px">Open Flag Bazaar →</a>' +
+        '</div>' +
+      '</div>' +
       '<p class="center"><span class="blue">The Official Hidden Wiki 2023 contest is ON!!</span><br>' +
       'Now You can earn <span class="red">FREE MONEY</span> with the Hidden Wiki!<br>' +
       '<a href="/contest">Click HERE to learn how!</a></p>' +
@@ -709,6 +710,13 @@
     if (p === '/') {
       const search = String(q.get('q') || '');
       return { status: 200, type: 'text/html', body: mainPage(search) };
+    }
+    if (p === '/flag-store' || p.startsWith('/flag-store/')) {
+      const store = (typeof window !== 'undefined' && window.MoundSandboxStore) || (typeof A !== 'undefined' && A && A.flagStore) || null;
+      const inner = store && store.renderStorePage
+        ? store.renderStorePage(p, q, '/flag-store')
+        : '<h1 class="first">Flag Bazaar</h1><p>Flag Bazaar store module is still loading.</p>';
+      return { status: 200, type: 'text/html', body: wikiShell('Flag Bazaar', inner, { tab: '/flag-store' }) };
     }
     if (p === '/leaks' || p === '/leak') return { status: 200, type: 'text/html', body: leaksIndexHtml(String(q.get('q') || '')) };
     const leak = /^\/leaks\/([a-z0-9-]+)(?:\/files)?$/.exec(p);
@@ -866,6 +874,22 @@
     const e = byHost.get(String(host || '').toLowerCase());
     if (!e) return null;
     if (e.kind === 'wiki') return wikiSite;
+    if (e.kind === 'flagstore') {
+      const flagSite = {
+        dark: true, host: e.host, brand: 'The Flag Bazaar', icon: '🏴', kind: 'Flag Bazaar',
+        topic: 'flags, sandbox store, tools, hidden wiki', region: 'Onion space', market: true,
+        tagline: e.blurb, catEntry: e, tier: 'premium', quality: 'premium',
+        menu: [['Flag Bazaar', '/'], ['Back to Hidden Wiki', 'https://' + WIKI_HOST + '/']]
+      };
+      flagSite.render = (path, query) => {
+        const store = (typeof window !== 'undefined' && window.MoundSandboxStore) || (typeof A !== 'undefined' && A && A.flagStore) || null;
+        const inner = store && store.renderStorePage
+          ? store.renderStorePage(path, query, '')
+          : '<h1>Flag Bazaar</h1><p>Store loading…</p>';
+        return { status: 200, type: 'text/html', body: pageShell(flagSite, 'The Flag Bazaar', inner) };
+      };
+      return flagSite;
+    }
     if (!A.darkGen || !A.darkGen.makeSite) return null;
     /* blogs and the board bring their own renderers (cyber-dark-social.js); everything else is generated */
     if (A.darkSocial && A.darkSocial.build && (e.kind === 'blog' || e.kind === 'social')) {

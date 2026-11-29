@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+  background: #101724;
+  color: #eaf0f9;
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  --panel: #171f31;
+  --panel2: #1c2940;
+  --line: #35445a;
+  --acc: #9dc5ff;
+  --ok: #63c997;
+  --bad: #e98085;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 980px; margin: 0 auto; padding: 24px; }
+nav { margin-bottom: 14px; }
+a, .mute { color: var(--acc); }
+.small { font-size: .88rem; }
+h1 { margin: 0 0 16px; }
+button, #coding-search { font: inherit; color: inherit; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .55; }
+button:hover:not(:disabled) { border-color: var(--acc); }
+button.pri { background: var(--acc); color: #121b2a; }
+#coding-search { display: block; width: min(100%, 420px); margin: 4px 0 16px; }
+#coding-courses { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); }
+#coding-courses button { text-align: left; }
+.coding-unit-list { display: grid; gap: 8px; }
+.coding-unit-list button { text-align: left; }

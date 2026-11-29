@@ -211,23 +211,179 @@
   add('crypto', 'entropy', 'entropy TEXT', 'Estimate the randomness of the supplied text from character frequencies. Short or repetitive examples can have low entropy.', [], [], 'Entropy alone does not identify the format of a payload.');
 
   for (const [name, syntax, description, labels, sample, note] of [
-    ['tree', 'tree [DIRECTORY]', 'Draw the directory hierarchy using indentation. The argument selects the starting directory.', [], 'tree projects', 'Use ls -la to see hidden entries and permission bits.'],
-    ['file', 'file PATH ...', 'Guess a file’s type from its contents. Compare the result with the file extension when those clues disagree.', [], 'file notes.txt', 'A printable string may fit more than one encoding. Treat the label as a clue.'],
-    ['strings', 'strings [FILE]', 'Look for printable runs inside input. It is helpful when a mostly binary artifact contains a readable label.', [], 'strings notes.txt', 'Offsets and minimum run sizes depend on the implementation.'],
-    ['ln', 'ln [-s] TARGET LINK_NAME', 'Create another path that refers to a target. A symbolic link stores a path to its target.', [['-s', 'Create a symbolic link.']], '', 'Use readlink to inspect the stored target or realpath to resolve an absolute path.'],
-    ['readlink', 'readlink LINK', 'Print the target path recorded in a symbolic link.', [], '', 'The stored target can be relative.'],
-    ['realpath', 'realpath PATH', 'Resolve a path to an absolute path. Useful when a command depends on the current directory.', [], 'realpath notes.txt', 'Run pwd to inspect the working directory separately.'],
-    ['diff', 'diff FILE_A FILE_B', 'Compare text lines in two files. The Sandbox labels the old and new inputs with --- and +++, then marks differing lines with - and +.', [], '', 'Argument order matters when reading the direction of a change.'],
-    ['paste', 'paste [-d DELIMITER] FILE ...', 'Combine corresponding lines from multiple inputs. Each output line puts the first input’s value next to the second input’s value.', [['-d DELIMITER', 'Use the specified separator between columns. Default separation is a tab.']], '', 'Use this to combine columns by line position.'],
-    ['seq', 'seq [FIRST [STEP]] LAST', 'Print numbers on separate lines. The one-argument form starts at 1. With three arguments, STEP controls the difference between consecutive numbers.', [['FIRST', 'Starting value.'], ['STEP', 'Increment between successive values.'], ['LAST', 'Endpoint. It is included when a step lands exactly on it.']], 'seq 2 2 8', 'Pipe the output to filters or capture it in a variable.'],
-    ['df', 'df', 'Report filesystem capacity and available space. Read the mounted-on column to identify the mount associated with each row.', [], 'df', 'The Sandbox uses simulated figures.'],
-    ['du', 'du', 'Report disk space attributed to files or directories. It answers a different question from the free space on a whole mount.', [], 'du', 'The Sandbox uses simulated figures.'],
-    ['env', 'env', 'Show the environment seen by a command. Environment variables are strings passed to child processes.', [], 'env', 'Use printenv NAME to look up a single exported variable.'],
-    ['export', 'export NAME[=VALUE]', 'Make a shell variable available to subsequently invoked commands.', [['NAME=VALUE', 'Assign the value and mark the name for export.']], '', 'Quote a value containing spaces.'],
-    ['test', 'test EXPRESSION', 'Check a condition through exit status. Successful checks usually produce no text. Use echo $? immediately afterwards to inspect the result.', [['-e PATH', 'Check whether a path exists.'], ['-f PATH', 'Check for an ordinary file.'], ['-d PATH', 'Check for a directory.'], ['-z STRING', 'Check for an empty string.'], ['-eq', 'Compare two numbers for equality.']], 'test -f notes.txt && echo found', 'Quote variable expansions used as operands.'],
-    ['set', 'set [-e] [-u] [-o pipefail]', 'Change shell execution options. A leading plus sign clears the corresponding option in Bash.', [['-e', 'Request exit on unhandled failures. Bash has exceptions for conditional contexts.'], ['-u', 'Treat an unset variable as an error during expansion.'], ['-o pipefail', 'Use the rightmost nonzero pipeline status, or zero when all stages succeed.']], '', 'These options apply to Bash Sandbox scripts. Other modes use smaller interpreters.'],
-    ['tar', 'tar -czf ARCHIVE PATH ... | tar -tzf ARCHIVE | tar -xzf ARCHIVE', 'Bundle multiple files into a single archive. The operation flag chooses whether to create, list, or extract.', [['-c', 'Create an archive.'], ['-t', 'List members without extracting.'], ['-x', 'In real tar, extract members into the working directory.'], ['-z', 'In real tar, use gzip compression.'], ['-f ARCHIVE', 'Read or write the named archive file.']], '', 'Bash Sandbox uses archive placeholders and a fixed member listing. Extraction does not restore files there.']
-  ]) add('bash', name, syntax, description, labels, sample ? [example(sample, 'Inspect the virtual workspace.')]: [], note, core);
+    ['tree', 'tree [-a] [-d] [-L N] [-f] [-P PAT] [-I PAT] [-s] [DIRECTORY]', 'Draw the directory hierarchy as an indented UTF-8 tree. Works in both App-only and Whole-PC modes.', [
+      ['-a', 'Include hidden files and folders starting with a dot.'],
+      ['-d', 'Show directories only (omit files).'],
+      ['-L N', 'Limit tree depth to N directory levels (e.g. tree -L 2).'],
+      ['-f', 'Print full paths for every entry.'],
+      ['-P PAT', 'List only entries matching the wildcard pattern; folders with no match are pruned (tree -a -P ".*" shows just the hidden tree).'],
+      ['-I PAT', 'Exclude entries matching a wildcard pattern.'],
+      ['-s', 'Append each entry\'s size in bytes (-h for human sizes).']
+    ], 'tree -L 2', 'Use -L 2 on large folders to keep output concise and fast.'],
+    ['curl', 'curl [-s] [-S] [-L] [-i] [-I] [-X METHOD] [-H HEADER] [-d DATA] [-o FILE] URL', 'Transfer data to or from a URL over HTTP/HTTPS. Useful for inspecting APIs, headers, and status codes.', [
+      ['-s', 'Silent mode: hide progress meter.'],
+      ['-S', 'Show errors even when -s is active (combine as -sS).'],
+      ['-L', 'Follow HTTP 301/302 redirects automatically.'],
+      ['-i', 'Include HTTP response status line and headers above the body.'],
+      ['-I', 'Fetch response headers only (HTTP HEAD request).'],
+      ['-X METHOD', 'Choose HTTP method (GET, POST, PUT, PATCH, DELETE).'],
+      ['-H HEADER', 'Add a custom request header (e.g. -H "Accept: application/json").'],
+      ['-d DATA', 'Send POST request body data.'],
+      ['-o FILE', 'Write response body to FILE instead of printing it.'],
+      ['-v', 'Verbose output showing TLS handshake, request headers, and response headers.'],
+      ['-k', 'Allow insecure/self-signed TLS certificates (testing only).']
+    ], 'curl -i https://api.internal/health', 'Combine flags as curl -sSL URL for clean scripted fetches.'],
+    ['ps', 'ps [aux | -ef | -u USER | -p PID]', 'Take a snapshot of running processes with their PID, user, CPU/memory usage, and command.', [
+      ['aux', 'BSD-style: all users, user-oriented columns, including background daemons.'],
+      ['-e', 'Select every process on the system.'],
+      ['-f', 'Full-format listing including parent PID (PPID) and full command line.'],
+      ['-u USER', 'Filter processes owned by USER.'],
+      ['-p PID', 'Show only the process matching PID.']
+    ], 'ps aux', 'Pipe into grep (ps aux | grep node) to find one program quickly.'],
+    ['ss', 'ss [-t] [-u] [-l] [-p] [-n] [-a]', 'Inspect open TCP and UDP network sockets, listening ports, and owning processes.', [
+      ['-t', 'Show TCP sockets.'],
+      ['-u', 'Show UDP sockets.'],
+      ['-l', 'Show only listening sockets.'],
+      ['-p', 'Show the process / PID using each socket.'],
+      ['-n', 'Show numeric ports and IP addresses instead of resolving names.'],
+      ['-a', 'Show both listening and non-listening sockets.']
+    ], 'ss -tulpn', 'ss -tulpn is the classic one-liner to see every listening port and its PID.'],
+    ['ip', 'ip [a | addr | r | route | link | neigh] [-4 | -6 | -br]', 'Show or inspect network interfaces, IP addresses, routes, and ARP neighbors.', [
+      ['a, addr', 'Show IPv4 and IPv6 addresses on every interface.'],
+      ['r, route', 'Display the kernel IP routing table.'],
+      ['link', 'Show link-layer state and MAC addresses.'],
+      ['neigh', 'Show ARP / NDP neighbor cache.'],
+      ['-4 / -6', 'Restrict output to IPv4 or IPv6 only.'],
+      ['-br', 'Brief single-line summary per interface.']
+    ], 'ip a', 'Use ip a for addresses and ip r for your default gateway.'],
+    ['ssh', 'ssh [-p PORT] [-i KEYFILE] [-L LOCAL:HOST:PORT] [USER@]HOST [COMMAND]', 'Open an encrypted remote shell session or run a command on another machine.', [
+      ['-p PORT', 'Connect to a non-default SSH port (default 22).'],
+      ['-i KEYFILE', 'Use a specific private key file for authentication.'],
+      ['-L SPEC', 'Local port forward (e.g. -L 8080:localhost:80).'],
+      ['-R SPEC', 'Remote port forward.'],
+      ['-D PORT', 'Start a local SOCKS5 proxy on PORT.'],
+      ['-N', 'Do not execute a remote command (useful for tunnels).'],
+      ['-v', 'Verbose connection and authentication debugging.']
+    ], 'ssh guest@kiosk-3', 'Type exit to leave a remote SSH session and return to your shell.'],
+    ['scp', 'scp [-r] [-P PORT] [-i KEYFILE] SRC DST', 'Securely copy files or directories between local and remote hosts over SSH.', [
+      ['-r', 'Copy directories recursively.'],
+      ['-P PORT', 'Specify remote SSH port (capital -P, unlike ssh -p).'],
+      ['-i KEYFILE', 'Identity private key file.'],
+      ['-p', 'Preserve modification times and permissions.'],
+      ['-C', 'Enable compression during transfer.']
+    ], 'scp notes.txt guest@kiosk-3:~/', 'Note that scp uses capital -P for port while ssh uses lowercase -p.'],
+    ['rsync', 'rsync [-a] [-v] [-z] [-h] [--dry-run] [--delete] SRC DST', 'Synchronize files and directories efficiently, transferring only changed data.', [
+      ['-a', 'Archive mode: recursive while preserving permissions, times, and symlinks.'],
+      ['-v', 'Verbose progress output.'],
+      ['-z', 'Compress file data during transfer.'],
+      ['-h', 'Human-readable sizes.'],
+      ['--dry-run, -n', 'Preview what would change without modifying anything.'],
+      ['--delete', 'Remove destination files that no longer exist in the source.'],
+      ['--exclude PAT', 'Skip files matching PAT.']
+    ], 'rsync -avh projects/ /tmp/backup/', 'Always test with --dry-run before combining with --delete.'],
+    ['free', 'free [-h | -m | -g | -b]', 'Display total, used, free, and available RAM and swap memory.', [
+      ['-h', 'Human-readable units (Gi, Mi).'],
+      ['-m', 'Display values in mebibytes (MiB).'],
+      ['-g', 'Display values in gibibytes (GiB).'],
+      ['-b', 'Display values in raw bytes.']
+    ], 'free -h', 'Check the available column rather than free to judge remaining headroom.'],
+    ['lscpu', 'lscpu', 'Display CPU architecture, model name, core count, and clock speed.', [], 'lscpu', 'Use nproc if you only want the numeric core count.'],
+    ['uptime', 'uptime [-p | -s]', 'Show current time, how long the system has been running, logged-in users, and load averages.', [
+      ['-p', 'Pretty human-readable uptime.'],
+      ['-s', 'Show boot date and time.']
+    ], 'uptime', 'Load averages cover the past 1, 5, and 15 minutes.'],
+    ['dig', 'dig [@SERVER] [+short] DOMAIN [A|AAAA|MX|TXT|NS|CNAME]', 'Query DNS servers for domain records and inspect full response sections.', [
+      ['+short', 'Print only the concise answer value(s).'],
+      ['@SERVER', 'Query a specific DNS resolver (e.g. @1.1.1.1).'],
+      ['A / AAAA', 'IPv4 or IPv6 address records.'],
+      ['MX / TXT / NS', 'Mail exchanger, text, or name server records.']
+    ], 'dig +short api.internal', 'Use +short when piping a resolved IP into another command.'],
+    ['nc', 'nc [-z] [-v] [-u] [-l] [-w SEC] HOST PORT', 'Netcat: test TCP/UDP port reachability, inspect raw banners, or open raw sockets.', [
+      ['-z', 'Zero-I/O mode: check if a port is open without sending data.'],
+      ['-v', 'Verbose connection status.'],
+      ['-u', 'Use UDP instead of TCP.'],
+      ['-l', 'Listen mode for incoming connections.'],
+      ['-w SEC', 'Connection timeout in seconds.']
+    ], 'nc -zv 10.0.0.5 80', 'nc -zv host port is the quickest TCP reachability check.'],
+    ['openssl', 'openssl <subcommand> [options]', 'Cryptography toolkit for inspecting TLS certificates, hashing, random bytes, and encryption.', [
+      ['version', 'Show OpenSSL version.'],
+      ['s_client -connect H:P', 'Inspect a server’s TLS certificate chain.'],
+      ['rand -hex N', 'Generate N cryptographically secure random bytes as hex.'],
+      ['dgst -sha256 FILE', 'Compute a cryptographic digest of a file.'],
+      ['enc -base64', 'Encode or decode Base64 streams.']
+    ], 'openssl version', 'Use s_client to inspect certificate expiry and issuer chains.'],
+    ['file', 'file [-i] [-b] PATH ...', 'Guess a file’s type from its contents rather than its filename extension.', [
+      ['-i', 'Output MIME type strings (e.g. text/plain; charset=utf-8).'],
+      ['-b', 'Brief mode: omit filenames from output.']
+    ], 'file notes.txt', 'A printable string may fit more than one encoding. Treat the label as a clue.'],
+    ['strings', 'strings [-n MIN] [FILE]', 'Extract printable ASCII runs inside any file or binary.', [
+      ['-n MIN', 'Minimum character sequence length (default 4).']
+    ], 'strings notes.txt', 'Great for finding embedded URLs, banners, or clues in binaries.'],
+    ['ln', 'ln [-s] [-f] TARGET LINK_NAME', 'Create a hard or symbolic link pointing to a target path.', [
+      ['-s', 'Create a symbolic (soft) link.'],
+      ['-f', 'Overwrite an existing link name if present.']
+    ], '', 'Use readlink to inspect the stored target or realpath to resolve an absolute path.'],
+    ['readlink', 'readlink [-f] LINK', 'Print the target path recorded in a symbolic link.', [
+      ['-f', 'Canonicalize by following every symlink to the final absolute path.']
+    ], '', 'The stored target can be relative.'],
+    ['realpath', 'realpath PATH', 'Resolve a path to its canonical absolute path.', [], 'realpath notes.txt', 'Run pwd to inspect the working directory separately.'],
+    ['diff', 'diff [-u] [-i] [-w] [-r] [-q] FILE_A FILE_B', 'Compare text lines in two files or directories.', [
+      ['-u', 'Unified diff format with surrounding context lines.'],
+      ['-i', 'Ignore case differences.'],
+      ['-w', 'Ignore all whitespace changes.'],
+      ['-r', 'Recursively compare directories.'],
+      ['-q', 'Report only whether files differ without printing every line.']
+    ], '', 'Argument order matters when reading - (old) and + (new) lines.'],
+    ['paste', 'paste [-d DELIMITER] [-s] FILE ...', 'Combine corresponding lines from multiple inputs side by side.', [
+      ['-d DELIMITER', 'Use DELIMITER between columns (default is tab).'],
+      ['-s', 'Serial mode: join all lines of one file onto a single line.']
+    ], '', 'Use paste -sd, file to join every line of a file with commas.'],
+    ['seq', 'seq [-s SEP] [-w] [FIRST [STEP]] LAST', 'Print a sequence of numbers.', [
+      ['-s SEP', 'Separate numbers with SEP instead of a newline.'],
+      ['-w', 'Equalize width by padding with leading zeroes (01, 02, …).'],
+      ['FIRST / STEP / LAST', 'Start value, increment, and inclusive end value.']
+    ], 'seq 2 2 8', 'Pipe the output to filters or capture it in a for loop.'],
+    ['df', 'df [-h] [-T] [PATH]', 'Report filesystem disk capacity, used space, and available space.', [
+      ['-h', 'Human-readable sizes (K, M, G).'],
+      ['-T', 'Show filesystem type (ext4, apfs, ntfs).']
+    ], 'df -h', 'Use du to measure individual folders instead of whole drives.'],
+    ['du', 'du [-s] [-h] [-d N] [PATH]', 'Report disk usage of files and directories.', [
+      ['-s', 'Summarize: print only a total for each argument.'],
+      ['-h', 'Human-readable sizes.'],
+      ['-d N', 'Max directory depth N.']
+    ], 'du -sh projects', 'du -sh * shows the total size of every item in the current folder.'],
+    ['env', 'env [-i] [VAR=VAL ...] [CMD]', 'Show exported environment variables, or run a command with a modified environment.', [
+      ['-i', 'Start with an empty environment.']
+    ], 'env', 'Use printenv NAME to look up a single exported variable.'],
+    ['export', 'export [-p] NAME[=VALUE]', 'Mark a shell variable for export to child commands.', [
+      ['-p', 'Print all exported variables.'],
+      ['NAME=VALUE', 'Assign and export in one step.']
+    ], '', 'Quote values containing spaces: export MSG="hello world".'],
+    ['test', 'test EXPRESSION   |   [ EXPRESSION ]', 'Evaluate a file, string, or numeric condition through exit status (0 = true, 1 = false).', [
+      ['-e PATH', 'True if path exists.'],
+      ['-f PATH', 'True if path is a regular file.'],
+      ['-d PATH', 'True if path is a directory.'],
+      ['-r / -w / -x PATH', 'True if path is readable, writable, or executable.'],
+      ['-z / -n STRING', 'True if string is empty (-z) or non-empty (-n).'],
+      ['-eq -ne -lt -le -gt -ge', 'Integer comparisons (equal, not equal, less, greater).']
+    ], 'test -f notes.txt && echo found', 'Always quote variables inside [ "$var" = "ok" ].'],
+    ['set', 'set [-e] [-u] [-x] [-o pipefail]', 'Change shell execution options. Use + instead of - to turn an option off.', [
+      ['-e', 'Exit immediately if a command fails.'],
+      ['-u', 'Treat unset variables as an error.'],
+      ['-x', 'Print each command before running it (trace debugging).'],
+      ['-o pipefail', 'Pipeline fails if any stage fails, not just the last one.']
+    ], '', 'set -euo pipefail is the standard safety header for Bash scripts.'],
+    ['tar', 'tar [-c|-x|-t] [-z|-j|-J] [-v] [-f ARCHIVE] [-C DIR] [PATH ...]', 'Create, inspect, or extract tar archives (optionally compressed with gzip/bzip2/xz).', [
+      ['-c', 'Create a new archive.'],
+      ['-x', 'Extract files from an archive.'],
+      ['-t', 'List archive contents without extracting.'],
+      ['-z / -j / -J', 'Filter through gzip (.tgz/.tar.gz), bzip2 (.tar.bz2), or xz (.tar.xz).'],
+      ['-v', 'Verbose: list each file processed.'],
+      ['-f ARCHIVE', 'Archive filename (must come right before the filename).'],
+      ['-C DIR', 'Change to DIR before creating or extracting.'],
+      ['--exclude PAT', 'Skip files matching PAT.']
+    ], 'tar -tzf /tmp/projects.tgz', 'Always inspect unfamiliar archives with tar -tf before extracting.']
+  ]) add('bash', name, syntax, description, labels, sample ? [example(sample, 'Try this command against the workspace.')]: [], note, core);
 
   for (const [name, syntax, description, labels, sample, result] of [
     ['for', 'for NAME in WORD ...; do COMMANDS; done', 'Run a group of commands once for each word. The loop variable holds the current word.', [['in', 'Introduce the words to iterate over.'], ['do', 'Start the command body.'], ['done', 'End the loop.']], 'for item in alpha beta; do printf "<%s>\\n" "$item"; done', 'Prints <alpha> and <beta> on separate lines.'],
@@ -286,5 +442,501 @@
     ['unicode', 'unicode hi', 'Convert between text and escape sequences that represent characters.']
   ]) add('crypto', name, name + ' [-d] TEXT', detail, [['-d', 'Reverse this encoding and show the decoded text.']], [example(exampleCommand, 'See the encoded representation of a short input.')], 'Encoding is reversible and uses no secret key.');
 
-  TP.manualContent = { pages, references: { bash, powershell: ps, cmd: ms + 'windows-commands', python: py, node, sql, git: git + 'git', docker, crypto: core } };
+  /* ---- Comprehensive PowerShell Reference Pages (all flags & aliases) ---- */
+  for (const [name, syntax, description, labels, sample, note] of [
+    ['Get-Location', 'Get-Location', 'Print the current working directory path (aliases: pwd, gl).', [], 'Get-Location', 'Use Set-Location (cd) to move elsewhere.'],
+    ['Set-Location', 'Set-Location [-Path] PATH | -', 'Change the active working directory (aliases: cd, sl, chdir).', [
+      ['-Path PATH', 'Target folder (~ for home, .. for parent, - for previous).'],
+      ['-PassThru', 'Return the new location object.']
+    ], 'Set-Location ..', 'Backslashes and forward slashes both work in PowerShell paths.'],
+    ['Push-Location', 'Push-Location [PATH]', 'Save the current folder onto the location stack and optionally jump to PATH (alias: pushd).', [
+      ['-Path PATH', 'Directory to move into after pushing current path.']
+    ], 'Push-Location ..', 'Pair with Pop-Location (popd) to jump right back.'],
+    ['Pop-Location', 'Pop-Location', 'Return to the most recently saved directory on the stack (alias: popd).', [], 'Pop-Location', 'Great for temporarily stepping into another folder.'],
+    ['Set-Content', 'Set-Content -Path FILE -Value TEXT [-Encoding ENC] [-NoNewline]', 'Overwrite a file with new text (alias: sc). Creates the file if it does not exist.', [
+      ['-Path FILE', 'Target file to write.'],
+      ['-Value TEXT', 'Content to write into the file.'],
+      ['-Encoding ENC', 'Text encoding such as UTF8, ASCII, Unicode.'],
+      ['-NoNewline', 'Do not append a trailing newline.']
+    ], 'Set-Content hello.txt "hello powershell"', 'Warning: overwrites existing contents — use Add-Content to append.'],
+    ['Add-Content', 'Add-Content -Path FILE -Value TEXT', 'Append lines to the end of a file without erasing existing content (alias: ac).', [
+      ['-Path FILE', 'File to append to.'],
+      ['-Value TEXT', 'Text to append.']
+    ], 'Add-Content notes.txt "new line"', 'Safe alternative to Set-Content when keeping existing lines.'],
+    ['Clear-Content', 'Clear-Content -Path FILE', 'Erase all text inside a file while keeping the empty file itself (alias: clc).', [
+      ['-Path FILE', 'File to empty.']
+    ], 'Clear-Content temp.txt', 'Unlike Remove-Item, the file remains on disk with 0 bytes.'],
+    ['New-Item', 'New-Item -Path PATH [-ItemType File|Directory] [-Value TEXT] [-Force]', 'Create a new file or folder (alias: ni; mkdir creates folders).', [
+      ['-ItemType TYPE', 'File (default) or Directory.'],
+      ['-Value TEXT', 'Initial content for a new file.'],
+      ['-Force', 'Create missing parent folders or overwrite existing item.']
+    ], 'New-Item -ItemType Directory logs', 'mkdir logs is a quick shortcut for New-Item -ItemType Directory.'],
+    ['Remove-Item', 'Remove-Item -Path PATH [-Recurse] [-Force] [-WhatIf]', 'Delete files or folders (aliases: rm, del, ri, erase, rd, rmdir).', [
+      ['-Recurse', 'Delete a folder and everything inside it.'],
+      ['-Force', 'Include hidden or read-only items.'],
+      ['-WhatIf', 'Preview what would be deleted without deleting anything.']
+    ], 'Remove-Item temp.txt', 'Use -WhatIf first when deleting recursively on your real PC.'],
+    ['Copy-Item', 'Copy-Item -Path SRC -Destination DST [-Recurse] [-Force]', 'Copy files or directory trees (aliases: cp, copy, cpi).', [
+      ['-Recurse', 'Copy subdirectories and their contents.'],
+      ['-Force', 'Overwrite existing destination files.']
+    ], 'Copy-Item notes.txt notes.bak', 'Add -Recurse when copying folders.'],
+    ['Move-Item', 'Move-Item -Path SRC -Destination DST [-Force]', 'Move or rename a file or folder (aliases: mv, move, mi).', [
+      ['-Force', 'Overwrite destination if it already exists.']
+    ], 'Move-Item notes.bak notes-old.txt', 'Moves across folders or renames in place.'],
+    ['Rename-Item', 'Rename-Item -Path PATH -NewName NAME', 'Rename an item in its current folder (aliases: ren, rni).', [
+      ['-NewName NAME', 'New filename (name only, not a folder path).']
+    ], 'Rename-Item notes-old.txt archive.txt', 'Use Move-Item if you also want to move to a different folder.'],
+    ['Test-Path', 'Test-Path -Path PATH [-PathType Leaf|Container]', 'Return True if a file or folder exists, False otherwise.', [
+      ['-PathType Leaf', 'Return True only if PATH is a file.'],
+      ['-PathType Container', 'Return True only if PATH is a folder.']
+    ], 'Test-Path notes.txt', 'Ideal for `if (Test-Path file) { ... }` guards.'],
+    ['Split-Path', 'Split-Path PATH [-Leaf | -Parent | -Extension]', 'Extract the filename (-Leaf), parent folder (-Parent), or extension from a path.', [
+      ['-Leaf', 'Return only the final file or folder name.'],
+      ['-Parent', 'Return the parent folder (default).'],
+      ['-Extension', 'Return the file extension.']
+    ], 'Split-Path -Leaf C:\\Users\\notes.txt', 'Pair with Join-Path for clean cross-platform path math.'],
+    ['Join-Path', 'Join-Path -Path BASE -ChildPath CHILD', 'Combine path segments with the proper separator.', [
+      ['-Path BASE', 'Parent path.'],
+      ['-ChildPath CHILD', 'Child segment to append.']
+    ], 'Join-Path web js', 'Avoids doubled or missing slashes.'],
+    ['Select-Object', 'Select-Object [-Property NAME,...] [-ExpandProperty NAME] [-First N] [-Last N] [-Skip N] [-Unique]', 'Choose columns, extract raw property values, or slice rows in an object pipeline (alias: select).', [
+      ['-Property LIST', 'Keep only the named columns (comma-separated).'],
+      ['-ExpandProperty NAME', 'Unwrap one property into plain strings/values.'],
+      ['-First N', 'Take only the first N objects.'],
+      ['-Last N', 'Take only the last N objects.'],
+      ['-Skip N', 'Skip the first N objects.'],
+      ['-Unique', 'Remove duplicate objects.']
+    ], 'Get-ChildItem | Select-Object -First 3', 'Use -ExpandProperty when you want plain strings instead of a table.'],
+    ['Sort-Object', 'Sort-Object [-Property NAME] [-Descending] [-Unique]', 'Sort pipeline objects by one or more properties (alias: sort).', [
+      ['-Property NAME', 'Property to sort on (e.g. CPU, Length, Name).'],
+      ['-Descending', 'Largest or Z-to-A first.'],
+      ['-Unique', 'Drop duplicate values while sorting.']
+    ], 'Get-Process | Sort-Object CPU -Descending', 'Always sort before Select-Object -First N to get top-N results.'],
+    ['Where-Object', 'Where-Object { $_.PROP -OP VALUE }  |  Where-Object PROP -OP VALUE', 'Filter pipeline objects, keeping only those matching a condition (aliases: where, ?).', [
+      ['-eq / -ne', 'Equal / not equal (case-insensitive by default; -ceq is case-sensitive).'],
+      ['-gt / -lt / -ge / -le', 'Greater than, less than, greater/equal, less/equal.'],
+      ['-like / -notlike', 'Wildcard pattern match (* and ?).'],
+      ['-match / -notmatch', 'Regular expression match.'],
+      ['-contains / -in', 'Check collection membership.'],
+      ['$_', 'Current object inside a { ... } script block.']
+    ], 'Get-Service | Where-Object Status -eq Running', 'Filter with Where-Object BEFORE Format-Table (Format-Table turns objects into text).'],
+    ['ForEach-Object', 'ForEach-Object { $_.PROP }', 'Run a script block once for every object in the pipeline (aliases: foreach, %).', [
+      ['$_', 'The current object flowing through the pipe.'],
+      ['-Begin / -Process / -End', 'Run setup, per-item, and teardown blocks.']
+    ], 'Get-Process | ForEach-Object { $_.ProcessName }', 'Shorthand % { $_.Name } is very common in one-liners.'],
+    ['Group-Object', 'Group-Object [-Property] NAME [-NoElement]', 'Group pipeline objects sharing a property value and count each group (alias: group).', [
+      ['-Property NAME', 'Property to group by (e.g. Status, Extension).'],
+      ['-NoElement', 'Show only counts and names, omitting the member list.']
+    ], 'Get-Service | Group-Object Status', 'Great for quick frequency tables without writing loops.'],
+    ['Measure-Object', 'Measure-Object [-Line] [-Word] [-Character] [-Sum] [-Average] [-Maximum] [-Minimum]', 'Count rows/lines/words/characters or compute numeric stats on a property (alias: measure).', [
+      ['-Line', 'Count lines of text.'],
+      ['-Word', 'Count words.'],
+      ['-Character', 'Count characters.'],
+      ['-Sum / -Average / -Maximum / -Minimum', 'Numeric statistics on a -Property.']
+    ], 'Get-Content notes.txt | Measure-Object -Line', 'The PowerShell counterpart to Unix wc.'],
+    ['Format-Table', 'Format-Table [PROP,...] [-AutoSize] [-Wrap]', 'Render pipeline objects as aligned columns (alias: ft).', [
+      ['-AutoSize', 'Size columns to fit content cleanly.'],
+      ['-Wrap', 'Wrap long cells instead of truncating with ….']
+    ], 'Get-Process | Format-Table -AutoSize', 'Always place Format-Table at the very END of a pipeline.'],
+    ['Format-List', 'Format-List [PROP,...]', 'Render every object as vertical Key : Value pairs (alias: fl).', [
+      ['*', 'Show every property on the object (Format-List *).']
+    ], 'Get-Service Dhcp | Format-List', 'Best way to inspect all fields of a single object.'],
+    ['Get-Member', 'Get-Member [-MemberType Property|Method]', 'Inspect the type, properties, and methods of objects in a pipeline (alias: gm).', [
+      ['-MemberType TYPE', 'Filter to Property, NoteProperty, or Method.']
+    ], 'Get-Process | Get-Member', 'Run | gm whenever you wonder what properties Where-Object can filter on.'],
+    ['ConvertTo-Json', 'ConvertTo-Json [-Depth N] [-Compress]', 'Serialize pipeline objects into JSON text.', [
+      ['-Depth N', 'Nesting depth to serialize (default 2; raise to 5+ for nested objects).'],
+      ['-Compress', 'Emit compact single-line JSON without whitespace.']
+    ], 'Get-Service | Select-Object -First 2 | ConvertTo-Json', 'Pair with ConvertFrom-Json to parse JSON back into objects.'],
+    ['ConvertFrom-Json', 'ConvertFrom-Json', 'Parse JSON text into live PowerShell objects.', [], '\'{"a":1}\' | ConvertFrom-Json', 'Lets you access JSON fields directly with dot notation (.a).'],
+    ['Out-File', 'Out-File -FilePath FILE [-Append] [-Encoding ENC]', 'Save formatted pipeline output to a file.', [
+      ['-Append', 'Add to the end of FILE instead of overwriting.'],
+      ['-Encoding ENC', 'Character encoding (UTF8, ASCII, etc.).']
+    ], 'Get-Process | Out-File procs.txt', 'Use Tee-Object if you want to both save and keep seeing the output.'],
+    ['Tee-Object', 'Tee-Object -FilePath FILE [-Append]', 'Save pipeline output to a file AND pass it along the pipeline (alias: tee).', [
+      ['-Append', 'Append instead of overwriting.']
+    ], 'Get-Process | Tee-Object procs.txt | Measure-Object', 'Same idea as Unix tee.'],
+    ['Get-FileHash', 'Get-FileHash -Path FILE [-Algorithm SHA256|SHA1|SHA512|MD5]', 'Compute a cryptographic digest of a file’s bytes.', [
+      ['-Algorithm ALG', 'SHA256 (default), SHA1, SHA384, SHA512, or MD5.']
+    ], 'Get-FileHash notes.txt', 'Use to verify file integrity before and after transfers.'],
+    ['Compress-Archive', 'Compress-Archive -Path SRC -DestinationPath OUT.zip [-Force]', 'Create a .zip archive from files or folders.', [
+      ['-DestinationPath ZIP', 'Path of the output zip file.'],
+      ['-Force', 'Overwrite an existing zip file.'],
+      ['-Update', 'Add or refresh files inside an existing zip.']
+    ], 'Compress-Archive notes.txt notes.zip', 'Pair with Expand-Archive to unzip.'],
+    ['Expand-Archive', 'Expand-Archive -Path FILE.zip [-DestinationPath DIR] [-Force]', 'Extract a .zip archive into a directory.', [
+      ['-DestinationPath DIR', 'Folder to extract into.'],
+      ['-Force', 'Overwrite existing extracted files.']
+    ], 'Expand-Archive notes.zip', 'PowerShell’s built-in unzip.'],
+    ['Get-Process', 'Get-Process [[-Name] PATTERN] [-Id PID]', 'List running processes with Id, ProcessName, CPU, and memory (aliases: ps, gps).', [
+      ['-Name PAT', 'Filter by process name (wildcards allowed).'],
+      ['-Id PID', 'Look up one process by numeric PID.']
+    ], 'Get-Process | Sort-Object CPU -Descending | Select-Object -First 5', 'Pipe directly into Stop-Process to terminate matching processes.'],
+    ['Stop-Process', 'Stop-Process [-Id PID | -Name NAME] [-Force] [-WhatIf]', 'Terminate running processes (aliases: kill, spps).', [
+      ['-Id PID', 'Stop by process ID.'],
+      ['-Name NAME', 'Stop by process name.'],
+      ['-Force', 'Stop without prompting for confirmation.']
+    ], 'Stop-Process -Id 2210', 'Check PID with Get-Process first.'],
+    ['Get-Service', 'Get-Service [[-Name] PATTERN]', 'List Windows services and whether each is Running or Stopped (alias: gsv).', [
+      ['-Name PAT', 'Filter by service name wildcard.']
+    ], 'Get-Service | Where-Object Status -eq Running', 'Pair with Start-Service, Stop-Service, and Restart-Service.'],
+    ['Get-Command', 'Get-Command [PATTERN] [-CommandType Cmdlet|Alias|Function]', 'Discover available cmdlets, aliases, functions, and executables (alias: gcm).', [
+      ['-CommandType TYPE', 'Filter to Cmdlet, Alias, Function, or Application.'],
+      ['-Module NAME', 'Show commands belonging to one module.']
+    ], 'Get-Command Get-Net*', 'Fastest way to discover cmdlets when you only remember part of the name.'],
+    ['Get-Alias', 'Get-Alias [NAME] [-Definition CMDLET]', 'Show what a short alias (like ls, gc, sls) maps to (alias: gal).', [
+      ['-Definition CMD', 'Find every alias that points to CMD.']
+    ], 'Get-Alias gci', 'Use Get-Alias -Definition Get-ChildItem to see all shortcuts for one cmdlet.'],
+    ['Invoke-WebRequest', 'Invoke-WebRequest -Uri URL [-Method GET|POST] [-Headers HASH] [-Body STR] [-OutFile FILE]', 'Send an HTTP/HTTPS request and return a response object with StatusCode, Headers, and Content (aliases: iwr, curl, wget).', [
+      ['-Uri URL', 'Target HTTP/HTTPS URL.'],
+      ['-Method VERB', 'GET, POST, PUT, PATCH, DELETE, HEAD.'],
+      ['-Headers HASH', 'Hashtable of request headers.'],
+      ['-Body DATA', 'Request payload string or hashtable.'],
+      ['-OutFile FILE', 'Download response directly to a file.'],
+      ['-UseBasicParsing', 'Avoid legacy IE HTML parser in Windows PowerShell 5.1.']
+    ], 'Invoke-WebRequest https://api.internal/health', 'Use Invoke-RestMethod (irm) when calling JSON APIs to auto-parse JSON.'],
+    ['Invoke-RestMethod', 'Invoke-RestMethod -Uri URL [-Method VERB] [-Body JSON]', 'Call a REST/JSON endpoint and automatically parse the JSON response into PowerShell objects (alias: irm).', [
+      ['-Method VERB', 'HTTP method (GET, POST, PUT, DELETE).'],
+      ['-ContentType TYPE', 'Often "application/json".']
+    ], 'Invoke-RestMethod https://api.internal/health', 'Returns live objects ready for | Select-Object or dot access.'],
+    ['Test-NetConnection', 'Test-NetConnection -ComputerName HOST [-Port N] [-InformationLevel Detailed]', 'Test DNS resolution, ICMP reachability, and whether a specific TCP port is open (alias: tnc).', [
+      ['-Port N', 'TCP port number to probe (e.g. 443, 22, 8080).'],
+      ['-InformationLevel Detailed', 'Include latency, route, and source address.']
+    ], 'Test-NetConnection api.internal -Port 443', 'The PowerShell superpower replacing ping + telnet/nc.'],
+    ['Resolve-DnsName', 'Resolve-DnsName -Name DOMAIN [-Type A|AAAA|MX|TXT|NS] [-Server DNS]', 'Perform DNS lookups and return structured DNS record objects.', [
+      ['-Type TYPE', 'Record type: A, AAAA, CNAME, MX, TXT, NS, SOA.'],
+      ['-Server IP', 'Query a specific DNS server.']
+    ], 'Resolve-DnsName api.internal', 'Returns objects so you can pipe into Select-Object IPAddress.'],
+    ['Get-NetTCPConnection', 'Get-NetTCPConnection [-State Listen|Established] [-LocalPort N]', 'Inspect active TCP sockets, listening ports, and owning process IDs.', [
+      ['-State STATE', 'Filter to Listen, Established, TimeWait, etc.'],
+      ['-LocalPort N', 'Filter to a specific local port.']
+    ], 'Get-NetTCPConnection | Where-Object State -eq Listen', 'Structured PowerShell replacement for netstat -ano.'],
+    ['Get-NetIPAddress', 'Get-NetIPAddress [-AddressFamily IPv4|IPv6]', 'List IP addresses assigned to every network interface.', [
+      ['-AddressFamily FAM', 'IPv4 or IPv6.'],
+      ['-InterfaceAlias NAME', 'Filter to one adapter (e.g. Wi-Fi, Ethernet).']
+    ], 'Get-NetIPAddress', 'Pipe into Format-Table InterfaceAlias,IPAddress for a clean summary.'],
+    ['tree', 'tree [PATH] [/f] [/a] [-L N] [-d]', 'Draw the folder hierarchy as a clean indented tree. Works in both App-only and Whole-PC modes.', [
+      ['/f', 'Include files inside every folder.'],
+      ['/a', 'Use plain ASCII branch lines.'],
+      ['-L N', 'Limit recursion depth to N levels.'],
+      ['-d', 'Show directories only.']
+    ], 'tree -L 2', 'In Whole-PC mode MoundShell uses a fast UTF-8 tree that never hangs on large home folders.']
+  ]) add('powershell', name, syntax, description, labels, [example(sample, 'Try this PowerShell command.')], note, ps);
+
+  /* ---- Comprehensive Command Prompt (CMD) Reference Pages (all /switches) ---- */
+  for (const [name, syntax, description, labels, sample, note] of [
+    ['cd', 'cd [/d] [PATH]', 'Print the current directory (with no arguments) or change to PATH. Also spelled chdir.', [
+      ['/d', 'Change both the drive letter (e.g. D:\\) and directory at the same time.'],
+      ['..', 'Move up one parent directory.'],
+      ['\\', 'Jump to the root of the current drive.']
+    ], 'cd', 'Without /d, switching drives in CMD requires typing the drive letter (e.g. D:).'],
+    ['type', 'type FILE', 'Display the contents of a text file (CMD’s equivalent of cat).', [], 'type notes.txt', 'Pipe into find, findstr, or sort: type notes.txt | find /i "patch".'],
+    ['more', 'more [FILE]  |  COMMAND | more', 'Display text output one screen at a time.', [
+      ['/c', 'Clear screen before displaying each page.'],
+      ['/s', 'Squeeze multiple blank lines into one.'],
+      ['+N', 'Start displaying at line N.']
+    ], 'more notes.txt', 'Works either with a filename or at the end of a pipe.'],
+    ['copy', 'copy [/y] [/v] [/b] SRC DST', 'Copy one or more files to another location.', [
+      ['/y', 'Suppress prompt before overwriting an existing destination file.'],
+      ['/v', 'Verify that new files are written accurately.'],
+      ['/b', 'Binary copy mode (useful when concatenating files with +).']
+    ], 'copy notes.txt notes.bak', 'Use xcopy or robocopy for whole directory trees.'],
+    ['xcopy', 'xcopy SRC DST [/s] [/e] [/i] [/y] [/h]', 'Copy files and directory trees.', [
+      ['/s', 'Copy non-empty subdirectories.'],
+      ['/e', 'Copy all subdirectories including empty ones.'],
+      ['/i', 'Assume destination is a directory when copying multiple files.'],
+      ['/y', 'Overwrite without prompting.'],
+      ['/h', 'Include hidden and system files.']
+    ], 'xcopy notes.txt backup.txt', 'Robocopy is the modern replacement for mirroring folders.'],
+    ['robocopy', 'robocopy SRC DST [FILES] [/e] [/mir] [/mt] [/z]', 'Robust folder copy and mirror tool built into Windows.', [
+      ['/e', 'Copy subdirectories including empty ones.'],
+      ['/mir', 'Mirror a directory tree (warning: deletes extra files in DST).'],
+      ['/mt[:N]', 'Multi-threaded copy (default 8 threads).'],
+      ['/z', 'Restartable mode for unstable network links.'],
+      ['/r:N /w:N', 'Retry count and wait seconds between retries.']
+    ], 'robocopy src dst', 'Test mirrors carefully before using /mir on real folders.'],
+    ['move', 'move [/y] SRC DST', 'Move files or rename a directory.', [
+      ['/y', 'Overwrite destination without prompting.']
+    ], 'move notes.bak archive.txt', 'Use ren to rename in place.'],
+    ['ren', 'ren OLDNAME NEWNAME', 'Rename a file or directory in place (also spelled rename).', [], 'ren archive.txt notes-old.txt', 'NEWNAME must be a name only, not a different drive or folder.'],
+    ['del', 'del [/f] [/s] [/q] [/p] FILE', 'Delete one or more files (also spelled erase).', [
+      ['/f', 'Force deletion of read-only files.'],
+      ['/s', 'Delete matching files from all subdirectories.'],
+      ['/q', 'Quiet mode: no confirmation prompt on wildcards.'],
+      ['/p', 'Prompt before deleting each file.']
+    ], 'del notes-old.txt', 'Use rd /s /q to delete a non-empty folder.'],
+    ['mkdir', 'mkdir PATH', 'Create a directory (and any missing parent directories). Shortcut: md.', [], 'mkdir logs', 'Quote paths with spaces: mkdir "my folder".'],
+    ['rmdir', 'rmdir [/s] [/q] PATH', 'Remove a directory. Shortcut: rd.', [
+      ['/s', 'Remove the directory and all files and subfolders inside it.'],
+      ['/q', 'Quiet mode: do not ask confirmation with /s.']
+    ], 'rmdir logs', 'Without /s, rmdir only removes empty folders.'],
+    ['tree', 'tree [PATH] [/f] [/a]', 'Display a visual tree of folders (and files with /f).', [
+      ['/f', 'Display filenames inside each folder as well as folder names.'],
+      ['/a', 'Use ASCII characters (+---, \\---) instead of extended box-drawing lines.']
+    ], 'tree /f', 'In Whole-PC mode MoundShell renders crisp UTF-8 trees and also supports -L N depth limits.'],
+    ['fc', 'fc [/b] [/l] [/n] [/c] [/w] FILE1 FILE2', 'Compare two files and show line or byte differences.', [
+      ['/n', 'Show line numbers during ASCII comparison.'],
+      ['/c', 'Ignore letter case.'],
+      ['/w', 'Compress whitespace (tabs/spaces) for comparison.'],
+      ['/b', 'Perform a binary byte-by-byte comparison.']
+    ], 'fc notes.txt notes.txt', 'CMD’s built-in counterpart to Unix diff.'],
+    ['attrib', 'attrib [+r|-r] [+h|-h] [+s|-s] [+a|-a] [FILE] [/s] [/d]', 'Display or modify Windows file attributes (Read-only, Hidden, System, Archive).', [
+      ['+h / -h', 'Set or clear the Hidden attribute.'],
+      ['+r / -r', 'Set or clear the Read-only attribute.'],
+      ['+s / -s', 'Set or clear the System attribute.'],
+      ['/s', 'Apply to matching files in all subdirectories.'],
+      ['/d', 'Process folders as well as files.']
+    ], 'attrib notes.txt', 'Run attrib with no flags to inspect current attributes.'],
+    ['icacls', 'icacls PATH [/grant USER:PERM] [/remove USER] [/t] [/c]', 'Display or modify NTFS access control permissions.', [
+      ['/grant USER:(F|M|RX|R|W)', 'Grant Full, Modify, Read+Execute, Read, or Write rights.'],
+      ['/remove USER', 'Remove access rules for USER.'],
+      ['/inheritance:r', 'Remove inherited permissions.'],
+      ['/t', 'Apply recursively to all matching files and subfolders.'],
+      ['/c', 'Continue on errors.']
+    ], 'icacls notes.txt', 'Windows counterpart to chmod/setfacl.'],
+    ['set', 'set [NAME[=VALUE]]  |  set /a NAME=EXPR', 'List environment variables, view variables starting with a prefix, or assign a variable.', [
+      ['/a', 'Evaluate a numeric arithmetic expression (e.g. set /a total=6*7).'],
+      ['/p', 'Prompt the user for input (interactive batch scripts).']
+    ], 'set', 'Read a variable back with percent signs: echo %PATH%.'],
+    ['echo', 'echo TEXT  |  echo %VAR%  |  echo.', 'Print text or expanded %VAR% values, or redirect text into a file.', [
+      ['echo.', 'Print a blank line.'],
+      ['@echo off', 'Hide command echoing inside .bat/.cmd scripts.']
+    ], 'echo hello world', 'Redirect with > file (overwrite) or >> file (append).'],
+    ['where', 'where [/r DIR] [/q] [/t] PATTERN', 'Locate executable files on PATH (or recursively under DIR).', [
+      ['/r DIR', 'Search recursively starting at DIR.'],
+      ['/t', 'Display file size, date, and time alongside each match.'],
+      ['/q', 'Quiet mode: return exit code only.']
+    ], 'where ping', 'CMD’s equivalent of Unix which.'],
+    ['whoami', 'whoami [/all | /groups | /priv | /user]', 'Print current domain\\user, group memberships, and Windows privileges.', [
+      ['/all', 'Show user SID, groups, and security privileges.'],
+      ['/groups', 'List group memberships.'],
+      ['/priv', 'List enabled/disabled Windows security privileges.']
+    ], 'whoami', 'whoami /priv is essential when auditing Windows permissions.'],
+    ['systeminfo', 'systeminfo [/fo TABLE|LIST|CSV]', 'Display detailed OS build, hardware, RAM, boot time, hotfixes, and NIC info.', [
+      ['/fo FORMAT', 'Output as LIST (default), TABLE, or CSV.']
+    ], 'systeminfo', 'Pipe into findstr (systeminfo | findstr /i "OS Boot") for quick summaries.'],
+    ['tasklist', 'tasklist [/v] [/svc] [/fi FILTER] [/fo TABLE|CSV|LIST]', 'List running processes with image name, PID, session, and memory usage.', [
+      ['/v', 'Verbose output including status, user, CPU time, and window title.'],
+      ['/svc', 'Display services hosted inside each process.'],
+      ['/fi FILTER', 'Filter rows (e.g. /fi "memusage gt 50000").'],
+      ['/fo FORMAT', 'TABLE, LIST, or CSV output.']
+    ], 'tasklist', 'Pipe into findstr to locate a specific PID for taskkill.'],
+    ['sc', 'sc <query|start|stop|qc|config> [SERVICE]', 'Inspect and control Windows services via the Service Control Manager.', [
+      ['query [NAME]', 'Show service status and state.'],
+      ['qc NAME', 'Query service configuration and binary path.'],
+      ['start / stop NAME', 'Start or stop a Windows service.']
+    ], 'sc query WinDefend', 'In PowerShell, use sc.exe (because sc is an alias for Set-Content).'],
+    ['schtasks', 'schtasks /query [/fo LIST|TABLE|CSV] [/v]', 'View or manage Windows Scheduled Tasks.', [
+      ['/query', 'List scheduled tasks.'],
+      ['/fo FORMAT', 'Format output as TABLE, LIST, or CSV.'],
+      ['/v', 'Verbose details including command run and author.']
+    ], 'schtasks', 'Windows counterpart to crontab.'],
+    ['reg', 'reg <query|add|delete|export> KEY [/s] [/v VALUE]', 'Read or edit Windows Registry keys from the command line.', [
+      ['query KEY', 'List subkeys and values under KEY (HKLM, HKCU, etc.).'],
+      ['/s', 'Recurse into all subkeys.'],
+      ['/v NAME', 'Query one specific value name.']
+    ], 'reg query HKLM\\Software', 'Always export a key with reg export before modifying real Registry keys.'],
+    ['net', 'net <user|localgroup|share|start|stop|use> [ARGS]', 'Manage local accounts, groups, network shares, and services.', [
+      ['user [NAME]', 'List user accounts or inspect one account.'],
+      ['localgroup [NAME]', 'List local groups or members of one group.'],
+      ['share', 'List shared folders on this PC.'],
+      ['start / stop SVC', 'List running services or start/stop one.']
+    ], 'net user', 'net localgroup Administrators shows every admin account.'],
+    ['ipconfig', 'ipconfig [/all | /flushdns | /release | /renew | /displaydns]', 'Inspect IPv4/IPv6 network adapter settings and manage DHCP/DNS cache.', [
+      ['/all', 'Full details: MAC address, DHCP server, DNS servers, lease times.'],
+      ['/flushdns', 'Clear the Windows DNS resolver cache.'],
+      ['/displaydns', 'Show cached DNS records.'],
+      ['/release / /renew', 'Release or renew DHCP leases.']
+    ], 'ipconfig /all', 'ipconfig /flushdns fixes stale DNS entries immediately.'],
+    ['ping', 'ping [-n COUNT] [-t] [-l BYTES] [-4|-6] HOST', 'Send ICMP echo requests to test host reachability and round-trip latency.', [
+      ['-n COUNT', 'Number of echo requests to send (default 4).'],
+      ['-t', 'Ping continuously until stopped with Ctrl+C.'],
+      ['-l BYTES', 'Set send buffer size.'],
+      ['-4 / -6', 'Force IPv4 or IPv6.']
+    ], 'ping -n 2 10.0.0.5', 'Note CMD uses -n for count while Unix ping uses -c.'],
+    ['tracert', 'tracert [-d] [-h MAXHOPS] [-w MS] HOST', 'Trace the network router hops to a destination host.', [
+      ['-d', 'Do not resolve IP addresses to hostnames (much faster).'],
+      ['-h N', 'Maximum number of hops (default 30).'],
+      ['-w MS', 'Timeout per reply in milliseconds.']
+    ], 'tracert -d 10.0.0.5', 'Use -d to skip slow reverse-DNS lookups.'],
+    ['netstat', 'netstat [-a] [-n] [-o] [-b] [-p PROTO] [-r]', 'Display active network connections, listening ports, PIDs, and routing table.', [
+      ['-a', 'Show all connections and listening ports.'],
+      ['-n', 'Display numerical addresses and ports (skip DNS).'],
+      ['-o', 'Show owning process ID (PID) for each connection.'],
+      ['-r', 'Display the routing table.'],
+      ['-p TCP|UDP', 'Filter by protocol.']
+    ], 'netstat -ano', 'netstat -ano | findstr LISTENING shows every listening port and PID.'],
+    ['nslookup', 'nslookup [-type=TYPE] DOMAIN [SERVER]', 'Query DNS records for a domain name or reverse-lookup an IP.', [
+      ['-type=TXT|MX|NS|AAAA', 'Query a specific DNS record type.']
+    ], 'nslookup api.internal', 'Pass a DNS server IP at the end (e.g. nslookup example.com 1.1.1.1).'],
+    ['arp', 'arp -a', 'Display or modify the IP-to-MAC address neighbor cache.', [
+      ['-a', 'List all current ARP table entries.']
+    ], 'arp -a', 'Useful for seeing hosts on your local LAN segment.'],
+    ['route', 'route print', 'Inspect or modify the Windows IPv4/IPv6 routing table.', [
+      ['print', 'Display the current routing table and default gateway.']
+    ], 'route print', 'Check the 0.0.0.0 route to find your default gateway.'],
+    ['winget', 'winget <list|search|install|upgrade|uninstall> [PKG]', 'Windows Package Manager CLI for searching and managing installed software.', [
+      ['list', 'List installed applications.'],
+      ['search TERM', 'Search the winget catalog.'],
+      ['install ID', 'Install a package.'],
+      ['upgrade --all', 'Upgrade installed packages.']
+    ], 'winget list', 'Works natively in Whole-PC mode on Windows 10/11.'],
+    ['timeout', 'timeout /t SECONDS [/nobreak]', 'Pause script execution for a specified number of seconds.', [
+      ['/t SECONDS', 'Number of seconds to wait.'],
+      ['/nobreak', 'Ignore key presses while waiting (Ctrl+C still stops).']
+    ], 'timeout /t 2', 'Useful for waiting between retries in batch scripts.'],
+    ['call', 'call COMMAND', 'Invoke another batch file or command and return control cleanly.', [], 'call echo ok', 'Prevents a nested batch file from terminating the caller.'],
+    ['rem', 'rem COMMENT TEXT', 'Write a non-executing comment line in a batch file or command.', [], 'rem step 1', 'Ignored by CMD; use to document scripts.']
+  ]) add('cmd', name, syntax, description, labels, [example(sample, 'Try this Command Prompt command.')], note, ms + name.toLowerCase());
+
+  /* ---- Comprehensive Zsh / macOS Reference Pages (all flags & examples) ---- */
+  const zshDoc = 'https://zsh.sourceforge.io/Doc/Release/';
+  pages.zsh = Object.assign(Object.create(null), pages.bash || {});
+  for (const [name, syntax, description, labels, sample, note] of [
+    ['brew', 'brew <list|install|uninstall|search|info|update|upgrade|doctor|services|--version|--prefix> [FORMULA]', 'Homebrew package manager for macOS formulae, casks, and background services.', [
+      ['list', 'List every installed Homebrew formula.'],
+      ['search TERM', 'Search available macOS formulae.'],
+      ['install FORMULA', 'Download and install a formula into /opt/homebrew.'],
+      ['uninstall FORMULA', 'Remove an installed formula.'],
+      ['info FORMULA', 'Show version, dependencies, and install status.'],
+      ['update / upgrade', 'Fetch newest formula definitions or upgrade installed packages.'],
+      ['services list', 'Inspect background launchd services managed by Homebrew.'],
+      ['doctor', 'Diagnose common Homebrew configuration issues.'],
+      ['--prefix', 'Print Homebrew installation root (/opt/homebrew on Apple Silicon).']
+    ], 'brew list', 'In Whole-PC mode on Windows, `brew list` and `brew search` delegate to winget automatically.'],
+    ['sw_vers', 'sw_vers [-productName | -productVersion | -buildVersion]', 'Print the macOS product name, release version, and Darwin build identifier.', [
+      ['-productName', 'Print only the product name (e.g. macOS).'],
+      ['-productVersion', 'Print only the release version (e.g. 15.2).'],
+      ['-buildVersion', 'Print only the build identifier (e.g. 24C101).']
+    ], 'sw_vers', 'The macOS counterpart to /etc/os-release or winver.'],
+    ['pbcopy', 'COMMAND | pbcopy', 'Copy piped standard input directly into the system clipboard.', [], 'echo "hello macOS" | pbcopy', 'In Whole-PC mode this writes to your real PC clipboard! Pair with pbpaste.'],
+    ['pbpaste', 'pbpaste', 'Write the current system clipboard contents to standard output.', [], 'pbpaste', 'Pipe into wc, grep, or > clip.txt to process clipboard text.'],
+    ['open', 'open [-a APP] [-R] [-e] TARGET', 'Open a file, directory, or URL with macOS’s default app, a specific app (-a), or reveal it in Finder/Explorer (-R).', [
+      ['-a APP', 'Open target with the named application (e.g. -a Safari).'],
+      ['-R', 'Reveal the file in Finder (or Explorer in Whole-PC Windows mode).'],
+      ['-e', 'Open the file in TextEdit.']
+    ], 'open notes.txt', 'Works on local files, folders (`open .`), and https:// URLs.'],
+    ['mdfind', 'mdfind [-name] [-onlyin DIR] QUERY', 'Search files across folders by filename or text content using Spotlight.', [
+      ['-name QUERY', 'Match filenames only (faster than full-text search).'],
+      ['-onlyin DIR', 'Restrict the search to one directory tree.']
+    ], 'mdfind todo', 'Fast macOS Spotlight search directly from the terminal.'],
+    ['mdls', 'mdls FILE', 'Display Spotlight metadata attributes (kMDItemFSName, size, kind, timestamps) for a file.', [], 'mdls notes.txt', 'Shows richer Spotlight metadata than plain ls -l.'],
+    ['defaults', 'defaults <domains|read|write|delete> [DOMAIN] [KEY] [VALUE]', 'Read, modify, or delete macOS user preference plists (Finder, Dock, NSGlobalDomain).', [
+      ['domains', 'List all preference domains.'],
+      ['read DOMAIN [KEY]', 'Show all preferences in a domain, or one key.'],
+      ['write DOMAIN KEY VAL', 'Set a preference key (supports -bool, -int, -string).'],
+      ['delete DOMAIN KEY', 'Remove a custom preference key.']
+    ], 'defaults read com.apple.finder', 'Classic way to toggle hidden macOS settings like AppleShowAllFiles.'],
+    ['launchctl', 'launchctl <list|print|start|stop|bootstrap|bootout> [LABEL]', 'Inspect and control macOS launchd background daemons and user agents.', [
+      ['list', 'List loaded launchd services with PID and exit status.'],
+      ['print TARGET', 'Show detailed service status and binary path.'],
+      ['start / stop LABEL', 'Start or stop a launchd job.']
+    ], 'launchctl list', 'The macOS counterpart to Linux systemctl.'],
+    ['diskutil', 'diskutil <list|info|apfs> [DISK]', 'Inspect physical disks, partitions, and APFS containers/volumes on macOS.', [
+      ['list', 'List all attached disks and partitions.'],
+      ['info DISK', 'Show detailed capacity, mount point, and filesystem for a volume.'],
+      ['apfs list', 'Show APFS containers and synthesized volumes.']
+    ], 'diskutil list', 'Use diskutil info disk3s1 to check free space and APFS details.'],
+    ['sysctl', 'sysctl [-a] [-n] [KEY]', 'Query Darwin kernel, CPU, memory, and hardware variables.', [
+      ['-a', 'List all available sysctl parameters.'],
+      ['-n', 'Print values only without key names (ideal for scripts).']
+    ], 'sysctl hw.ncpu', 'Try sysctl -n machdep.cpu.brand_string for the CPU model.'],
+    ['system_profiler', 'system_profiler [SPHardwareDataType|SPSoftwareDataType|SPMemoryDataType|SPNetworkDataType]', 'Print detailed Mac hardware, macOS software, memory, or network reports.', [
+      ['SPHardwareDataType', 'Model, Apple Silicon chip, cores, and RAM.'],
+      ['SPSoftwareDataType', 'macOS version, kernel, host, and user.'],
+      ['SPMemoryDataType', 'Memory capacity and type.'],
+      ['SPNetworkDataType', 'Interfaces and IP configuration.']
+    ], 'system_profiler SPHardwareDataType', 'macOS’s complete system inventory CLI.'],
+    ['scutil', 'scutil [--get ComputerName|LocalHostName|HostName | --dns | --nwi]', 'Inspect macOS system names, DNS resolver configuration, and network state.', [
+      ['--get KEY', 'Read ComputerName, LocalHostName, or HostName.'],
+      ['--dns', 'Display active DNS resolvers and search domains.'],
+      ['--nwi', 'Display network interface reachability summary.']
+    ], 'scutil --get ComputerName', 'scutil --dns shows the real resolver order macOS uses.'],
+    ['networksetup', 'networksetup <-listallhardwareports|-listallnetworkservices|-getinfo SVC|-getdnsservers SVC>', 'Inspect macOS network hardware ports, Wi-Fi IP settings, and DNS servers.', [
+      ['-listallhardwareports', 'List hardware ports, device names (en0), and MAC addresses.'],
+      ['-listallnetworkservices', 'List enabled/disabled network services.'],
+      ['-getinfo Wi-Fi', 'Show DHCP IP address, mask, and router.'],
+      ['-getdnsservers Wi-Fi', 'Show configured DNS servers.']
+    ], 'networksetup -listallhardwareports', 'Handy for scripting Wi-Fi and DNS inspection on macOS.'],
+    ['pmset', 'pmset [-g [batt|therm|assertions]]', 'Check macOS battery charge, power source, sleep timers, and thermal state.', [
+      ['-g batt', 'Battery percentage, charging state, and remaining time.'],
+      ['-g therm', 'Thermal throttling status.'],
+      ['-g assertions', 'Active processes preventing sleep.']
+    ], 'pmset -g batt', 'Pair with caffeinate to keep a Mac awake during long jobs.'],
+    ['shasum', 'shasum [-a 1|256|512] [FILE]', 'Compute SHA-1, SHA-256, or SHA-512 checksums on macOS (files or piped stdin).', [
+      ['-a 256', 'Use SHA-256 (recommended).'],
+      ['-a 512', 'Use SHA-512.'],
+      ['-a 1', 'Use SHA-1 (default if -a omitted).']
+    ], 'shasum -a 256 notes.txt', 'macOS ships shasum by default instead of GNU sha256sum.'],
+    ['md5', 'md5 [-q] [-s STRING] [FILE]', 'Compute BSD/macOS MD5 digests of files, literal strings (-s), or stdin.', [
+      ['-q', 'Quiet mode: print only the hex digest without the filename label.'],
+      ['-s STRING', 'Hash a literal string directly from the command line.']
+    ], 'md5 -q -s abc', 'Notice macOS uses `md5 -s "text"` whereas Linux uses `md5sum`.'],
+    ['vm_stat', 'vm_stat', 'Display Mach virtual memory page counters (free, active, inactive, wired, compressed).', [], 'vm_stat', 'macOS’s native memory breakdown (multiply pages by page size).'],
+    ['say', 'say [-v VOICE] TEXT', 'Speak text aloud using macOS speech synthesis (or Windows SAPI in Whole-PC mode).', [
+      ['-v VOICE', 'Choose voice (e.g. Samantha, Alex, Daniel; -v ? lists voices).']
+    ], 'say "Build finished"', 'Great at the end of a long command: make && say "Done".'],
+    ['ditto', 'ditto SRC DST', 'Copy files and folder trees preserving macOS attributes and permissions.', [], 'ditto notes.txt /tmp/notes-copy.txt', 'Popular macOS alternative to cp -r.'],
+    ['xattr', 'xattr [-l] [-w ATTR VAL] [-d ATTR] [-c] FILE', 'View, write, delete, or clear macOS extended file attributes (such as com.apple.quarantine).', [
+      ['-l', 'List both attribute names and values.'],
+      ['-w ATTR VAL', 'Write an extended attribute.'],
+      ['-d ATTR', 'Delete one named attribute.'],
+      ['-c', 'Clear all extended attributes from FILE.']
+    ], 'xattr -l notes.txt', 'Use xattr -d com.apple.quarantine app to inspect/clear download quarantine flags.'],
+    ['chflags', 'chflags <hidden|nohidden|uchg|nouchg> FILE', 'Set or clear BSD/macOS filesystem flags such as hidden or immutable (uchg).', [
+      ['hidden / nohidden', 'Hide or unhide a file/folder in Finder.'],
+      ['uchg / nouchg', 'Lock or unlock a file against modification.']
+    ], 'chflags hidden notes.txt', 'macOS counterpart to Windows attrib +h / -h.'],
+    ['plutil', 'plutil [-lint | -p | -convert json|xml1] FILE', 'Validate syntax or inspect macOS .plist property list files.', [
+      ['-lint', 'Verify plist syntax (prints OK or error).'],
+      ['-p', 'Pretty-print the property list.']
+    ], 'plutil -lint /System/Library/CoreServices/SystemVersion.plist', 'Run plutil -lint after editing any launchd or preference plist.'],
+    ['codesign', 'codesign [-dv | -v | --verify] TARGET', 'Inspect or verify macOS app bundle and binary code signatures.', [
+      ['-dv', 'Display signing identifier, format, and certificate authority.'],
+      ['-v, --verify', 'Verify that the signature and sealed resources are valid.']
+    ], 'codesign -dv /Applications/Moundshroud.app', 'Pair with spctl --status and csrutil status for macOS security checks.'],
+    ['setopt', 'setopt [OPTION ...]', 'List currently enabled Zsh shell options, or turn on Zsh options (case/underscore-insensitive).', [
+      ['autocd', 'Type a folder name alone to cd into it.'],
+      ['extendedglob', 'Enable advanced Zsh globbing operators (#, ~, ^).'],
+      ['sharehistory', 'Share command history live across Zsh tabs.'],
+      ['histignoredups', 'Skip consecutive duplicate commands in history.'],
+      ['nomatch', 'Report an error if a glob matches no files.']
+    ], 'setopt', 'Use unsetopt OPTION (or setopt NO_OPTION) to turn an option off.'],
+    ['unsetopt', 'unsetopt OPTION ...', 'Turn off one or more Zsh shell options for the current session.', [], 'unsetopt nomatch', 'Disabling nomatch stops Zsh from complaining about unquoted URLs with ? or *.'],
+    ['print', 'print [-r] [-n] [-l] [-P] [ARGS ...]', 'Zsh’s native output builtin — cleaner and more predictable than echo.', [
+      ['-l', 'Print each argument on its own line.'],
+      ['-n', 'Omit the trailing newline.'],
+      ['-r', 'Raw mode: do not interpret backslash escapes.'],
+      ['-P', 'Expand Zsh prompt sequences (%n user, %m host, %~ cwd).']
+    ], 'print -l one two three', 'Preferred over echo inside Zsh scripts and functions.'],
+    ['whence', 'whence [-v | -a | -w | -p] NAME ...', 'Show how Zsh resolves a command name: alias, shell builtin, function, or filesystem binary.', [
+      ['-v', 'Verbose sentence describing what NAME resolves to.'],
+      ['-w', 'Print the category (alias, builtin, function, command).'],
+      ['-a', 'Show every matching definition, not just the first.'],
+      ['-p', 'Force a PATH search, ignoring aliases and builtins.']
+    ], 'whence -v ls', 'Zsh’s built-in upgrade over both type and which.'],
+    ['autoload', 'autoload [-U] [-z] [FUNC ...]', 'Mark Zsh functions (such as compinit, colors, vcs_info) for lazy loading on first call.', [
+      ['-U', 'Do not expand aliases when loading the function.'],
+      ['-z', 'Load using Zsh-style autoloading.']
+    ], 'autoload -Uz compinit', 'Standard line in ~/.zshrc right before compinit.'],
+    ['zstyle', 'zstyle [PATTERN STYLE VALUES ...]', 'View or set Zsh completion and module style rules.', [], 'zstyle', 'Controls completion menu behavior, case-insensitive matching, and vcs_info.'],
+    ['zmodload', 'zmodload [MODULE ...]', 'List currently loaded Zsh binary modules or load a new module.', [], 'zmodload', 'Modules like zsh/zle and zsh/complete power Zsh’s interactive features.'],
+    ['dirs', 'dirs [-v | -p]', 'Print the Zsh directory stack populated by pushd.', [
+      ['-v', 'Numbered vertical stack list.'],
+      ['-p', 'One directory per line.']
+    ], 'dirs -v', 'Pair with pushd and popd to bounce between folders effortlessly.'],
+    ['pushd', 'pushd [DIR]', 'Push the current directory onto the Zsh directory stack and move into DIR.', [], 'pushd projects', 'Run popd to return immediately.'],
+    ['popd', 'popd', 'Pop the top directory off the Zsh directory stack and jump back to it.', [], 'popd', 'Works together with pushd and dirs -v.'],
+    ['bindkey', 'bindkey [-l | -e | -v]', 'Inspect Zsh Line Editor (ZLE) keymaps or switch between Emacs (-e) and Vi (-v) editing modes.', [
+      ['-l', 'List available ZLE keymaps.'],
+      ['-e', 'Select Emacs-style keybindings (Ctrl+A, Ctrl+E, Ctrl+R).'],
+      ['-v', 'Select Vi-style keybindings.']
+    ], 'bindkey -l', 'Ctrl+R searches history interactively in both Bash and Zsh.'],
+    ['zsh', 'zsh [--version | -c COMMAND]', 'Check the Zsh version or run a one-liner in a subshell.', [
+      ['--version', 'Print Zsh version and target architecture.'],
+      ['-c COMMAND', 'Run COMMAND string and exit.']
+    ], 'zsh --version', 'macOS ships Zsh as the default login shell since macOS Catalina.']
+  ]) add('zsh', name, syntax, description, labels, [example(sample, 'Try this Zsh / macOS command.')], note, zshDoc);
+
+  TP.manualContent = { pages, references: { bash, zsh: zshDoc, powershell: ps, cmd: ms + 'windows-commands', python: py, node, sql, git: git + 'git', docker, crypto: core } };
 })();

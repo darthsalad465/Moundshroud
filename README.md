@@ -76,6 +76,82 @@ Moundshroud opens to **Today**. Its main areas include:
 
 The exact tabs and available features can change by version. The in-app **Guide**, **App Map**, and **Settings → Run a self-test** are the best places to check what is available in your copy.
 
+<!-- BEGIN GENERATED DOWNLOADS -->
+## Downloads
+
+Everything below is a download. The first list is what makes the app run acceptably; the second is what the app already contains on this PC (some of it arrived during setup, some from **Prepare → Stock up**, and it can all be removed and fetched again there). Name links go to the project that publishes each component; its licence and terms are its own.
+
+### Needed to run acceptably
+
+- **[Node.js LTS](https://nodejs.org/en/download)** — Runs the local server the app window talks to. Tested with Node.js 24.
+- **[Microsoft Edge](https://www.microsoft.com/edge)** — Shows the app window. Already present on Windows 10 and 11.
+- **[Ollama](https://ollama.com/download)** — Runs the AI models on this PC. Setup installs the app’s own copy (about 1 GB).
+- **[Qwen 3.5 0.8B](https://ollama.com/library/qwen3.5)** — The starter chat model that still answers on a small PC (about 0.6 GB).
+- **[Qwen 3.5 2B](https://ollama.com/library/qwen3.5)** — The second starter model: better answers, still light (about 1.4 GB).
+- **[Kiwix tools (kiwix-serve)](https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-x86_64-3.8.1.zip)** — Opens downloaded offline books (.zim). Without it no library book can be read (17 MB).
+- **[LibreOffice](https://www.libreoffice.org/download/download-libreoffice/)** — Creates, converts and edits Word, Excel, PowerPoint, PDF and older document formats.
+- **[Python 3.10 or newer](https://www.python.org/downloads/)** — Only for the optional MusicGen, Respan Gateway and song-tool installers.
+
+### Included with the app
+
+**Programs and engines**
+
+- **[Tor Browser](https://www.torproject.org/download/)** — Private browsing from the 🧅 Tor button; checked against the Tor Project’s published fingerprint (about 121 MB).
+- **[Godot 4.7](https://godotengine.org/download/windows/)** — Game Studio’s engine, kept in engines\godot.
+- **[Godot export templates](https://godotengine.org/download/)** — Let Game Studio export a finished game.
+- **[Stockfish 19](https://stockfishchess.org/download/)** — Full-strength chess play and analysis (78 MB).
+- **[Kiwix](https://www.kiwix.org/)** — The reader behind Library, Search and the AI’s offline answers.
+- **[CyberChef](https://github.com/gchq/CyberChef)** — The data-transformation toolbox in Cyber (about 80 MB).
+- **[stable-diffusion.cpp (sd-cli)](https://github.com/leejet/stable-diffusion.cpp)** — The program that makes pictures and video clips on this PC (about 28 MB).
+- **[FFmpeg](https://ffmpeg.org/download.html)** — Sound and video conversion in Tools › Converter, from imageio-ffmpeg.
+
+**Search tools**
+
+- **[ripgrep (rg)](https://github.com/BurntSushi/ripgrep)** — Fast text search in engines\micro.
+- **[fd](https://github.com/sharkdp/fd)** — Fast file discovery in engines\micro.
+- **[jq](https://jqlang.github.io/jq/)** — JSON querying in engines\micro and the Whole-PC shell.
+- **[sd](https://github.com/chmln/sd)** — Find-and-replace on text in engines\micro.
+
+**Voices and speech**
+
+- **[Piper](https://github.com/rhasspy/piper)** — The on-device text-to-speech engine.
+- **[Piper voices](https://huggingface.co/rhasspy/piper-voices)** — The read-aloud voices in piper\voices; more can be downloaded from Stock up.
+- **[Whisper (ggml base.en)](https://huggingface.co/ggerganov/whisper.cpp)** — Voice typing and Ctrl+Alt+V, in voice\ggml-base.en.bin (about 142 MB).
+
+**AI models**
+
+- **[SDXL-Turbo](https://huggingface.co/stabilityai/sdxl-turbo)** — Studio › AI art and the pixel-art tool (about 6.5 GB, or 3.9 GB once compacted).
+- **[MusicGen-small](https://huggingface.co/facebook/musicgen-small)** — “Compose from words” in the Music studio (about 2.4 GB, then 1.2 GB).
+- **[Wan 2.1 (1.3B)](https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged)** — Studio › AI art › Video, through the same sd-cli program (about 6.7 GB).
+
+**Books and data**
+
+- **[Kiwix books (.zim)](https://library.kiwix.org/)** — Wikipedia, Stack Exchange, manuals and classics in nomad\library; chosen in Prepare › Stock up.
+- **[Music library](https://archive.org/details/audio)** — Public-domain and Creative Commons recordings in web\music, with their sources recorded.
+- **[King James Bible](https://www.gutenberg.org/ebooks/10)** — The KJV with the Apocrypha, in web\data\bible-kjv.json.
+- **[World English Bible](https://ebible.org/web/)** — The WEB Catholic edition, in web\data\bible-web.json.
+- **[Christian texts](https://www.ccel.org/)** — The Church Fathers, Aquinas, the Catholic Encyclopedia and more, in data\christian-texts (sources in its _sources.json).
+- **[Natural Earth and city data](https://www.naturalearthdata.com/)** — The offline 3D Globe’s map and city data in web\vendor\globe.
+
+**Bundled libraries**
+
+- **[Mermaid](https://mermaid.js.org/)** — Diagrams in notes and documents.
+- **[math.js](https://mathjs.org/)** — Calculator and unit maths.
+- **[MapLibre GL JS](https://maplibre.org/)** — The 3D Globe renderer.
+- **[Pyodide](https://pyodide.org/)** — Python that runs in the page, for the offline coding sandbox.
+- **[sql.js](https://sql.js.org/)** — SQLite in the page, for the SQL shell and data tools.
+- **[wavesurfer.js](https://wavesurfer.xyz/)** — Waveforms for the music and voice players.
+- **[Tonal](https://tonaljs.github.io/)** — Music theory behind the music tools.
+- **[Turf.js](https://turfjs.org/)** — Map calculations in the Globe.
+- **[chrono-node](https://github.com/wanasit/chrono)** — Reads dates out of ordinary sentences.
+- **[astronomy-engine](https://github.com/cosinekitty/astronomy)** — The Sky chart’s positions.
+- **[abcjs](https://abcjs.net/)** — Music notation in the music tools.
+- **[Readability.js](https://github.com/mozilla/readability)** — Turns a web page into readable text in the Browser.
+- **[micro libraries](https://github.com/joewalnes/codejar)** — The small single-purpose libraries in web\vendor\micro (CodeJar, js-yaml, fflate, diff, exifr and others).
+
+> Other books, models and voices can be added later from **Prepare → Stock up**. Offline books come from [library.kiwix.org](https://library.kiwix.org/), voices and models from [Hugging Face](https://huggingface.co/), and engines from their GitHub releases.
+<!-- END GENERATED DOWNLOADS -->
+
 ## Privacy and internet access
 
 Moundshroud is designed to work offline, but not every feature is offline. Local chat uses Ollama and a model installed on this PC. Offline books and other large resources must be downloaded before they can be used. News refresh, web search, online AI providers, mail connections, Lichess, map tiles, live Globe layers, and downloads need internet access.
@@ -90,7 +166,7 @@ Internet features are controlled in Settings. Review each feature before enablin
 - An internet connection during setup, to fetch the app's own Ollama and the small Qwen 3.5 models (0.8B and 2B). After that, AI chat runs on this PC and nothing else has to be installed.
 - Enough disk space for the models and optional offline libraries you choose. These downloads can be many gigabytes.
 
-LibreOffice and additional local engines enable some optional features. Setup can offer Kiwix, which is needed to read downloaded `.zim` offline books. Optional components can also be installed later from the relevant app section or setup scripts.
+LibreOffice and additional local engines enable some optional features. Setup can offer Kiwix, which is needed to read downloaded `.zim` offline books. Optional components can also be installed later from the relevant app section or setup scripts. Every required and included download is listed, with a link for each, under [Downloads](#downloads).
 
 ## Install and open
 

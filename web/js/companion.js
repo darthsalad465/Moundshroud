@@ -75,18 +75,28 @@
 
   let t1 = 0, lastAct = Date.now(), asleep = false, walkRaf = 0, walkResolve = null, followCursor = false, perchedEl = null, pointMode = false;
   let pos = { x: 14, y: 14 }; // x = left px, y = bottom px
-  const homeCoords = () => ({ x: document.documentElement.classList.contains('rail-min') ? 6 : 14, y: 14 });
+  let dockOffset = 0;
+  const homeCoords = () => ({ x: document.documentElement.classList.contains('rail-min') ? 6 : 14, y: 14 + dockOffset });
   const isAtHome = () => { const h = homeCoords(); return Math.hypot(pos.x - h.x, pos.y - h.y) < 24; };
 
   const applyPos = (x, y) => {
     const W = innerWidth || 1024, H = innerHeight || 768;
     pos.x = Math.max(6, Math.min(W - 76, x));
-    pos.y = Math.max(8, Math.min(H - 78, y));
+    pos.y = Math.max(8 + dockOffset, Math.min(H - 78, y));
     el.style.left = Math.round(pos.x) + 'px';
     el.style.bottom = Math.round(pos.y) + 'px';
     el.classList.toggle('flip-bub', pos.x > W * 0.62);
     try { dispatchEvent(new CustomEvent('companion-move', { detail: { x: pos.x, y: pos.y, clientX: pos.x + 33, clientY: H - pos.y - 33 } })); } catch (e) { }
   };
+
+  A.on('desktop:geometry', height => {
+    const wasHome = isAtHome();
+    dockOffset = height;
+    if (wasHome) {
+      const home = homeCoords();
+      applyPos(home.x, home.y);
+    } else applyPos(pos.x, pos.y);
+  });
 
   const spawnStep = () => {
     if (document.hidden) return;

@@ -1,0 +1,86 @@
+/* Styles for the Deep Eye workspace. */
+.deep-eye { flex: 1; min-height: 0; }
+.deep-eye [hidden] { display: none; }
+.deep-eye > header { margin-bottom: 16px; }
+.deep-eye > header h2 { margin: 0 0 6px; }
+.deep-eye > header p { margin: 0; }
+.deep-eye-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.deep-eye-grid .card { min-width: 0; margin: 0; }
+.deep-eye-grid input { display: block; max-width: 100%; margin: 8px 0; }
+.deep-eye-grid [role="status"] { overflow-wrap: anywhere; }
+.deep-eye-toolbar { display: flex; flex-wrap: wrap; gap: 12px; }
+.deep-eye-toolbar label { display: flex; align-items: center; gap: 8px; }
+.deep-eye-finding { margin: 0 0 8px; }
+.deep-eye-finding summary { cursor: pointer; overflow-wrap: anywhere; }
+.deep-eye-severity {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 12px;
+  padding: 1px 7px;
+  margin-inline: 6px;
+  font-size: 0.75rem;
+  text-transform: capitalize;
+}
+.deep-eye-severity[data-level="critical"],
+.deep-eye-severity[data-level="high"] { color: var(--bad); }
+.deep-eye-location { margin-top: 8px; overflow-wrap: anywhere; }
+.deep-eye-remediation { margin-bottom: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deep-eye-pages { gap: 8px; margin-top: 12px; }
+.deep-eye [data-de-clear] { margin-top: 16px; }
+.deep-eye-mode { gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.deep-eye-tabs { gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.deep-eye-scan-row { gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.deep-eye-scan-row input { flex: 1; min-width: min(100%, 220px); }
+.deep-eye-param { width: 8em; }
+.deep-eye-progress { margin: 12px 0 0; overflow-wrap: anywhere; }
+.deep-eye-payload {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0 0 8px;
+}
+.deep-eye-payload-body { flex: 1; min-width: 0; }
+.deep-eye-payload code {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.deep-eye [data-de-copy-all] { margin-top: 12px; }
+.deep-eye-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.deep-eye-table th,
+.deep-eye-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.deep-eye-table tbody tr:hover { background: var(--panel2); }
+.deep-eye-table [data-de-row] { cursor: pointer; }
+.deep-eye-bad td { color: var(--bad); }
+.deep-eye-mono { font-family: Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
+.deep-eye-pre {
+  margin: 6px 0 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel2);
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 320px;
+  overflow: auto;
+}
+.deep-eye-step { margin: 0 0 10px; }
+.deep-eye-step p { max-width: 74ch; }
+.deep-eye [data-de-plan-note] { margin-bottom: 12px; }
+.deep-eye [data-de-retest-summary] { margin-bottom: 10px; }
+.deep-eye [data-de-baseline] { max-width: 100%; }

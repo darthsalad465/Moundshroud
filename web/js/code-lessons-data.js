@@ -1052,6 +1052,50 @@ const CodeLessons = (() => {
     UNITS[lang] = U(lang, NEWTOPICS[lang].map((topics, i) => [ls[i] ? ls[i].t : 'Lesson ' + (i + 1), topics, ls[i] ? ls[i].id : '']));
   });
   const BYID = {}; LESSONS.forEach(l => { BYID[l.id] = l; });
+  const COURSE_META = {};
+  const UNIT_GUIDES = {};
+  function registerPack(pack) {
+    if (!pack || typeof pack !== 'object') return;
+    if (Array.isArray(pack.lessons)) {
+      for (const l of pack.lessons) {
+        if (!l || !l.id || BYID[l.id]) continue;
+        LESSONS.push(l);
+        BYID[l.id] = l;
+      }
+    }
+    if (pack.units && typeof pack.units === 'object') {
+      for (const [lg, list] of Object.entries(pack.units)) {
+        if (!Array.isArray(list)) continue;
+        const incoming = list.map((row, i) => {
+          const [t, topics, ls, guide] = row;
+          const id = lg + '-u' + (i + 1);
+          return {
+            id, lang: lg, n: i + 1, t, guide,
+            topics: typeof topics === 'string' ? topics.split(';').map(s => s.trim()).filter(Boolean) : (topics || []),
+            ls: typeof ls === 'string' ? ls.split(/\s+/).filter(Boolean) : (ls || []),
+          };
+        });
+        const cur = UNITS[lg] || [];
+        const curCount = cur.reduce((n, u) => n + (u.ls ? u.ls.length : 0), 0);
+        const incCount = incoming.reduce((n, u) => n + u.ls.length, 0);
+        if (incCount < curCount && cur.length >= incoming.length) continue;
+        UNITS[lg] = incoming.map(u => {
+          if (u.guide) UNIT_GUIDES[u.id] = u.guide;
+          return { id: u.id, lang: u.lang, n: u.n, t: u.t, topics: u.topics, ls: u.ls };
+        });
+      }
+    }
+    if (pack.guides && typeof pack.guides === 'object') {
+      Object.assign(UNIT_GUIDES, pack.guides);
+    }
+    if (pack.meta && typeof pack.meta === 'object') {
+      for (const [lg, m] of Object.entries(pack.meta)) {
+        COURSE_META[lg] = Object.assign({}, COURSE_META[lg] || {}, m);
+      }
+    }
+  }
+  const courseMeta = lang => COURSE_META[lang] || null;
+  const unitGuide = uid => UNIT_GUIDES[uid] || null;
   const unitsOf = lang => UNITS[lang] || [];
   const unitLessons = u => u.ls.map(id => BYID[id]).filter(Boolean);
   const unitOf = id => { const l = BYID[id]; return l ? unitsOf(l.lang).find(u => u.ls.includes(id)) || null : null; };
@@ -1179,8 +1223,23 @@ const CodeLessons = (() => {
     s.bestStreak = Math.max(s.bestStreak || 0, s.streak);
     const first = !s.done[lesson.id]; s.xp += first ? POINTS[lesson.lv] * (lesson.proj ? 2 : 1) : 2; s.done[lesson.id] = 1; return s;
   }
-  return { LANGS, LEVELS, LESSONS, POINTS, normOut, squash, same, check, checkRun, checkHtml, blankCount, byLang, nextLesson, award, today,
+  const api = { LANGS, LEVELS, LESSONS, POINTS, normOut, squash, same, check, checkRun, checkHtml, blankCount, byLang, nextLesson, award, today,
     UNITS, unitsOf, unitLessons, unitOf, BOSS_SIZE, BOSS_XP, bossPool, hasBoss, bossPick, bossPassed, unlocked, nextStep, shuffle,
-    SPEED_TIME, SPEED_XP, speedPool, RANKS, rankOf, BADGES, newBadges, aiPrompt, aiExercise };
+    SPEED_TIME, SPEED_XP, speedPool, RANKS, rankOf, BADGES, newBadges, aiPrompt, aiExercise,
+    COURSE_META, UNIT_GUIDES, courseMeta, unitGuide, registerPack, L, P };
+  if (typeof globalThis !== 'undefined' && Array.isArray(globalThis._CL_PACKS)) {
+    globalThis._CL_PACKS.forEach(registerPack);
+  }
+  if (typeof require === 'function' && typeof __dirname === 'string') {
+    const PACK_FILES = [
+      './code-courses-systems.js', './code-courses-enterprise.js', './code-courses-web-script.js', './code-courses-catalog.js',
+      './code-courses-functional.js', './code-courses-modern-sys.js', './code-courses-beam-jvm.js', './code-courses-shell-classic.js', './code-courses-sci-legacy.js',
+      './code-courses-eso-turing.js', './code-courses-eso-grid.js', './code-courses-eso-stack.js', './code-courses-eso-themed.js'
+    ];
+    for (const f of PACK_FILES) {
+      try { const p = require(f); if (p && typeof p === 'object') registerPack(p); } catch (e) { if (e && e.code !== 'MODULE_NOT_FOUND') throw e; }
+    }
+  }
+  return api;
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CodeLessons;

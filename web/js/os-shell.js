@@ -66,7 +66,7 @@
      buttons, start the word on the Start button ('' is an icon only), pv the preview colours [title, bar, bar text,
      window face, accent], wall the backdrop of its preview card. */
   const THEMES = [
-    { id: 'mound', fam: 'Now', name: 'Moundshroud', note: 'The look this app ships with', accent: '#8b7cff', barH: 60, barTop: false, ctl: ['min', 'max', 'close'], start: 'Start', pv: ['#121a2a', '#0c101a', '#dbe2ff', '#101724', '#8b7cff'], wall: 'linear-gradient(160deg,#2a3a5a,#0b1220)' },
+    { id: 'mound', fam: 'Now', name: 'Moundshroud', note: 'The look this app ships with', accent: '#a395ff', barH: 50, barTop: false, ctl: ['min', 'max', 'close'], start: 'Start', pv: ['#151b2b', '#111624', '#edf1ff', '#111826', '#a395ff'], wall: 'radial-gradient(ellipse at 16% 12%,#353768,transparent 55%),radial-gradient(ellipse at 88% 90%,#193e4e,transparent 48%),#101524' },
     { id: 'greybox', fam: 'Grey years', name: 'Grey Box', note: '1995 · grey 3D, a Start menu, a 30px bar', accent: '#000080', barH: 30, barTop: false, ctl: ['min', 'max', 'close'], start: 'Start', pv: ['#000080', '#c0c0c0', '#000000', '#c0c0c0', '#000080'], wall: 'linear-gradient(180deg,#0a7f7f,#046565)' },
     { id: 'greygrad', fam: 'Grey years', name: 'Grey Gradient', note: '1998 · a gradient title, a 3D taskbar', accent: '#000080', barH: 30, barTop: false, ctl: ['min', 'max', 'close'], start: 'Start', pv: ['#1084d0', '#c0c0c0', '#000000', '#c0c0c0', '#000080'], wall: 'linear-gradient(180deg,#0a7f7f,#046565)' },
     { id: 'slateblue', fam: 'Grey years', name: 'Slate Blue', note: '2000 · the pale blue professional title bar', accent: '#0a246a', barH: 30, barTop: false, ctl: ['min', 'max', 'close'], start: 'Start', pv: ['#0a246a', '#c0c0c0', '#000000', '#c0c0c0', '#0a246a'], wall: 'linear-gradient(180deg,#1a5f8a,#0a3550)' },
@@ -125,6 +125,7 @@
     root.classList.toggle('os-no-labels', !t.labels || innerWidth <= 560);
     root.classList.toggle('os-no-clock', !t.clock);
     root.classList.toggle('os-motion-off', !t.motion);
+    A.emit('desktop:geometry', on() && !t.barTop ? t.barH : 0);
   };
 
   /* ---------- menus: the app's own right-click menu, given the desktop's items ---------- */
@@ -163,6 +164,7 @@
        page has to make do with less: web/fit.css reads these two classes */
     win.classList.toggle('nw', w < 850);
     win.classList.toggle('nw-xs', w < 480);
+    win.classList.toggle('os-wide', w >= 1080);
   };
   /* a window opens over the whole screen, leaving only the taskbar in view, so every page it holds has room to show
      all of itself; the desktop icons come back when the window is put away */
@@ -213,6 +215,25 @@
     const d = readRect() || defaultRect(); place(d.l, d.t, d.w, d.h);
     setTitle();
 
+    let frame = 0, pendingRect;
+    const applyRect = () => {
+      frame = 0;
+      if (!pendingRect) return;
+      place(...pendingRect);
+      pendingRect = null;
+    };
+    const queueRect = (l, t, w, h) => {
+      pendingRect = [l, t, w, h];
+      if (!frame) frame = requestAnimationFrame(applyRect);
+    };
+    const finishMove = () => {
+      cancelAnimationFrame(frame);
+      applyRect();
+      if (!win) return;
+      win.classList.remove('drag');
+      saveRect();
+    };
+
     /* the edges and corners resize the window, and the size is remembered for the next time */
     let rs = null;
     win.addEventListener('pointerdown', e => {
@@ -231,9 +252,9 @@
       if (rs.d.indexOf('e') >= 0) w = Math.max(minW, Math.min(rs.w + dx, innerWidth - rs.l));
       if (rs.d.indexOf('s') >= 0) h = Math.max(minH, Math.min(rs.h + dy, innerHeight - rs.t));
       if (rs.d.indexOf('w') >= 0) { w = Math.max(minW, Math.min(rs.w - dx, rs.l + rs.w)); l = rs.l + rs.w - w; }
-      place(l, t, w, h);
+      queueRect(l, t, w, h);
     });
-    const endResize = () => { if (!rs) return; rs = null; win.classList.remove('drag'); saveRect(); };
+    const endResize = () => { if (!rs) return; rs = null; finishMove(); };
     win.addEventListener('pointerup', endResize);
     win.addEventListener('pointercancel', endResize);
 
@@ -247,7 +268,7 @@
     };
 
     barEl.addEventListener('pointerdown', e => {
-      if (!on() || e.button !== 0) return;
+      if (!on() || maxed || e.button !== 0) return;
       if (e.target.closest('button,select,input,a,textarea,#oswctl')) return;
       const r = win.getBoundingClientRect();
       drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height };
@@ -258,9 +279,9 @@
       if (!drag) return;
       const l = Math.max(-60, Math.min(innerWidth - 100, e.clientX - drag.dx));
       const t = Math.max(0, Math.min(innerHeight - 100, e.clientY - drag.dy));
-      place(l, t, drag.w, drag.h);
+      queueRect(l, t, drag.w, drag.h);
     });
-    const endDrag = () => { if (!drag) return; drag = null; if (win) win.classList.remove('drag'); saveRect(); };
+    const endDrag = () => { if (!drag) return; drag = null; finishMove(); };
     barEl.addEventListener('pointerup', endDrag);
     barEl.addEventListener('pointercancel', endDrag);
     barEl.addEventListener('dblclick', e => { if (e.target.closest('button,select,input,a')) return; toggleMax(); });
@@ -322,12 +343,16 @@
   };
   /* minimise puts the window away but leaves it open on the taskbar; close does the same and lets go of the page */
   const minim = () => { showDesk(); };
-  const close = () => { showDesk(); };
+  const close = () => {
+    if (A.apps && A.apps.close && A.cur && !desk()) return A.apps.close(A.cur);
+    showDesk();
+  };
   const openApp = n => {
     if (!A.tabs[n]) return;
     if (on() && win) showWin();
-    A.showTab(n);
+    const result = A.showTab(n);
     closeStart(); closeFold();
+    return result;
   };
 
   /* anything that changes page (a chat prompt, a search result) brings the window forward */
@@ -472,11 +497,20 @@
   const drawBar = () => {
     const bar = $('osbar'); if (!bar) return;
     const pins = readPins(), label = themeDef().start;
+    const running = A.apps && A.apps.list ? A.apps.list() : [];
+    const extras = running.filter(n => !pins.includes(n) && A.tabs[n]);
+    const barApps = pins.concat(extras);
     bar.innerHTML = '<div id="osapps">' +
-      '<button type="button" class="osb" id="osstart" title="Start: every page, settings and the lock">' + iconCell('home').replace('class="osi-ic"', 'class="osi-ic osi-start"') + (label ? '<span class="osb-la">' + esc2(label) + '</span>' : '') + '</button>' +
+      '<button type="button" class="osb" id="osstart" aria-label="Start menu" aria-controls="osmenu" aria-expanded="false" title="Start: every page, settings and the lock">' + iconCell('home').replace('class="osi-ic"', 'class="osi-ic osi-start"') + (label ? '<span class="osb-la">' + esc2(label) + '</span>' : '') + '</button>' +
       '<button type="button" class="osb osb-fix" id="osshell" title="moundshell — a bash shell over this app (Ctrl+T)" aria-label="Open moundshell">🐚</button>' +
-      pins.map(n => '<button type="button" class="osb' + (A.cur === n && !desk() ? ' on' : '') + '" data-tab="' + n + '" title="' + esc2(tabLabel(n)) + '">' + iconTint(n) + '</button>').join('') +
+      barApps.map(n => {
+        const isFlt = !!(A.apps && A.apps.isFloating && A.apps.isFloating(n));
+        const isRun = running.includes(n);
+        const isOn = (A.cur === n && !desk()) || (isFlt && !(A.apps && A.apps.isMinimized && A.apps.isMinimized(n)));
+        return '<button type="button" class="osb' + (isOn ? ' on' : '') + (isRun ? ' running' : '') + (isFlt ? ' floating' : '') + '" data-tab="' + n + '" title="' + esc2(tabLabel(n) + (isFlt ? ' (floating overlay)' : isRun ? ' (open)' : '')) + '">' + iconTint(n) + '</button>';
+      }).join('') +
       '</div>' + '<span class="sp"></span>' +
+      '<button type="button" class="osb" data-os="apps" title="Open apps & floating overlays (Alt+Q)">🪟</button>' +
       '<button type="button" class="osb" data-os="wall" title="Change the wallpaper">🖼️</button>' +
       '<button type="button" class="osb" data-os="lock" title="Lock Moundshroud">🔒</button>' +
       '<button type="button" class="osb" data-os="cog" title="Settings">⚙</button>' +
@@ -490,9 +524,14 @@
       if (b.id === 'osstart') return toggleStart();
       if (b.id === 'osshell') return openShell();
       if (b.dataset.tab) {
-        if (b.dataset.tab === A.cur && !desk()) return showDesk();     // clicking the open app puts it away, like a taskbar
-        return openApp(b.dataset.tab);
+        const n = b.dataset.tab;
+        if (A.apps && A.apps.isFloating && A.apps.isFloating(n)) {
+          return A.apps.isMinimized(n) ? A.apps.open(n) : A.apps.minimize(n);
+        }
+        if (n === A.cur && !desk()) return showDesk();     // clicking the open app puts it away, like a taskbar
+        return openApp(n);
       }
+      if (b.dataset.os === 'apps') return A.apps && A.apps.toggleSwitcher && A.apps.toggleSwitcher();
       if (b.dataset.os === 'wall') return wallpaper();
       if (b.dataset.os === 'lock') return showLock();
       if (b.dataset.os === 'cog') return A.settings && A.settings.open && A.settings.open();
@@ -500,8 +539,21 @@
     };
     bar.oncontextmenu = e => {
       const b = e.target.closest('[data-tab]'); if (b) {
-        const n = b.dataset.tab;
-        return menu(e, [[{ header: tabLabel(n) }, { icon: '↗', label: 'Open ' + tabLabel(n), run: () => openApp(n) }, { icon: '📌', label: 'Unpin from the taskbar', run: () => togglePin(n) }], baseItems()]);
+        const n = b.dataset.tab, pinned = readPins().includes(n);
+        const isOpen = !!(A.apps && A.apps.isOpen && A.apps.isOpen(n));
+        const isFlt = !!(A.apps && A.apps.isFloating && A.apps.isFloating(n));
+        const items = [
+          { header: tabLabel(n) },
+          { icon: '↗', label: 'Switch to ' + tabLabel(n), run: () => openApp(n) }
+        ];
+        if (A.apps) {
+          items.push(isFlt
+            ? { icon: '⤢', label: 'Dock to main window', run: () => A.apps.dock(n) }
+            : { icon: '⧉', label: 'Overlay as floating window', run: () => A.apps.float(n) });
+          if (isOpen) items.push({ icon: '✕', label: 'Close ' + tabLabel(n), danger: true, run: () => A.apps.close(n) });
+        }
+        items.push({ icon: '📌', label: pinned ? 'Unpin from the taskbar' : 'Pin to the taskbar', run: () => togglePin(n) });
+        return menu(e, [items, baseItems()]);
       }
       e.preventDefault(); e.stopPropagation();
       const sec = [
@@ -515,12 +567,19 @@
   const tickClock = () => { const c = $('osclock'); if (c) { c.innerHTML = clockText(); c.title = new Date().toLocaleString(); } };
 
   /* ---------- Start menu ---------- */
-  const closeStart = () => { const m = $('osmenu'); if (m) m.classList.remove('on'); };
+  const closeStart = (restoreFocus = false) => {
+    $('osmenu')?.classList.remove('on');
+    const button = $('osstart');
+    button?.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) button?.focus();
+  };
   const toggleStart = () => {
     const m = $('osmenu'); if (!m) return;
     if (m.classList.contains('on')) return closeStart();
-    drawStart(); m.classList.add('on');
-    const q = m.querySelector('#osm-q'); if (q) { q.value = ''; setTimeout(() => q.focus(), 30); }
+    drawStart();
+    m.classList.add('on');
+    $('osstart')?.setAttribute('aria-expanded', 'true');
+    m.querySelector('#osm-q')?.focus();
   };
   const drawStart = () => {
     const m = $('osmenu'); if (!m) return;
@@ -528,22 +587,43 @@
     gs.forEach(g => g.tabs.forEach(t => shown[t] = 1));
     const rest = A.order.filter(n => A.tabs[n] && !shown[n]);
     const item = n => '<button type="button" class="osm-it" data-tab="' + n + '">' + iconTint(n) + '<span>' + esc2(tabLabel(n)) + '</span></button>';
-    m.innerHTML = '<div class="osm-hd"><input id="osm-q" type="search" placeholder="Search apps and pages…" autocomplete="off"></div>' +
+    m.innerHTML = '<div class="osm-hd"><label for="osm-q">Apps</label><input id="osm-q" type="search" placeholder="Search apps and pages…" autocomplete="off"></div>' +
       '<div class="osm-list" id="osm-list">' +
       gs.map(g => '<div class="osm-g">' + esc2(g.label) + '</div>' + g.tabs.filter(t => A.tabs[t]).map(item).join('')).join('') +
       (rest.length ? '<div class="osm-g">More</div>' + rest.map(item).join('') : '') +
-      '</div>' +
+      '<p class="osm-empty" role="status" hidden>No apps match your search.</p></div>' +
       '<div class="osm-ft"><button class="ib" type="button" data-os="cog">⚙ Settings</button><button class="ib" type="button" data-os="systems">🪟 System look</button><button class="ib" type="button" data-os="custom">🖥️ Desktop</button><button class="ib" type="button" data-os="wall">🖼️ Wallpaper</button><button class="ib" type="button" data-os="lock">🔒 Lock</button><button class="ib" type="button" data-os="today">🏠 Today</button></div>';
     const list = m.querySelector('#osm-list'), q = m.querySelector('#osm-q');
+    const buttons = [...list.querySelectorAll('.osm-it')];
+    const headings = list.querySelectorAll('.osm-g');
+    const empty = list.querySelector('.osm-empty');
+    let matches = buttons;
     q.oninput = () => {
-      const s = q.value.trim().toLowerCase();
-      list.querySelectorAll('.osm-it').forEach(b => { b.style.display = !s || b.textContent.toLowerCase().indexOf(s) >= 0 ? '' : 'none'; });
-      list.querySelectorAll('.osm-g').forEach(h => { h.style.display = !s ? '' : 'none'; });
+      const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      matches = buttons.filter(button => {
+        const name = tabLabel(button.dataset.tab).toLowerCase();
+        button.hidden = !words.every(word => name.includes(word));
+        return !button.hidden;
+      });
+      headings.forEach(heading => { heading.hidden = words.length > 0; });
+      empty.hidden = matches.length > 0;
+      list.scrollTop = 0;
     };
-    q.onkeydown = e => {
-      e.stopPropagation();
-      if (e.key === 'Enter') { const first = Array.prototype.filter.call(list.querySelectorAll('.osm-it'), b => b.style.display !== 'none')[0]; if (first) first.click(); }
-      if (e.key === 'Escape') closeStart();
+    m.onkeydown = e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeStart(true);
+      } else if (e.target === q && e.key === 'Enter' && matches.length) {
+        e.preventDefault();
+        matches[0].click();
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const index = matches.indexOf(e.target);
+        if (e.target !== q && index < 0) return;
+        e.preventDefault();
+        const next = e.key === 'ArrowDown' ? Math.min(index + 1, matches.length - 1) : index - 1;
+        (matches[next] || q).focus();
+      }
     };
     m.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -839,6 +919,7 @@
       /* the plain layout first, then the window is taken apart in its own task: a page with a lot of measuring of its
          own (Chat) could otherwise be left redrawing a half-switched page and freeze the tab */
       root.classList.remove('os', 'os-desk');
+      A.emit('desktop:geometry', 0);
       clearTimeout(untake);
       untake = setTimeout(() => { untake = 0; if (on()) return; unshell(); unwrap(); }, 0);
       return;
@@ -913,6 +994,7 @@
     wallpaper, lockpw: changePw, locknow: showLock, today: todayPop, sync, paintWall,
     desk: showDesk, maximize: toggleMax, open: openApp, customize, settings: theme,
     theme: setTheme, systems, looks: () => THEMES.map(t => ({ id: t.id, name: t.name, family: t.fam })),
+    refreshBar: drawBar,
     /* redraw the desktop from what is saved now (used after a saved look changes the system look or the wallpaper) */
     refresh: () => { restyle(); paintWall(); if (win) drawIcons(); drawBar(); setTitle(); markTabs(); }
   };
@@ -929,7 +1011,7 @@
 
   A.ready.push(() => {
     sync();
-    setInterval(tickClock, 20000);
+    setInterval(() => { if (!document.hidden && on()) tickClock(); }, 20000);
     tickClock();
     if (A.cmd && A.cmd.reg) A.cmd.reg([
       { id: 'os:desk', title: 'Show the desktop', sub: 'Put the window away and see the wallpaper', icon: '🖥️', group: 'Look', tags: 'desktop minimize show wallpaper icons', run: showDesk },

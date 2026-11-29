@@ -1,13 +1,13 @@
 // python3 / pip inside the Terminal playground's sandbox.
 // A command typed at the sandbox prompt is read from the shell's own virtual disk and executed by the bundled Pyodide
 // runtime (web/vendor/pyodide), so real Python runs while the PC is never touched and the sandbox stays offline.
-// The library set is what ships with the app: numpy, pandas, matplotlib, pillow, plus the bundled chess package and the
+// The library set is what ships with the app: numpy, pandas, matplotlib, scipy, pillow, plus the bundled chess package and the
 // headless pygame, turtle and tkinter shims.
 (() => {
   const TP = window.TerminalPlayground = window.TerminalPlayground || {};
   const VERSION = 'Python 3.12.2 (Pyodide, offline sandbox)';
   const PIP = 'pip 24.0 (offline sandbox)';
-  const BUNDLED = ['numpy', 'pandas', 'matplotlib', 'pillow', 'chess'];
+  const BUNDLED = ['numpy', 'pandas', 'matplotlib', 'scipy', 'pillow', 'chess'];
   const LIBS = [{ name: 'chess.zip', url: '/web/vendor/python-libs/chess.zip' }];
   const MAX_FILES = 40, MAX_BYTES = 2 * 1024 * 1024;
 
@@ -127,9 +127,10 @@
         'numpy      1.26.4    /web/vendor/pyodide\n' +
         'pandas     2.2.0     /web/vendor/pyodide\n' +
         'pillow     10.2.0    /web/vendor/pyodide\n' +
+        'scipy      1.12.0    /web/vendor/pyodide\n' +
         'chess      1.11.1    /libs/chess.zip' };
     }
-    if (sub === 'freeze') return { text: 'chess==1.11.1\nmatplotlib==3.5.2\nnumpy==1.26.4\npandas==2.2.0\npillow==10.2.0' };
+    if (sub === 'freeze') return { text: 'chess==1.11.1\nmatplotlib==3.5.2\nnumpy==1.26.4\npandas==2.2.0\npillow==10.2.0\nscipy==1.12.0' };
     if (sub === 'show') {
       const name = String(args[1] || '').toLowerCase();
       if (!BUNDLED.includes(name)) return { text: 'WARNING: Package(s) not found: ' + (args[1] || '') };
@@ -192,7 +193,13 @@
     if (typeof A === 'undefined' || !A.interp || !A.interp.session) return { ok: false, text: 'python: the code interpreter is not loaded.' };
     if (!session) session = A.interp.session();
     try {
-      const result = await session.run(spec.code, { files: spec.files, libs: await libs(), argv: spec.argv, collectFigures: false });
+      const libsReady = await libs();
+      /* a shell that has a simulated target in scope hands in a prelude (its `requests` module): run it once */
+      if (spec.prelude && !session.__msPrelude) {
+        const boot = await session.run(spec.prelude, { files: [], libs: libsReady, argv: ['-'], collectFigures: false, hostCall: spec.hostCall, noScan: ['requests'] });
+        if (boot && boot.ok) session.__msPrelude = true;
+      }
+      const result = await session.run(spec.code, { files: spec.files, libs: libsReady, argv: spec.argv, collectFigures: false, hostCall: spec.hostCall, noScan: spec.hostCall ? ['requests'] : null });
       const stdout = String(result.stdout || '').trim();
       const error = result.ok ? '' : tidy(result.error).trim();
       return { ok: !!result.ok, text: [stdout, error].filter(Boolean).join('\n') };

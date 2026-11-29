@@ -4,16 +4,18 @@
 // programs come from CodeLessons, so this proves the workshop offers what the lessons actually contain.
 const fs = require('fs');
 const path = require('path');
+const vm = require('node:vm');
 
 module.exports = async ok => {
   const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
-  global.window = global;
-  global.PlayLangs = require('../web/js/code-playground-langs.js');
-  global.CodeLessons = require('../web/js/code-lessons-data.js');
-  global.A = global.A || {};
-  require('../web/js/debug-workshop-cases.js');
-  const T = global.A.DebugTickets;
+  const PlayLangs = require('../web/js/code-playground-langs.js');
+  const CodeLessons = require('../web/js/code-lessons-data.js');
+  const A = {};
   const cases = rd('web/js/debug-workshop-cases.js'), ui = rd('web/js/debug-workshop.js');
+  const context = { A, PlayLangs, CodeLessons };
+  context.window = context;
+  vm.runInNewContext(cases, context, { filename: 'debug-workshop-cases.js' });
+  const T = A.DebugTickets;
 
   ok('debug workshop: the generator loads with three difficulty levels and repairs for both runners', !!T &&
     T.LEVELS.length === 3 && T.RUNNABLE.includes('javascript') && T.RUNNABLE.includes('python'));
@@ -81,6 +83,6 @@ module.exports = async ok => {
     /A\.interp\.run\('js'/.test(ui) && /A\.interp\.run\('python'/.test(ui) && /data-job="check"/.test(cases) === false &&
     /T\(\)\.make|DebugTickets/.test(ui));
 
-  ok('debug workshop: tickets come from each language’s own lessons and playground example', content => true,
+  ok('debug workshop: tickets come from each language’s own lessons and playground example',
     /CodeLessons/.test(cases) && /LESSONS/.test(cases) && /PlayLangs/.test(cases) && /\.ex\b/.test(cases));
 };

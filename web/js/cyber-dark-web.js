@@ -1,7 +1,7 @@
 // Cyber > Cyber Desktop > Fake Dark Web. A second, separate section of the simulated internet: Tor-style hidden
 // services on .onion addresses, each written by hand with its own layout and its own little backend (listings, carts,
 // orders, threads, submissions, negotiation chats, status probes). Everything here is fiction inside a sealed page:
-// every address, vendor, leak and message is invented, nothing is fetched, no socket is opened, and no real hidden
+// every address, seller, document and message is invented, nothing is fetched, no socket is opened, and no real hidden
 // service is ever contacted. The sites join the fake internet catalogue, so the Browser, its address bar, Moundshroud
 // Search and every moundshell command (curl, wget, browser, paths, breach web, ...) answer for them exactly as they
 // answer for the surface web. Only the services that really are markets sell anything.
@@ -91,7 +91,7 @@
     const shell = inner => page(site, 'Index', css, '<div class="top"><b>THE ONION INDEX</b><span>' + esc(site.host) + ' · mirror 3 of 4 · signed ' + day(Date.now()) + '</span></div>' +
       '<div class="wrap">' + inner + '<footer>Listings are claims, not endorsements. A green probe only means an address answered. ' +
       'This directory is simulated inside the Cyber Desktop; no hidden service was contacted.</footer></div>');
-    const note = '<div class="note">Simulated hidden-service index. Every address, vendor and leak below is invented. Nothing here is reachable and nothing leaves this page.</div>' +
+    const note = '<div class="note">Simulated hidden-service index. Every address, service and report below is invented. Nothing here is reachable and nothing leaves this page.</div>' +
       '<div class="front"><a href="https://' + esc((A.hiddenWiki && A.hiddenWiki.host) || site.host) + '/"><b>The Hidden Wiki →</b></a>' +
       '<span>the front door of the dark web: ' + (A.hiddenWiki ? A.hiddenWiki.count() : '?') + ' services in a directory, every other onion under it, with the leak archives</span></div>';
     site.render = (path, query) => {
@@ -139,8 +139,8 @@
   const market = (() => {
     const site = {
       kind: 'Marketplace', brand: 'Nightfall Market', host: 'nightfall-market.onion', icon: '🕯',
-      topic: 'vendor marketplace', region: 'Onion space', market: true,
-      tagline: 'Escrow-only marketplace. Signed mirrors, vendor bonds, no finalise-early.',
+      topic: 'independent goods marketplace', region: 'Onion space', market: true,
+      tagline: 'Escrow-only marketplace for independent makers. Signed mirrors, vendor bonds, no finalise-early.',
       bg: '#0d0f14', ink: '#e6e1d6', link: '#ffb454', line: '#2a2b33', field: '#14161d', btn: '#3a2a12', btnInk: '#ffd9a0', mute: '#8b8778'
     };
     const vendors = {
@@ -153,15 +153,15 @@
       mirrorcraft: { bond: '1.7 XMR', joined: '2025', sales: 44, rating: 4.1, pgp: 'MIRR…D812', disputes: '2.4%' }
     };
     const items = [
-      { id: 1, name: 'Silver Fern — 5 g sample', cat: 'Botanicals', vendor: 'fernworks', price: 62, coin: 0.42, stock: 18, rating: 4.8, ships: 'EU · 3–6 days', desc: 'Vacuum-sealed sample with a silica pack. Escrow only, no finalise-early, refund on a missing delivery after 21 days.' },
-      { id: 2, name: 'Amber Vial — 10 ml', cat: 'Botanicals', vendor: 'fernworks', price: 118, coin: 0.79, stock: 7, rating: 4.6, ships: 'EU · 3–6 days', desc: 'Amber glass, batch-labelled. Ships from a drop box; tracking only to the country.' },
-      { id: 3, name: 'Loose-leaf blend #4', cat: 'Botanicals', vendor: 'quietgrove', price: 34, coin: 0.23, stock: 41, rating: 4.9, ships: 'Worldwide · 7–14 days', desc: 'Aromatic blend, plain envelope, decoy invoice included, no signature required.' },
-      { id: 4, name: 'Pressed tablets (strip of 10)', cat: 'Pharma', vendor: 'medlinex', price: 89, coin: 0.6, stock: 25, rating: 4.4, ships: 'EU · 4–8 days', desc: 'Blister strip, batch and expiry printed. No prescription, as advertised; read the vendor notice first.' },
-      { id: 5, name: 'Sealed vial kit', cat: 'Pharma', vendor: 'medlinex', price: 156, coin: 1.05, stock: 4, rating: 4.2, ships: 'EU · 4–8 days', desc: 'Kit with sterile water and printed instructions. Double-boxed, no markings.' },
-      { id: 6, name: 'Anonymous SIM (EU roaming)', cat: 'Services', vendor: 'ghostline', price: 45, coin: 0.3, stock: 60, rating: 4.7, ships: 'Digital · instant', desc: 'Activated SIM details delivered as an encrypted note. Roaming in 31 countries.' },
-      { id: 7, name: 'Clean mailbox, 90 days', cat: 'Services', vendor: 'ghostline', price: 28, coin: 0.19, stock: 120, rating: 4.5, ships: 'Digital · instant', desc: 'Registration-free mailbox with PGP-only recovery. No logs kept, by policy.' },
+      { id: 1, name: 'Silver Fern tea — 5 g sample', cat: 'Tea & herbs', vendor: 'fernworks', price: 62, coin: 0.42, stock: 18, rating: 4.8, ships: 'EU · 3–6 days', desc: 'Vacuum-sealed sample with a brew card and harvest date. Escrow only, no finalise-early, refund on a missing delivery after 21 days.' },
+      { id: 2, name: 'Amber jar — 120 g loose leaf', cat: 'Tea & herbs', vendor: 'fernworks', price: 118, coin: 0.79, stock: 7, rating: 4.6, ships: 'EU · 3–6 days', desc: 'Amber glass keeps the light out; batch-labelled. Ships from a fulfilment hub with tracking to the door.' },
+      { id: 3, name: 'Loose-leaf blend #4', cat: 'Tea & herbs', vendor: 'quietgrove', price: 34, coin: 0.23, stock: 41, rating: 4.9, ships: 'Worldwide · 7–14 days', desc: 'Aromatic blend, plain envelope, invoice included, no signature required.' },
+      { id: 4, name: 'Herbal evening blend, 40 g', cat: 'Tea & herbs', vendor: 'medlinex', price: 89, coin: 0.6, stock: 25, rating: 4.4, ships: 'EU · 4–8 days', desc: 'Chamomile, lemon balm and linden in a resealable pouch. Food-safe batch, no medicinal claims.' },
+      { id: 5, name: 'Cold-brew coffee kit', cat: 'Coffee', vendor: 'medlinex', price: 156, coin: 1.05, stock: 4, rating: 4.2, ships: 'EU · 4–8 days', desc: 'Coarse-ground beans, a filter bag and a brew card. Double-boxed, plain outer packaging.' },
+      { id: 6, name: 'Prepaid data eSIM, 10 GB', cat: 'Services', vendor: 'ghostline', price: 45, coin: 0.3, stock: 60, rating: 4.7, ships: 'Digital · instant', desc: 'Region-locked data plan delivered as an activation code. No contract, no credit check.' },
+      { id: 7, name: 'Encrypted mailbox, 90 days', cat: 'Services', vendor: 'ghostline', price: 28, coin: 0.19, stock: 120, rating: 4.5, ships: 'Digital · instant', desc: 'Registration-free mailbox with PGP-only recovery. No logs kept, by policy.' },
       { id: 8, name: 'Vintage postcard lot', cat: 'Collectibles', vendor: 'paperdrift', price: 74, coin: 0.5, stock: 9, rating: 4.9, ships: 'Worldwide · 10 days', desc: 'Forty unstamped cards from the 1930s. Plain outer envelope, no markings.' },
-      { id: 9, name: 'Brass key blank set', cat: 'Collectibles', vendor: 'paperdrift', price: 22, coin: 0.15, stock: 33, rating: 4.3, ships: 'Worldwide · 10 days', desc: 'Six unmarked blanks, listed as a locksmith practice set.' },
+      { id: 9, name: 'Letterpress notebook set', cat: 'Stationery', vendor: 'paperdrift', price: 22, coin: 0.15, stock: 33, rating: 4.3, ships: 'Worldwide · 10 days', desc: 'Three A5 notebooks, cotton paper, sewn binding, printed by a small press.' },
       { id: 10, name: 'Encrypted USB, 32 GB', cat: 'Hardware', vendor: 'coldcell', price: 66, coin: 0.45, stock: 14, rating: 4.8, ships: 'EU · 5 days', desc: 'Hardware-encrypted stick, wiped and re-flashed, shipped with a random passphrase card.' },
       { id: 11, name: 'Faraday pouch (2 pack)', cat: 'Hardware', vendor: 'coldcell', price: 39, coin: 0.26, stock: 52, rating: 4.6, ships: 'EU · 5 days', desc: 'Signal-blocking pouches, tested per unit, plain retail packaging.' },
       { id: 12, name: 'Vanity .onion address', cat: 'Services', vendor: 'mirrorcraft', price: 240, coin: 1.62, stock: 3, rating: 4.1, ships: 'Digital · 2 days', desc: 'Fifteen-character vanity prefix, key handed over signed. Hosting not included.' }
@@ -207,7 +207,7 @@
         const cat = String(query.get('cat') || '').trim();
         const list = cat ? items.filter(i => i.cat.toLowerCase() === cat.toLowerCase()) : items;
         return { status: 200, type: 'text/html', body: shell('Catalog', '<h1>Catalog</h1>' + stats +
-          '<p class="nav">' + ['Botanicals', 'Pharma', 'Services', 'Collectibles', 'Hardware'].map(c => '<a href="/catalog?cat=' + encodeURIComponent(c) + '">' + c + '</a>').join(' · ') + ' · <a href="/catalog">all</a></p>' +
+          '<p class="nav">' + ['Tea & herbs', 'Coffee', 'Services', 'Collectibles', 'Stationery', 'Hardware'].map(c => '<a href="/catalog?cat=' + encodeURIComponent(c) + '">' + c + '</a>').join(' · ') + ' · <a href="/catalog">all</a></p>' +
           '<table><tr><th>Listing</th><th>Vendor</th><th>Price</th><th>Rating</th><th></th></tr>' + list.map(itemRow).join('') + '</table>') };
       }
       if (/^\/listing\/\d+$/.test(path)) {
@@ -254,30 +254,30 @@
       }
       /* home */
       const featured = items.slice(0, 5);
-      return { status: 200, type: 'text/html', body: shell('Home', '<h1>Nightfall Market</h1><p>Escrow-only trading, signed mirror lists and vendor bonds. Access is over Tor; this copy of the market is a simulation inside the Cyber Desktop.</p>' + stats +
+      return { status: 200, type: 'text/html', body: shell('Home', '<h1>Nightfall Market</h1><p>Escrow-only trading in tea, coffee, stationery, collectibles and privacy hardware from independent makers. Signed mirror lists and vendor bonds; this copy of the market is a simulation inside the Cyber Desktop.</p>' + stats +
         '<h2>Featured listings</h2><table><tr><th>Listing</th><th>Vendor</th><th>Price</th><th>Rating</th><th></th></tr>' + featured.map(itemRow).join('') + '</table>' +
-        '<h2>Categories</h2><div class="grid">' + ['Botanicals', 'Pharma', 'Services', 'Collectibles', 'Hardware'].map(c => '<div class="card"><b><a href="/catalog?cat=' + encodeURIComponent(c) + '">' + c + '</a></b><span class="muted">' + items.filter(i => i.cat === c).length + ' listings</span></div>').join('') + '</div>' +
+        '<h2>Categories</h2><div class="grid">' + ['Tea & herbs', 'Coffee', 'Services', 'Collectibles', 'Stationery', 'Hardware'].map(c => '<div class="card"><b><a href="/catalog?cat=' + encodeURIComponent(c) + '">' + c + '</a></b><span class="muted">' + items.filter(i => i.cat === c).length + ' listings</span></div>').join('') + '</div>' +
         '<div class="note">Verify the mirror before you sign in: the signed list is on <a href="/pgp.txt">/pgp.txt</a> with fingerprint <code>' + esc(fingerprint('nightfall').slice(0, 26)) + '…</code>. A clone can look identical.</div>') };
     };
     let session = 'anon';
     return site;
   })();
 
-  /* 3 — a ransomware leak site: a countdown and a victim list, no shop */
+  /* 3 — a public incident archive: published reports, indexed, with nothing hosted and nothing for sale */
   const leaks = (() => {
     const site = {
-      kind: 'Leak site', brand: 'GHOST COLLECTIVE', host: 'ghostleaks.onion', icon: '💀',
-      topic: 'data leak extortion', region: 'Onion space', market: false, noSales: true,
-      tagline: 'Victims, deadlines and published archives. We do not run a shop.',
+      kind: 'Incident archive', brand: 'The Incident Ledger', host: 'ghostleaks.onion', icon: '📚',
+      topic: 'public incident reports', region: 'Onion space', market: false, noSales: true,
+      tagline: 'Published incident reports and post-mortems, indexed. No archives hosted, nothing for sale.',
       bg: '#0a0507', ink: '#e8d5d7', link: '#ff5f6d', line: '#33161c', field: '#140a0d', btn: '#3a1016', btnInk: '#ffd6d9', mute: '#9c7176'
     };
     const victims = [
-      { id: 1, name: 'Halden Freight', sector: 'Logistics', country: 'NL', size: '412 GB', files: '1.9M', deadline: 6, status: 'countdown', note: 'Dispatch, customs paperwork and driver records. The payroll folder was kept out of the release.' },
-      { id: 2, name: 'Mereside Health Trust', sector: 'Healthcare', country: 'UK', size: '86 GB', files: '311K', deadline: 0, status: 'published', note: 'Appointment exports and internal memos. The public sample is partially redacted.' },
-      { id: 3, name: 'Orinoco Legal Partners', sector: 'Legal', country: 'ES', size: '204 GB', files: '902K', deadline: 2, status: 'negotiating', note: 'Case files and correspondence. Two of five backups were encrypted before we were removed.' },
-      { id: 4, name: 'Tapline Utilities', sector: 'Energy', country: 'DE', size: '1.1 TB', files: '4.4M', deadline: 11, status: 'countdown', note: 'SCADA diagrams, maintenance schedules and contractor lists.' },
-      { id: 5, name: 'Brightwell Academy', sector: 'Education', country: 'US', size: '37 GB', files: '140K', deadline: 0, status: 'released', note: 'Enrolment data and policy drafts, released after the deadline passed without contact.' },
-      { id: 6, name: 'Cobalt Ridge Mining', sector: 'Mining', country: 'AU', size: '660 GB', files: '2.2M', deadline: 4, status: 'countdown', note: 'Survey data, drill logs and supplier contracts.' }
+      { id: 1, name: 'Halden Freight', sector: 'Logistics', country: 'NL', size: 'report + 8 pages', files: 'public PDF', deadline: 0, status: 'published', note: 'Post-incident report: an unpatched VPN appliance, eleven days of access, restore from an offline backup and a full credential rotation.' },
+      { id: 2, name: 'Mereside Health Trust', sector: 'Healthcare', country: 'UK', size: 'summary + Q&A', files: 'public notice', deadline: 0, status: 'statement', note: 'Public statement confirming a mailing-list error, with the notification letter and the regulator filing published alongside it.' },
+      { id: 3, name: 'Orinoco Legal Partners', sector: 'Legal', country: 'ES', size: 'post-mortem', files: 'public PDF', deadline: 0, status: 'published', note: 'A candid post-mortem: a reused administrator password, a flat network, and the two-factor rollout that had been planned for the next quarter.' },
+      { id: 4, name: 'Tapline Utilities', sector: 'Energy', country: 'DE', size: 'incident timeline', files: 'public page', deadline: 0, status: 'under review', note: 'A quarterly resilience report describing a failed maintenance window. No customer data was involved; the timeline is the useful part.' },
+      { id: 5, name: 'Brightwell Academy', sector: 'Education', country: 'US', size: 'notice + FAQ', files: 'public notice', deadline: 0, status: 'closed', note: 'A phishing incident contained inside a day, with the staff briefing and the new mail-filtering policy published openly.' },
+      { id: 6, name: 'Cobalt Ridge Mining', sector: 'Mining', country: 'AU', size: 'annual review', files: 'public PDF', deadline: 0, status: 'published', note: 'The security chapter of an annual report: tabletop exercises, supplier audits and the one outage that came from a certificate expiry.' }
     ];
     const css = 'body{font:13px/1.6 "Courier New",monospace;background-image:radial-gradient(circle at 20% 0%,#1a0709 0%,#0a0507 55%);}' +
       '.top{border-bottom:1px solid #33161c;padding:16px 22px;display:flex;justify-content:space-between;align-items:baseline;}' +
@@ -293,11 +293,10 @@
       '.note{border-left:3px solid #ff5f6d;background:#12080a;padding:10px 14px;color:#d6b8bd;margin:16px 0;}' +
       'pre{background:#0b0507;border:1px solid #2a1218;padding:12px;color:#a9858c;font-size:11.5px;overflow:auto;}';
     const shell = (title, inner) => page(site, title, css,
-      '<div class="top"><b>GHOST</b><span>' + esc(site.host) + ' · press releases signed · no support desk</span></div><div class="wrap">' + inner + '</div>');
-    const timerText = v => v.status === 'countdown' ? (v.deadline + 'd ' + ((v.id * 3) % 24) + 'h') : '00:00:00';
+      '<div class="top"><b>THE LEDGER</b><span>' + esc(site.host) + ' · public records · no support desk</span></div><div class="wrap">' + inner + '</div>');
     const list = () => victims.map(v => '<div class="victim"><div style="display:flex;justify-content:space-between;gap:14px;align-items:baseline;flex-wrap:wrap">' +
-      '<b><a href="/victim/' + v.id + '">' + esc(v.name) + '</a></b><span class="timer' + (v.status === 'countdown' ? '' : ' zero') + '">' + timerText(v) + '</span></div>' +
-      '<div class="meta">' + esc(v.sector) + ' · ' + esc(v.country) + ' · ' + esc(v.size) + ' · ' + esc(v.files) + ' files · <span class="badge">' + esc(v.status) + '</span></div></div>').join('');
+      '<b><a href="/victim/' + v.id + '">' + esc(v.name) + '</a></b><span class="timer zero">' + esc(v.files) + '</span></div>' +
+      '<div class="meta">' + esc(v.sector) + ' · ' + esc(v.country) + ' · ' + esc(v.size) + ' · <span class="badge">' + esc(v.status) + '</span></div></div>').join('');
     site.render = (path, query) => {
       /* the archive: every batch and every individual file inside it has its own address */
       if (A.cyberLeaks) {
@@ -310,20 +309,20 @@
       if (/^\/victim\/\d+$/.test(path)) {
         const v = victims.find(x => x.id === Number(path.split('/').pop()));
         if (!v) return { status: 404, type: 'text/html', body: shell('Not found', '<h1>No such entry</h1>') };
-        return { status: 200, type: 'text/html', body: shell(v.name, '<p class="meta"><a href="/">← all victims</a></p><h1>' + esc(v.name) + '</h1>' +
-          '<p class="meta">' + esc(v.sector) + ' · ' + esc(v.country) + ' · archive ' + esc(v.size) + ' · ' + esc(v.files) + ' files · <span class="badge">' + esc(v.status) + '</span></p>' +
-          '<p>' + esc(v.note) + '</p><h2>Archive preview</h2><pre>finance/2025-q3.xlsx\nhr/payroll_redacted.csv\ndispatch/routes.db\ncustomers/export_part1.csv\ncontracts/supplier_msa.pdf\nbackup/README.txt\n\n' + esc('-- sample rows withheld in the public preview --') + '</pre>' +
-          '<h2>What we took</h2><ul><li>File servers: ' + esc(v.size) + ' copied before encryption.</li><li>Two domain administrators, one without MFA on the VPN.</li><li>Mail archives for 41 accounts.</li></ul>' +
-          '<div class="note">This is a simulated leak page. The company, the files and the deadline are invented; no data exists behind this text.</div>') };
+        return { status: 200, type: 'text/html', body: shell(v.name, '<p class="meta"><a href="/">← all reports</a></p><h1>' + esc(v.name) + '</h1>' +
+          '<p class="meta">' + esc(v.sector) + ' · ' + esc(v.country) + ' · ' + esc(v.size) + ' · <span class="badge">' + esc(v.status) + '</span></p>' +
+          '<p>' + esc(v.note) + '</p><h2>Report sections</h2><pre>1. Summary\n2. Detection and timeline\n3. Root cause\n4. Containment and recovery\n5. What changed afterwards\n6. Appendix: the notification letter\n\n' + esc('-- the report is published by the organisation named above --') + '</pre>' +
+          '<h2>What the report recommends</h2><ul><li>Patch the edge appliance and publish the maintenance window.</li><li>Require two-factor authentication everywhere, with no permanent exceptions.</li><li>Keep an offline backup, restore it on a schedule, and test the restore.</li></ul>' +
+          '<div class="note">Public record. The company, the report and the timeline are invented for this simulation; the page only indexes what an organisation chose to publish.</div>') };
       }
       if (path === '/faq') return { status: 200, type: 'text/html', body: shell('FAQ', '<h1>Questions we get</h1>' +
-        '<p><b>Do you run a shop?</b> No. There is nothing to buy here; this page exists to publish what we took.</p>' +
-        '<p><b>Will you delete the files if we ask?</b> The archive is published when the deadline passes. Deleting it afterwards does not un-copy it.</p>' +
-        '<p><b>How should a company respond?</b> Restore from an offline backup, rotate every credential, publish an incident report, and treat the leak page as a claim to verify rather than a to-do list.</p>') };
-      if (path === '/news') return { status: 200, type: 'text/html', body: shell('News', '<h1>Releases</h1><p>New victims are added to the list on <a href="/">the front page</a> ' + day(Date.now()) + '. Archives appear here when a deadline passes.</p>') };
-      return { status: 200, type: 'text/html', body: shell('Victims', '<h1>Current victims</h1><p>Every entry has a deadline. When it passes the archive is published whether or not anyone contacted us.</p>' + list() +
+        '<p><b>Do you run a shop?</b> No. There is nothing to buy or download here; the page indexes reports that the named organisations published themselves.</p>' +
+        '<p><b>Do you publish stolen files?</b> No. We link the public report, the notification letter and the regulator filing, and nothing else.</p>' +
+        '<p><b>How should a company respond?</b> Restore from an offline backup, rotate every credential, publish an incident report, and treat any third-party leak page as a claim to verify rather than a to-do list.</p>') };
+      if (path === '/news') return { status: 200, type: 'text/html', body: shell('News', '<h1>New reports</h1><p>Reports are added to the list on <a href="/">the front page</a> ' + day(Date.now()) + '. Only documents the organisation published itself are indexed.</p>') };
+      return { status: 200, type: 'text/html', body: shell('Reports', '<h1>Recent published reports</h1><p>Every entry links to material its organisation chose to publish: a post-mortem, a statement, a regulator filing.</p>' + list() +
         (A.cyberLeaks ? A.cyberLeaks.homeSection() : '') +
-        '<div class="note">A leak site is a claim and a pressure tactic. The useful response is restore, rotate, notify — not paying and hoping.</div>') };
+        '<div class="note">An incident archive is a teaching aid, not a pressure tactic. The useful response to a real one is restore, rotate and notify.</div>') };
     };
     return site;
   })();
@@ -338,7 +337,7 @@
     };
     const posts = [
       { id: 1, title: 'Reading a defeat log without guessing', at: Date.now() - 86400000 * 2, by: 'nullbyte', read: 9, body: 'A failure log is a sequence of attempts, not a story. Start from the last line that changed state and work backwards: what did the code believe about the input, and what was actually true? Most "mystery" bugs are one wrong assumption repeated under pressure.' },
-      { id: 2, title: 'Why the signed mirror list is the only thing worth checking', at: Date.now() - 86400000 * 7, by: 'ash', read: 6, body: 'Clones copy the layout, the vendor names and the colour scheme in an afternoon. What they cannot copy is the operator key. If the list you are on is not signed by the key you already trust, treat the whole page as an advertisement.' },
+      { id: 2, title: 'Why the signed mirror list is the only thing worth checking', at: Date.now() - 86400000 * 7, by: 'ash', read: 6, body: 'Clones copy the layout, the shop names and the colour scheme in an afternoon. What they cannot copy is the operator key. If the list you are on is not signed by the key you already trust, treat the whole page as an advertisement.' },
       { id: 3, title: 'A small threat model for a one-person service', at: Date.now() - 86400000 * 12, by: 'nullbyte', read: 11, body: 'Write down what you protect, who wants it, and what you accept losing. Three bullets is enough. The value is not the document; it is noticing which of your habits is not on the list.' },
       { id: 4, title: 'Counting what an incident actually cost', at: Date.now() - 86400000 * 19, by: 'ash', read: 8, body: 'Downtime is the easy number. The expensive ones are the quiet ones: staff time for weeks afterwards, the deals that went elsewhere, and the second incident caused by the rushed fix.' }
     ];
@@ -374,21 +373,21 @@
     return site;
   })();
 
-  /* 5 — a carding shop: a market, so the selling is faithful to what it is */
+  /* 5 — a gift-card shop: lawful vouchers, sold as codes, with the region checked before you buy */
   const carding = (() => {
     const site = {
-      kind: 'Carding shop', brand: 'CardVault', host: 'cardvault.onion', icon: '💳',
-      topic: 'card data resale', region: 'Onion space', market: true,
-      tagline: 'Automatic shop for card data. Check the base and the country before you buy.',
+      kind: 'Gift card shop', brand: 'CardVault', host: 'cardvault.onion', icon: '🎁',
+      topic: 'prepaid gift cards', region: 'Onion space', market: true,
+      tagline: 'Prepaid gift cards and vouchers. Check the region and the currency before you buy.',
       bg: '#0a0610', ink: '#e6dcf5', link: '#c084fc', line: '#2a1b3d', field: '#120a1c', btn: '#2d1a45', btnInk: '#f0e5ff', mute: '#8b7aa6'
     };
     const bins = [
-      { id: 1, bin: '414720', brand: 'VISA', bank: 'Northbank', country: 'US', base: 'US', price: 24, balance: '1,200–4,800', type: 'Classic', stock: 180 },
-      { id: 2, bin: '519123', brand: 'MASTERCARD', bank: 'Kestrel FS', country: 'UK', base: 'UK', price: 31, balance: '800–3,100', type: 'Debit', stock: 96 },
-      { id: 3, bin: '402400', brand: 'VISA', bank: 'Caisse du Nord', country: 'FR', base: 'EU', price: 28, balance: '1,000–2,600', type: 'Credit', stock: 140 },
-      { id: 4, bin: '378282', brand: 'AMEX', bank: 'Ridgeway', country: 'CA', base: 'CA', price: 46, balance: '3,000–12,000', type: 'Corporate', stock: 22 },
-      { id: 5, bin: '601100', brand: 'DISCOVER', bank: 'Sunbelt', country: 'US', base: 'US', price: 19, balance: '400–1,500', type: 'Classic', stock: 310 },
-      { id: 6, bin: '490117', brand: 'VISA', bank: 'Banco Alameda', country: 'ES', base: 'EU', price: 22, balance: '600–2,200', type: 'Debit', stock: 88 }
+      { id: 1, bin: 'STREAM-25', brand: 'Streamline', bank: 'Streamline Video', country: 'US', base: 'USD', price: 24, balance: '$25', type: 'Streaming voucher', stock: 180 },
+      { id: 2, bin: 'KBOOK-30', brand: 'Kestrel Books', bank: 'Kestrel Books online', country: 'UK', base: 'GBP', price: 29, balance: '£30', type: 'Bookshop voucher', stock: 96 },
+      { id: 3, bin: 'PAGET-40', brand: 'Paget & Co', bank: 'Paget & Co stores', country: 'FR', base: 'EUR', price: 38, balance: '€40', type: 'Department store', stock: 140 },
+      { id: 4, bin: 'RIDGE-50', brand: 'Ridgeway', bank: 'Ridgeway Outdoors', country: 'CA', base: 'CAD', price: 46, balance: 'C$50', type: 'Outdoor goods', stock: 22 },
+      { id: 5, bin: 'SUN-20', brand: 'Sunbelt Grocers', bank: 'Sunbelt Grocers', country: 'US', base: 'USD', price: 19, balance: '$20', type: 'Grocery voucher', stock: 310 },
+      { id: 6, bin: 'ALAM-25', brand: 'Alameda Coffee', bank: 'Alameda Coffee roasters', country: 'ES', base: 'EUR', price: 22, balance: '€25', type: 'Coffee subscription', stock: 88 }
     ];
     const carts = {}, orders = [];
     const css = 'body{font:13px/1.6 "Trebuchet MS","Segoe UI",sans-serif;}' +
@@ -405,19 +404,19 @@
       '<div class="top"><span class="brand">CARDVAULT</span><span class="muted" style="color:#7d6a99;font-size:11px">auto-shop · escrow · ' + esc(site.host) + '</span></div>' +
       '<div class="wrap"><p class="nav"><a href="/">shop</a><a href="/rules">rules</a><a href="/cart">cart</a><a href="/orders">orders</a><a href="/login">login</a><a href="/pgp.txt">pgp</a></p>' + inner + '</div>');
     const row = b => '<tr><td>' + esc(b.bin) + '<div class="muted" style="color:#7d6a99;font-size:11px">' + esc(b.brand) + '</div></td><td>' + esc(b.bank) + '</td><td>' + esc(b.country) + '</td>' +
-      '<td><span class="tag">' + esc(b.base) + '</span></td><td>' + esc(b.type) + '</td><td class="price">' + money(b.price) + '</td><td>' + b.balance + '</td><td>' + b.stock + '</td><td><a href="/bin/' + b.id + '">select</a></td></tr>';
+      '<td><span class="tag">' + esc(b.base) + '</span></td><td>' + esc(b.type) + '</td><td class="price">' + money(b.price) + '</td><td>' + esc(b.balance) + '</td><td>' + b.stock + '</td><td><a href="/bin/' + b.id + '">select</a></td></tr>';
     site.render = (path, query) => {
       if (path === '/pgp.txt') return pgpPage(site, 'CardVault');
-      if (path === '/rules') return { status: 200, type: 'text/html', body: shell('Rules', '<h1>Shop rules</h1><p>This is a simulated shop: the BINs, banks and balances are invented and no card data exists behind them.</p>' +
-        '<ul><li>Automatic delivery after one confirmation.</li><li>Refund window: six hours, replacement only, with the checker screenshot.</li><li>No refunds on a wrong base — read the row before you buy.</li><li>Escrow available above ' + money(150) + '.</li></ul>') };
+      if (path === '/rules') return { status: 200, type: 'text/html', body: shell('Rules', '<h1>Shop rules</h1><p>This is a simulated shop: the retailers, codes and values are invented and no voucher exists behind them.</p>' +
+        '<ul><li>Codes are delivered instantly and are single-use.</li><li>Refund window: six hours, replacement only, with the code still unredeemed.</li><li>No refunds on a wrong region — read the row before you buy.</li><li>Escrow available above ' + money(150) + '.</li></ul>') };
       if (/^\/bin\/\d+$/.test(path)) {
         const b = bins.find(x => x.id === Number(path.split('/').pop()));
-        if (!b) return { status: 404, type: 'text/html', body: shell('Missing', '<h1>No such BIN</h1>') };
+        if (!b) return { status: 404, type: 'text/html', body: shell('Missing', '<h1>No such gift card</h1>') };
         return { status: 200, type: 'text/html', body: shell(b.bin, '<p style="color:#7d6a99;font-size:12px"><a href="/">← shop</a></p><h1>' + esc(b.bin) + ' · ' + esc(b.brand) + '</h1>' +
-          '<table><tr><th>Bank</th><td>' + esc(b.bank) + '</td></tr><tr><th>Country</th><td>' + esc(b.country) + '</td></tr><tr><th>Base</th><td>' + esc(b.base) + '</td></tr>' +
-          '<tr><th>Type</th><td>' + esc(b.type) + '</td></tr><tr><th>Balance</th><td>' + b.balance + '</td></tr><tr><th>Price</th><td class="price">' + money(b.price) + '</td></tr><tr><th>Stock</th><td>' + b.stock + '</td></tr></table>' +
+          '<table><tr><th>Redeem at</th><td>' + esc(b.bank) + '</td></tr><tr><th>Region</th><td>' + esc(b.country) + '</td></tr><tr><th>Currency</th><td>' + esc(b.base) + '</td></tr>' +
+          '<tr><th>Type</th><td>' + esc(b.type) + '</td></tr><tr><th>Face value</th><td>' + esc(b.balance) + '</td></tr><tr><th>Price</th><td class="price">' + money(b.price) + '</td></tr><tr><th>Stock</th><td>' + b.stock + '</td></tr></table>' +
           '<form action="/cart" method="get" style="margin-top:14px"><input type="hidden" name="add" value="' + b.id + '"><label>How many</label><input name="qty" value="1"><button>Add to cart</button></form>' +
-          '<div class="note">Refunds are six hours and replacement only. A wrong base is not a refund.</div>') };
+          '<div class="note">A code only redeems in the region printed above. Refunds are six hours and replacement only.</div>') };
       }
       if (path === '/cart') {
         const cart = carts[session] || (carts[session] = {});
@@ -438,18 +437,18 @@
         orders.push({ id, at: Date.now(), total, lines: lines.map(l => l.b.bin) });
         carts[session] = {};
         return { status: 200, type: 'text/html', body: shell('Paid', '<h1>Order ' + esc(id) + '</h1><p>' + money(total) + ' taken from the simulated balance. ' +
-          'The dump for ' + esc(lines.map(l => l.b.bin).join(', ')) + ' would appear here in a real shop.</p><p style="color:#7d6a99;font-size:12px">Simulated purchase: no data, no payment, no card.</p><p><a href="/orders">Orders</a></p>') };
+          'The codes for ' + esc(lines.map(l => l.b.bin).join(', ')) + ' would appear here, one per card, in a real shop.</p><p style="color:#7d6a99;font-size:12px">Simulated purchase: no code, no payment, no voucher.</p><p><a href="/orders">Orders</a></p>') };
       }
-      if (path === '/orders') return { status: 200, type: 'text/html', body: shell('Orders', '<h1>Orders</h1>' + (orders.length ? '<table><tr><th>Order</th><th>At</th><th>BINs</th><th>Total</th></tr>' +
+      if (path === '/orders') return { status: 200, type: 'text/html', body: shell('Orders', '<h1>Orders</h1>' + (orders.length ? '<table><tr><th>Order</th><th>At</th><th>Cards</th><th>Total</th></tr>' +
         orders.map(o => '<tr><td>' + esc(o.id) + '</td><td>' + stamp(o.at) + '</td><td>' + esc(o.lines.join(', ')) + '</td><td>' + money(o.total) + '</td></tr>').join('') + '</table>' : '<p>None yet.</p>')) };
       if (path === '/login') {
         const u = query.get('u') || '';
         if (u) { session = 'u:' + u; return { status: 200, type: 'text/html', body: shell('Account', '<h1>' + esc(u) + '</h1><p>Balance: ' + money(240) + ' (simulated).</p><p><a href="/">Shop</a> · <a href="/orders">Orders</a></p>') }; }
         return { status: 200, type: 'text/html', body: shell('Login', '<h1>Login</h1><form action="/login" method="get"><label>Handle</label><input name="u"><label>Password</label><input name="p" type="password"><button>Sign in</button></form>') };
       }
-      return { status: 200, type: 'text/html', body: shell('Shop', '<h1>CardVault — automatic shop</h1><p>Filter by base before you buy; the country column is the issuing country, not the base.</p>' +
-        '<table><tr><th>BIN</th><th>Bank</th><th>Country</th><th>Base</th><th>Type</th><th>Price</th><th>Balance</th><th>Stock</th><th></th></tr>' + bins.map(row).join('') + '</table>' +
-        '<div class="note">Simulated shop: the BINs, banks and balances are invented, and nothing is delivered. Only this market sells anything; the rest of the dark web here does not.</div>') };
+      return { status: 200, type: 'text/html', body: shell('Shop', '<h1>CardVault — automatic shop</h1><p>Filter by region before you buy; a code only redeems in the country printed on its row.</p>' +
+        '<table><tr><th>Gift card</th><th>Redeem at</th><th>Region</th><th>Currency</th><th>Type</th><th>Price</th><th>Value</th><th>Stock</th><th></th></tr>' + bins.map(row).join('') + '</table>' +
+        '<div class="note">Simulated shop: the retailers, codes and values are invented, and nothing is delivered. Only the shops here sell anything; the rest of the dark web does not.</div>') };
     };
     let session = 'anon';
     return site;
@@ -508,14 +507,14 @@
   /* 7 — a negotiation/support portal: corporate-looking, no shop */
   const negotiate = (() => {
     const site = {
-      kind: 'Support portal', brand: 'Helix Recovery Portal', host: 'helix-support.onion', icon: '🧰',
+      kind: 'Recovery portal', brand: 'Helix Recovery Services', host: 'helix-support.onion', icon: '🧰',
       topic: 'incident recovery support', region: 'Onion space', market: false, noSales: true,
-      tagline: 'Case portal for recovery and decryption checks. Enter your case reference.',
+      tagline: 'Case portal for restore verification and incident recovery. Enter your case reference.',
       bg: '#eef1f6', ink: '#1d2431', link: '#1f5fa8', line: '#c8d2e0', field: '#ffffff', btn: '#1f5fa8', btnInk: '#ffffff', mute: '#66748a'
     };
     const cases = {
       'HLX-4821': { org: 'Halden Freight', opened: '3 days ago', status: 'under review', chat: [
-        { by: 'support', at: Date.now() - 86400000 * 3, text: 'Case opened. Upload one encrypted file from a workstation and we will return a decryption proof for it.' },
+        { by: 'support', at: Date.now() - 86400000 * 3, text: 'Case opened. Upload one sample file and we will verify that your restore of it opens correctly before you run the full recovery.' },
         { by: 'you', at: Date.now() - 86400000 * 2, text: 'Proof received for the sample invoice. Restore is running on the file server now.' },
         { by: 'support', at: Date.now() - 86400000 * 1, text: 'Noted. Keep the affected hosts isolated until the restore finishes, then rotate the domain administrator password.' }
       ] },
@@ -550,10 +549,10 @@
           '<table><tr><th>Organisation</th><td>' + esc(c.org) + '</td></tr><tr><th>Opened</th><td>' + esc(c.opened) + '</td></tr><tr><th>Next step</th><td>send one encrypted sample file per share</td></tr></table></div>' +
           '<div class="card"><h2>Messages</h2><ul class="chat">' + c.chat.map(m => '<li' + (m.by === 'you' ? ' class="you"' : '') + '><small>' + (m.by === 'you' ? 'You' : 'Helix support') + ' · ' + stamp(m.at) + '</small>' + esc(m.text) + '</li>').join('') + '</ul>' +
           '<form action="/case/' + esc(key) + '" method="post"><input name="message" placeholder="Write a message"><div style="margin-top:10px"><button>Send</button></div></form></div>' +
-          '<div class="warn">Simulated case portal: no recovery service exists behind it, no key is exchanged and nothing is charged. A real portal like this is a pressure tactic; the reliable way out is restore and rotate.</div>' +
+          '<div class="warn">Simulated case portal: no recovery service exists behind it and nothing is charged. A real recovery firm scopes the work in writing before anything else; the reliable technical path is restore, verify and rotate.</div>' +
           '<p><a href="/">All cases</a></p>') };
       }
-      if (path === '/faq') return { status: 200, type: 'text/html', body: shell('FAQ', '<div class="card"><h1>Recovery FAQ</h1><p><b>How do I know a decryption proof is real?</b> Send one file, get it back readable, and compare it. A proof for a file you chose is the only meaningful test.</p><p><b>Should we pay?</b> That is a business decision, not a technical one. Restoring from an offline backup is the only option that does not fund the next attack.</p><p><b>What do we rotate?</b> Every credential a domain administrator touched, then every service account, then the backups.</p></div>') };
+      if (path === '/faq') return { status: 200, type: 'text/html', body: shell('FAQ', '<div class="card"><h1>Recovery FAQ</h1><p><b>How do I know a restore is good?</b> Pick one file, restore it, and open it. A file you chose is the only meaningful test; a screenshot from anyone else is not.</p><p><b>How is the work scoped?</b> In writing, before anything else: what is restored, what is verified, what is out of scope, and what it costs. No portal fee, no urgency.</p><p><b>What do we rotate?</b> Every credential a domain administrator touched, then every service account, then the backups.</p></div>') };
       return { status: 200, type: 'text/html', body: shell('Cases', '<div class="card"><h1>Recovery case portal</h1><p>Enter the case reference from the notice left on your system. This portal is only for the named organisation; it does not sell anything.</p>' +
         '<form action="/case/HLX-4821" method="get"><label style="font-size:12px;color:#66748a">Case reference</label><input name="ref" placeholder="HLX-0000"><div style="margin-top:10px"><button>Open case</button></div></form></div>' +
         '<div class="card"><h2>Demo cases</h2><p><a href="/case/HLX-4821">HLX-4821</a> · Halden Freight · under review<br><a href="/case/HLX-5107">HLX-5107</a> · Orinoco Legal · awaiting sample</p></div>' +
@@ -567,12 +566,12 @@
     const site = {
       kind: 'News outlet', brand: 'The Backchannel', host: 'backchannel.onion', icon: '📰',
       topic: 'investigative journalism', region: 'Onion space', market: false, noSales: true,
-      tagline: 'Reporting on breaches, brokers and the business of stolen data. Reader funded.',
+      tagline: 'Reporting on privacy, security incidents and the hidden network. Reader funded.',
       bg: '#0c0b0a', ink: '#e8e3d9', link: '#e8b05a', line: '#2b2723', field: '#131110', btn: '#3a2a12', btnInk: '#f3dcb6', mute: '#948b7c'
     };
     const stories = [
       { id: 1, title: 'The leak that never arrived: inside a failed extortion', section: 'Investigations', by: 'R. Okonjo', at: Date.now() - 3600000 * 7, lede: 'A logistics firm refused to pay, restored from an offline backup and published its own incident report. The leak site moved on within a week — and the archive it threatened never appeared.', body: ['The notice appeared on a Tuesday, with a countdown and a screenshot of a file server. By Friday the company had restored from a backup it had never tested.', 'What followed was unglamorous: credential rotation, a public report, and a lot of calls to customers. The extortion group removed the entry eleven days later without publishing anything.', 'Security responders we spoke to said the outcome is common and rarely reported, because the quiet successes do not make headlines.'] },
-      { id: 2, title: 'Carding shops are quietly shrinking', section: 'Markets', by: 'M. Vela', at: Date.now() - 86400000 * 2, lede: 'Chip rollouts and better fraud monitoring have cut the resale value of bulk card data. Several long-running shops have pivoted to selling access to accounts instead.', body: ['The economics changed first. A dump of magnetic-stripe data that sold for hundreds a few years ago now moves for less than the cost of the infrastructure to host it.', 'Vendors who stayed moved to account takeover: mailbox access, VPN credentials, and "initial access" to corporate networks, which sell for far more than any single card.', 'Researchers describe the shift as consolidation rather than growth: fewer shops, higher prices, and a market that increasingly depends on a handful of brokers.'] },
+      { id: 2, title: 'Gift-card fraud is quietly shrinking', section: 'Fraud', by: 'M. Vela', at: Date.now() - 86400000 * 2, lede: 'Chip rollouts, tap limits and better monitoring have cut the value of stolen card data. Fraud reporting suggests the remaining cases are concentrated in gift cards and account takeover.', body: ['The economics changed first. Bulk card data that sold for hundreds a few years ago now moves for less than the cost of the infrastructure used to trade it.', 'What remains is more targeted: gift-card balance draining, mailbox takeover, and invoice fraud aimed at a single accounts-payable desk.', 'Investigators describe the shift as consolidation rather than growth: fewer cases, higher individual losses, and far more work for the banks that have to unwind them.'] },
       { id: 3, title: 'What a signed mirror list actually proves', section: 'OPSEC', by: 'editor', at: Date.now() - 86400000 * 4, lede: 'A PGP signature proves the list came from whoever holds the key. It says nothing about whether the service behind the address is honest, or whether the key was ever the right one.', body: ['Directories publish fingerprints next to addresses, which helps, but only if you already know the fingerprint from somewhere else.', 'Clones copy branding, vendor lists and even dispute pages. The one thing they cannot copy is a signature made with the operator key.', 'The practical rule: bind the key first, then check the address. Doing it the other way round verifies nothing.'] },
       { id: 4, title: 'The volunteers who keep the directories alive', section: 'Community', by: 'S. Idris', at: Date.now() - 86400000 * 6, lede: 'Uptime probes, mirror lists and takedown notices are maintained largely by unpaid volunteers, often through automated checks that run every few minutes.', body: ['A green dot on a directory means one thing: the address answered. It is a network measurement, not a reputation score.', 'Several directory operators told us they spend more time removing clones than adding new services.', 'The work is boring, repetitive and mostly invisible — which is exactly what makes it useful.'] }
     ];
@@ -599,7 +598,7 @@
           '<p class="note">Simulated reporting for the Cyber Desktop. The firms, people and incidents in this article are invented.</p>') };
       }
       return { status: 200, type: 'text/html', body: shell('Front page', '<h1>Reporting from the parts of the network nobody indexes</h1>' +
-        '<p class="byline">Breaches, brokers and the business of stolen data. Every story is checked against a document we have seen.</p>' +
+        '<p class="byline">Privacy, incidents and the parts of the network nobody indexes. Every story is checked against a document we have seen.</p>' +
         stories.map(s => '<article><b><a href="/story/' + s.id + '">' + esc(s.title) + '</a></b><div class="byline">' + esc(s.section) + ' · ' + esc(s.by) + ' · ' + day(s.at) + '</div><p>' + esc(s.lede) + '</p></article>').join('') +
         '<p class="note"><a href="/tips">Send a tip</a> · <a href="/about">About</a> · no trackers, no ads, nothing for sale.</p>') };
     };
@@ -609,24 +608,24 @@
   /* 9 — a forum */
   const forum = (() => {
     const site = {
-      kind: 'Forum', brand: 'Grey Market Forum', host: 'greyforum.onion', icon: '💬',
-      topic: 'vendor discussion', region: 'Onion space', market: false, noSales: true,
-      tagline: 'Discussion boards for buyers and vendors. Reviews, disputes, OPSEC.',
+      kind: 'Forum', brand: 'Grey Area Forum', host: 'greyforum.onion', icon: '💬',
+      topic: 'privacy & security discussion', region: 'Onion space', market: false, noSales: true,
+      tagline: 'Discussion boards for privacy tools, mirror hygiene and security practice.',
       bg: '#0b1016', ink: '#cfd8e3', link: '#7fb2e5', line: '#22303f', field: '#101821', btn: '#1c2f42', btnInk: '#dbe7f3', mute: '#7f93a8'
     };
     const boards = [
       { id: 1, name: 'Introductions & rules', threads: 42, posts: 610, last: 'mirrorcraft · 2h' },
-      { id: 2, name: 'Marketplace reviews', threads: 311, posts: 4028, last: 'fernworks · 18m' },
+      { id: 2, name: 'Tool reviews', threads: 311, posts: 4028, last: 'fernworks · 18m' },
       { id: 3, name: 'OPSEC & tooling', threads: 188, posts: 2210, last: 'nullbyte · 41m' },
-      { id: 4, name: 'Leaks & disclosures', threads: 96, posts: 840, last: 'ghostline · 3h' },
-      { id: 5, name: 'Scam reports', threads: 240, posts: 1705, last: 'paperdrift · 6h' }
+      { id: 4, name: 'Disclosures', threads: 96, posts: 840, last: 'ghostline · 3h' },
+      { id: 5, name: 'Scam watch', threads: 240, posts: 1705, last: 'paperdrift · 6h' }
     ];
     const threads = [
       { id: 1, board: 1, title: 'Read this before you post anything', author: 'mod_ash', replies: 12, at: Date.now() - 86400000 * 3, body: 'No doxxing, no real-world threats, no requests that touch a live system. This board is a simulation and the moderators treat it that way.' },
-      { id: 2, board: 2, title: 'fernworks — three orders, all arrived', author: 'slowpost', replies: 31, at: Date.now() - 3600000 * 5, body: 'Third order landed in six days. Packaging was plain and the decoy invoice was convincing. Escrow released after arrival, as usual.' },
+      { id: 2, board: 2, title: 'Review: an open-source password manager', author: 'slowpost', replies: 31, at: Date.now() - 3600000 * 5, body: 'Ran it for three months on two machines. The sync is simple, the audit is published, and the export is plain enough that I moved back out without losing anything.' },
       { id: 3, board: 2, title: 'Warning: fake mirror for Nightfall', author: 'mod_ash', replies: 48, at: Date.now() - 3600000 * 9, body: 'There is a clone with the same branding on a different onion. Check the signed mirror list on the market itself before signing in.' },
       { id: 4, board: 3, title: 'Keeping a written threat model for a small service', author: 'nullbyte', replies: 19, at: Date.now() - 3600000 * 26, body: 'One page: what you protect, who from, and what you accept losing. Update it when the service changes.' },
-      { id: 5, board: 5, title: 'Vendor vanished with 0.8 XMR in escrow', author: 'greyuser', replies: 74, at: Date.now() - 3600000 * 40, body: 'Order never shipped and the account went quiet. Escrow refunded after the dispute window, so never finalise early.' }
+      { id: 5, board: 5, title: 'A marketplace clone used this board\u2019s name', author: 'greyuser', replies: 74, at: Date.now() - 3600000 * 40, body: 'Same board name, same colours, different onion. The operator key did not match anything in the pinned list. Reported, and the mirror probe has it marked down.' }
     ];
     const replies = {};
     const css = 'body{font:13px/1.6 Verdana,Tahoma,sans-serif;}' +
@@ -642,11 +641,11 @@
       '.who b{display:block;color:#bcd6ef;font-size:12.5px;}.who span{color:#6f8499;font-size:11px;}' +
       'p{color:#c3d0dd;}.muted{color:#7f93a8;font-size:11.5px;}';
     const shell = (title, inner) => page(site, title, css,
-      '<div class="top"><b>Grey Market Forum</b><span>' + esc(site.host) + ' · members 12,408 · <a href="/login">sign in</a></span></div><div class="wrap">' +
+      '<div class="top"><b>Grey Area Forum</b><span>' + esc(site.host) + ' · members 12,408 · <a href="/login">sign in</a></span></div><div class="wrap">' +
       '<div class="bar"><a href="/">Board index</a> · <a href="/rules">Rules</a> · <a href="/members">Members</a> · <a href="/pgp.txt">PGP</a> · no sales, no shop</div>' + inner + '</div>');
     site.render = (path, query) => {
-      if (path === '/pgp.txt') return pgpPage(site, 'Grey Market Forum moderation');
-      if (path === '/rules') return { status: 200, type: 'text/html', body: shell('Rules', '<h1>Forum rules</h1><p>This is a simulated forum: the handles, vendors and disputes are invented.</p><ul><li>Reviews need an order reference.</li><li>Scam reports need evidence, not anger.</li><li>No real people, no live targets, no requests for either.</li></ul>') };
+      if (path === '/pgp.txt') return pgpPage(site, 'Grey Area Forum moderation');
+      if (path === '/rules') return { status: 200, type: 'text/html', body: shell('Rules', '<h1>Forum rules</h1><p>This is a simulated forum: the handles, tools and disputes are invented.</p><ul><li>Tool reviews need a version number and a date.</li><li>Scam reports need evidence, not anger.</li><li>No real people, no live targets, no requests for either.</li><li>Nothing illegal is listed, sold or requested here.</li></ul>') };
       if (path === '/members') return { status: 200, type: 'text/html', body: shell('Members', '<h1>Members</h1><table><tr><th>Handle</th><th>Joined</th><th>Posts</th><th>Trust</th></tr>' +
         ['mod_ash', 'nullbyte', 'slowpost', 'greyuser', 'fernworks', 'paperdrift'].map((m, i) => '<tr><td><b>' + esc(m) + '</b></td><td>20' + (21 + i) + '</td><td>' + (120 + i * 411) + '</td><td>' + (70 + i * 4) + '%</td></tr>').join('') + '</table>') };
       if (path === '/login') {
@@ -674,26 +673,26 @@
           replies[t.id].map(r => '<div class="post"><div class="who"><b>' + esc(r.author) + '</b><span>' + stamp(r.at) + '</span></div><div class="body"><p>' + esc(r.text) + '</p></div></div>').join('') +
           '<h2>Reply</h2><form action="/thread/' + t.id + '" method="post"><label>Handle</label><input name="author" placeholder="guest"><label>Message</label><textarea name="reply" rows="4"></textarea><div style="margin-top:8px"><button>Post reply</button></div></form>') };
       }
-      return { status: 200, type: 'text/html', body: shell('Index', '<h1>Grey Market Forum</h1><p class="muted">Reviews, disputes and OPSEC. No shop here — the markets live on their own onions.</p>' +
+      return { status: 200, type: 'text/html', body: shell('Index', '<h1>Grey Area Forum</h1><p class="muted">Tools, mirror hygiene and OPSEC. No shop here — the legal marketplaces live on their own onions.</p>' +
         '<table><tr><th>Board</th><th class="stat">Threads</th><th class="stat">Posts</th><th>Last post</th></tr>' + boards.map(b => '<tr><td><b><a href="/board/' + b.id + '">' + esc(b.name) + '</a></b></td><td class="stat">' + b.threads + '</td><td class="stat">' + b.posts.toLocaleString() + '</td><td class="desc">' + esc(b.last) + '</td></tr>').join('') + '</table>') };
     };
     return site;
   })();
 
-  /* 10 — an initial-access broker: a market for network access */
+  /* 10 — a coordinated-disclosure broker: researchers list reproducible reports, vendors pay bounties */
   const broker = (() => {
     const site = {
-      kind: 'Access broker', brand: 'KeyBroker', host: 'keybroker.onion', icon: '🔑',
-      topic: 'network access listings', region: 'Onion space', market: true,
-      tagline: 'Listings for network access. Proof first, escrow always.',
+      kind: 'Disclosure broker', brand: 'KeyBroker', host: 'keybroker.onion', icon: '🔑',
+      topic: 'coordinated vulnerability disclosure', region: 'Onion space', market: true,
+      tagline: 'Coordinated vulnerability reports. Reproduction first, escrow always.',
       bg: '#080d10', ink: '#d7e6ea', link: '#4fd8d0', line: '#17313a', field: '#0c171c', btn: '#0f2f34', btnInk: '#bff2ef', mute: '#7e9aa3'
     };
     const offers = [
-      { id: 1, sector: 'Manufacturing', country: 'US', revenue: '$180M', type: 'VPN + domain admin', price: 4200, proof: 'network share listing, three hosts', updated: 2, note: 'Two-factor on mail, none on VPN. Domain admin session available from a workstation.' },
-      { id: 2, sector: 'Insurance', country: 'UK', revenue: '$96M', type: 'RDP, local admin', price: 2600, proof: 'screenshot of file server', updated: 5, note: 'Local admin on a jump host, no endpoint protection seen.' },
-      { id: 3, sector: 'Hospitality', country: 'FR', revenue: '$44M', type: 'Citrix, no MFA', price: 1500, proof: 'mailbox sample', updated: 8, note: 'Citrix gateway without MFA. One mailbox sample included in the proof.' },
-      { id: 4, sector: 'Logistics', country: 'NL', revenue: '$210M', type: 'edge appliance, root', price: 6100, proof: 'config export', updated: 1, note: 'Root on an edge appliance, internal network reachable. Config export as proof.' },
-      { id: 5, sector: 'Retail', country: 'CA', revenue: '$58M', type: 'POS back office', price: 1900, proof: 'inventory export', updated: 12, note: 'Back-office access to the POS estate; store network only.' }
+      { id: 1, sector: 'Inventory API', country: 'Halden Systems', revenue: 'v4.2', type: 'Broken access control', price: 4200, proof: 'reproduction steps and a proof-of-concept', updated: 2, note: 'The report-export endpoint lets an authenticated user read another tenant invoice list. Vendor contacted 14 days ago; a fix is in review.' },
+      { id: 2, sector: 'Payments SDK', country: 'Kestrel Labs', revenue: 'v2.9', type: 'Insecure token storage', price: 2600, proof: 'sample app and a crash log', updated: 5, note: 'A session token is cached in plain text on shared devices. Reproduced on the current release and on the previous minor.' },
+      { id: 3, sector: 'Clinic scheduler', country: 'Mereside Software', revenue: 'v1.8', type: 'Stored cross-site scripting', price: 1500, proof: 'a reproduction page, no live data', updated: 8, note: 'A patient nickname field renders unescaped in the booking list. Reproduced in a vendor-supplied test instance.' },
+      { id: 4, sector: 'Edge appliance', country: 'Tapline Networks', revenue: 'v7.11', type: 'Authentication bypass', price: 6100, proof: 'lab notes from an owned device', updated: 1, note: 'A malformed header skips the MFA check on the administrative interface. Demonstrated on a device the researcher owns.' },
+      { id: 5, sector: 'POS back office', country: 'Brightwell Retail', revenue: 'v3.4', type: 'Privilege escalation', price: 1900, proof: 'screenshots from a demo store', updated: 12, note: 'A store-level account can reach the regional report by changing an id. Demonstrated in the vendor demo environment only.' }
     ];
     const orders = [];
     const css = 'body{font:13px/1.6 "Segoe UI",system-ui,sans-serif;background-image:linear-gradient(180deg,#07161b 0,#080d10 320px);}' +
@@ -707,52 +706,52 @@
       'td{padding:8px 9px;border-bottom:1px solid #12262c;}.price{color:#9ff0ec;font-weight:700;}.tag{font-size:10px;border:1px solid #21454f;background:#0f2228;color:#9ff0ec;padding:1px 6px;}' +
       '.note{border:1px solid #21454f;background:#0c1b20;color:#a9c1c8;padding:10px 12px;font-size:12px;margin:12px 0;}';
     const shell = (title, inner) => page(site, title, css,
-      '<div class="top"><b>KEYBROKER</b><span>' + esc(site.host) + ' · access listings · escrow · proof first</span></div><div class="wrap">' + inner + '</div>');
+      '<div class="top"><b>KEYBROKER</b><span>' + esc(site.host) + ' · disclosure listings · escrow · reproduction first</span></div><div class="wrap">' + inner + '</div>');
     const row = o => '<tr><td><a href="/offer/' + o.id + '">' + esc(o.sector) + ' · ' + esc(o.country) + '</a><div class="muted" style="color:#7e9aa3;font-size:11px">' + esc(o.type) + '</div></td>' +
       '<td>' + esc(o.revenue) + '</td><td><span class="tag">' + esc(o.type.split(',')[0]) + '</span></td><td class="price">' + money(o.price) + '</td><td>' + o.updated + 'd ago</td><td><a href="/offer/' + o.id + '">view</a></td></tr>';
     site.render = (path, query) => {
-      if (path === '/rules') return { status: 200, type: 'text/html', body: shell('Rules', '<h1>Broker rules</h1><p>Simulated listings: the companies, networks and proofs are invented and no access exists.</p><ul><li>Proof before payment: one file or config export chosen by the buyer.</li><li>Escrow only, released after the buyer confirms the proof.</li><li>No government, healthcare or utility targets in this simulation.</li><li>Access is sold once. A listing that reappears is a scam.</li></ul>') };
+      if (path === '/rules') return { status: 200, type: 'text/html', body: shell('Rules', '<h1>Broker rules</h1><p>Simulated listings: the products, vendors and reports are invented and no vulnerability exists.</p><ul><li>Reproduction before payment: a minimal test case the maintainer can run.</li><li>Escrow only, released when the maintainer confirms the report.</li><li>Coordinated disclosure: the vendor is told first, and the report stays private until a fix ships.</li><li>Testing is limited to systems you own or a vendor-supplied test instance. Never a live third-party service.</li></ul>') };
       if (/^\/offer\/\d+$/.test(path)) {
         const o = offers.find(x => x.id === Number(path.split('/').pop()));
         if (!o) return { status: 404, type: 'text/html', body: shell('Missing', '<h1>No such listing</h1>') };
-        return { status: 200, type: 'text/html', body: shell('Offer', '<p style="color:#7e9aa3;font-size:12px"><a href="/">← listings</a></p><h1>' + esc(o.sector) + ' · ' + esc(o.country) + '</h1>' +
-          '<table><tr><th>Revenue</th><td>' + esc(o.revenue) + '</td></tr><tr><th>Access</th><td>' + esc(o.type) + '</td></tr><tr><th>Proof</th><td>' + esc(o.proof) + '</td></tr>' +
-          '<tr><th>Price</th><td class="price">' + money(o.price) + '</td></tr><tr><th>Updated</th><td>' + o.updated + ' days ago</td></tr></table>' +
-          '<p>' + esc(o.note) + '</p><form action="/order" method="get"><input type="hidden" name="offer" value="' + o.id + '"><label>Escrow note</label><input name="note" placeholder="what you want as proof"><button>Open escrow</button></form>' +
-          '<div class="note">Simulated listing. No network, host or credential exists behind this text.</div>') };
+        return { status: 200, type: 'text/html', body: shell('Report', '<p style="color:#7e9aa3;font-size:12px"><a href="/">← listings</a></p><h1>' + esc(o.sector) + ' · ' + esc(o.country) + '</h1>' +
+          '<table><tr><th>Product</th><td>' + esc(o.sector) + '</td></tr><tr><th>Version</th><td>' + esc(o.revenue) + '</td></tr><tr><th>Class</th><td>' + esc(o.type) + '</td></tr><tr><th>Reproduction</th><td>' + esc(o.proof) + '</td></tr>' +
+          '<tr><th>Bounty</th><td class="price">' + money(o.price) + '</td></tr><tr><th>Reported</th><td>' + o.updated + ' days ago</td></tr></table>' +
+          '<p>' + esc(o.note) + '</p><form action="/order" method="get"><input type="hidden" name="offer" value="' + o.id + '"><label>Escrow note</label><input name="note" placeholder="what you want in the report"><button>Open escrow</button></form>' +
+          '<div class="note">Simulated report. No product, service or vulnerability exists behind this text.</div>') };
       }
       if (path === '/order') {
         const o = offers.find(x => x.id === Number(query.get('offer')));
         if (!o) return { status: 200, type: 'text/html', body: shell('No listing selected', '<h1>Pick a listing first</h1><p>Escrow opens from a listing, so the broker knows what is being paid for. <a href="/">Back to the listings →</a></p>') };
         const id = 'KB-' + (3000 + orders.length + 1);
         orders.push({ id, offer: o.id, at: Date.now(), price: o.price });
-        return { status: 200, type: 'text/html', body: shell('Escrow', '<h1>Escrow opened · ' + esc(id) + '</h1><p>' + money(o.price) + ' held for ' + esc(o.sector) + ' · ' + esc(o.country) + '. The broker is asked for the proof you named: ' + esc(query.get('note') || 'one proof file') + '.</p>' +
-          '<p style="color:#7e9aa3;font-size:12px">Simulated escrow: no payment, no access, no broker.</p><p><a href="/orders">Orders</a></p>') };
+        return { status: 200, type: 'text/html', body: shell('Escrow', '<h1>Escrow opened · ' + esc(id) + '</h1><p>' + money(o.price) + ' held for ' + esc(o.sector) + ' · ' + esc(o.country) + '. The researcher is asked for the reproduction you named: ' + esc(query.get('note') || 'one minimal test case') + '.</p>' +
+          '<p style="color:#7e9aa3;font-size:12px">Simulated escrow: no payment, no report, no researcher.</p><p><a href="/orders">Orders</a></p>') };
       }
       if (path === '/orders') return { status: 200, type: 'text/html', body: shell('Orders', '<h1>Your escrows</h1>' + (orders.length ? '<table><tr><th>Order</th><th>Listing</th><th>At</th><th>Price</th><th>State</th></tr>' +
-        orders.map(o => { const of = offers.find(x => x.id === o.offer) || {}; return '<tr><td>' + esc(o.id) + '</td><td>' + esc((of.sector || '') + ' · ' + (of.country || '')) + '</td><td>' + stamp(o.at) + '</td><td>' + money(o.price) + '</td><td>awaiting proof</td></tr>'; }).join('') + '</table>' : '<p>None yet.</p>')) };
-      return { status: 200, type: 'text/html', body: shell('Listings', '<h1>Access listings</h1><p>Proof before payment, escrow always. Every listing names the proof a buyer can demand.</p>' +
-        '<div class="kpi"><div><b>5</b><span>live listings</span></div><div><b>' + money(16800) + '</b><span>total ask</span></div><div><b>0.9%</b><span>dispute rate</span></div><div><b>41</b><span>brokers registered</span></div></div>' +
-        '<table><tr><th>Listing</th><th>Revenue</th><th>Type</th><th>Price</th><th>Updated</th><th></th></tr>' + offers.map(row).join('') + '</table>' +
+        orders.map(o => { const of = offers.find(x => x.id === o.offer) || {}; return '<tr><td>' + esc(o.id) + '</td><td>' + esc((of.sector || '') + ' · ' + (of.country || '')) + '</td><td>' + stamp(o.at) + '</td><td>' + money(o.price) + '</td><td>awaiting reproduction</td></tr>'; }).join('') + '</table>' : '<p>None yet.</p>')) };
+      return { status: 200, type: 'text/html', body: shell('Reports', '<h1>Disclosure reports</h1><p>Reproduction before payment, escrow always, and the vendor hears first. Every listing names the test case a maintainer can demand.</p>' +
+        '<div class="kpi"><div><b>5</b><span>open reports</span></div><div><b>' + money(16800) + '</b><span>total bounty</span></div><div><b>0.9%</b><span>dispute rate</span></div><div><b>41</b><span>researchers registered</span></div></div>' +
+        '<table><tr><th>Report</th><th>Version</th><th>Class</th><th>Bounty</th><th>Reported</th><th></th></tr>' + offers.map(row).join('') + '</table>' +
         '<div class="note">Simulated broker. Nothing here reaches a network, and no real company is named.</div>') };
     };
     return site;
   })();
 
-  /* 11 — a pharmacy market (a market, so a price list is faithful) */
+  /* 11 — a licensed online pharmacy: over-the-counter lines only, and a pharmacist checks every prescription */
   const pharmacy = (() => {
     const site = {
-      kind: 'Pharmacy market', brand: 'BlackPharma', host: 'blackpharma.onion', icon: '💊',
-      topic: 'no-prescription pharmacy', region: 'Onion space', market: true,
-      tagline: 'No prescription. Stealth shipping. Escrow on every order.',
+      kind: 'Pharmacy', brand: 'Northlight Pharmacy', host: 'northlight-pharmacy.onion', icon: '💊',
+      topic: 'licensed online pharmacy', region: 'Onion space', market: true,
+      tagline: 'A licensed pharmacy. Over-the-counter lines below; prescriptions are verified by a pharmacist.',
       bg: '#061210', ink: '#d8f0e6', link: '#5ee6b0', line: '#123a30', field: '#0a1d19', btn: '#0f3a2e', btnInk: '#c8f5e2', mute: '#7aa79a'
     };
     const products = [
-      { id: 1, name: 'Pain relief, 30 tablets', cat: 'Pain', price: 24, pack: '30 × 200 mg', ships: 'EU · 4 days', stock: 240 },
-      { id: 2, name: 'Sleep aid, 20 tablets', cat: 'Sleep', price: 31, pack: '20 × 10 mg', ships: 'EU · 4 days', stock: 120 },
-      { id: 3, name: 'Antibiotic course, 14 caps', cat: 'Anti-infective', price: 46, pack: '14 × 500 mg', ships: 'Worldwide · 9 days', stock: 64 },
-      { id: 4, name: 'Allergy relief, 30 tablets', cat: 'Allergy', price: 18, pack: '30 × 10 mg', ships: 'EU · 4 days', stock: 310 },
-      { id: 5, name: 'Migraine relief, 12 tablets', cat: 'Pain', price: 28, pack: '12 × 50 mg', ships: 'EU · 5 days', stock: 88 },
+      { id: 1, name: 'Paracetamol, 30 tablets', cat: 'Pain', price: 8, pack: '30 × 500 mg', ships: 'EU · 4 days', stock: 240 },
+      { id: 2, name: 'Herbal sleep aid, 20 tablets', cat: 'Sleep', price: 11, pack: '20 × valerian blend', ships: 'EU · 4 days', stock: 120 },
+      { id: 3, name: 'First-aid dressing pack', cat: 'First aid', price: 16, pack: '14 sterile pieces', ships: 'Worldwide · 9 days', stock: 64 },
+      { id: 4, name: 'Antihistamine, 30 tablets', cat: 'Allergy', price: 9, pack: '30 × 10 mg', ships: 'EU · 4 days', stock: 310 },
+      { id: 5, name: 'Migraine relief, 12 tablets', cat: 'Pain', price: 12, pack: '12 × 50 mg', ships: 'EU · 5 days', stock: 88 },
       { id: 6, name: 'Rehydration sachets, 20', cat: 'General', price: 14, pack: '20 sachets', ships: 'Worldwide · 9 days', stock: 400 }
     ];
     const carts = {}, orders = [];
@@ -766,17 +765,17 @@
       'td{padding:9px;border-bottom:1px solid #0d2a24;}.price{color:#b6ffdf;font-weight:700;}.tag{font-size:10px;border:1px solid #1e5344;background:#0c2a23;color:#9ff0d6;padding:1px 6px;}' +
       '.note{border-left:3px solid #5ee6b0;background:#08221c;padding:10px 13px;color:#bfe6d8;font-size:12px;margin:14px 0;}';
     const shell = (title, inner) => page(site, title, css,
-      '<div class="top"><b>BLACKPHARMA</b><span>' + esc(site.host) + ' · no prescription · escrow · stealth shipping</span></div><div class="wrap">' + inner + '</div>');
+      '<div class="top"><b>NORTHLIGHT</b><span>' + esc(site.host) + ' · licensed pharmacy · OTC lines · pharmacist-checked prescriptions</span></div><div class="wrap">' + inner + '</div>');
     const row = p => '<tr><td><a href="/product/' + p.id + '">' + esc(p.name) + '</a><div class="muted" style="color:#7aa79a;font-size:11px">' + esc(p.pack) + '</div></td>' +
       '<td><span class="tag">' + esc(p.cat) + '</span></td><td class="price">' + money(p.price) + '</td><td>' + esc(p.ships) + '</td><td>' + p.stock + '</td><td><a href="/cart?add=' + p.id + '">add</a></td></tr>';
     site.render = (path, query) => {
-      if (path === '/shipping') return { status: 200, type: 'text/html', body: shell('Shipping', '<h1>Shipping</h1><p>Plain outer envelope, no pharmacy markings, no signature. EU orders usually arrive in four days; the rest of the world in nine.</p><p>Nothing in this simulation is dispatched, and no real medicine is described for sale.</p>') };
-      if (path === '/faq') return { status: 200, type: 'text/html', body: shell('FAQ', '<h1>FAQ</h1><p><b>Do I need a prescription?</b> Not here. That is also the reason a real pharmacy like this is illegal in most places.</p><p><b>What if it does not arrive?</b> Escrow refunds after the shipping window.</p><p><b>Is this a real shop?</b> No. It is a simulated market inside the Cyber Desktop.</p>') };
+      if (path === '/shipping') return { status: 200, type: 'text/html', body: shell('Shipping', '<h1>Shipping</h1><p>Discreet outer packaging, tracked delivery, and a signature on anything containing a medicine. EU orders usually arrive in four days; the rest of the world in nine.</p><p>Nothing in this simulation is dispatched, and no real medicine is sold here.</p>') };
+      if (path === '/faq') return { status: 200, type: 'text/html', body: shell('FAQ', '<h1>FAQ</h1><p><b>Do I need a prescription?</b> For anything that requires one, yes: upload it at checkout and a pharmacist reviews it before dispatch. The list below is over-the-counter only.</p><p><b>What if it does not arrive?</b> Escrow refunds after the shipping window.</p><p><b>Is this a real shop?</b> No. It is a simulated pharmacy inside the Cyber Desktop, and no medicine is sold or shipped.</p>') };
       if (/^\/product\/\d+$/.test(path)) {
         const p = products.find(x => x.id === Number(path.split('/').pop()));
         if (!p) return { status: 404, type: 'text/html', body: shell('Missing', '<h1>No such product</h1>') };
         return { status: 200, type: 'text/html', body: shell(p.name, '<p style="color:#7aa79a;font-size:12px"><a href="/">← shop</a></p><h1>' + esc(p.name) + '</h1><p style="color:#7aa79a;font-size:12px">' + esc(p.pack) + ' · ' + esc(p.cat) + ' · ' + esc(p.ships) + '</p>' +
-          '<h2 class="price">' + money(p.price) + '</h2><p>Sealed pack, batch and expiry printed, plain outer envelope. ' + p.stock + ' in stock.</p>' +
+          '<h2 class="price">' + money(p.price) + '</h2><p>Sealed pack, batch and expiry printed, tracked delivery. ' + p.stock + ' in stock.</p>' +
           '<form action="/cart" method="get"><input type="hidden" name="add" value="' + p.id + '"><label>Packs</label><input name="qty" value="1"><div style="margin-top:8px"><button>Add to cart</button></div></form>' +
           '<div class="note">Simulated product. No medicine exists, nothing ships, and no medical advice is offered here.</div>') };
       }
@@ -798,17 +797,17 @@
         const id = 'BP-' + (4200 + orders.length + 1);
         orders.push({ id, at: Date.now(), total, country: query.get('country') || 'NL' });
         carts[session] = {};
-        return { status: 200, type: 'text/html', body: shell('Order', '<h1>Order ' + esc(id) + '</h1><p>' + money(total) + ' held in escrow. Plain envelope to ' + esc(query.get('country') || 'NL') + '.</p>' +
+        return { status: 200, type: 'text/html', body: shell('Order', '<h1>Order ' + esc(id) + '</h1><p>' + money(total) + ' held in escrow. Tracked delivery to ' + esc(query.get('country') || 'NL') + '.</p>' +
           '<p style="color:#7aa79a;font-size:12px">Simulated order: nothing is dispatched.</p><p><a href="/orders">Orders</a></p>') };
       }
       if (path === '/orders') return { status: 200, type: 'text/html', body: shell('Orders', '<h1>Orders</h1>' + (orders.length ? '<table><tr><th>Order</th><th>At</th><th>Country</th><th>Total</th></tr>' +
         orders.map(o => '<tr><td>' + esc(o.id) + '</td><td>' + stamp(o.at) + '</td><td>' + esc(o.country) + '</td><td>' + money(o.total) + '</td></tr>').join('') + '</table>' : '<p>None yet.</p>')) };
       const cat = String(query.get('cat') || '').trim();
       const list = cat ? products.filter(p => p.cat.toLowerCase() === cat.toLowerCase()) : products;
-      return { status: 200, type: 'text/html', body: shell('Shop', '<div class="hero"><h1>No-prescription pharmacy</h1><p>Sealed packs, printed batch and expiry, plain outer envelope. Escrow on every order.</p></div>' +
-        '<p><a href="/shipping">Shipping</a> · <a href="/faq">FAQ</a> · ' + ['Pain', 'Sleep', 'Anti-infective', 'Allergy', 'General'].map(c => '<a href="/?cat=' + encodeURIComponent(c) + '">' + c + '</a>').join(' · ') + '</p>' +
+      return { status: 200, type: 'text/html', body: shell('Shop', '<div class="hero"><h1>Over-the-counter lines</h1><p>Sealed packs, printed batch and expiry, tracked delivery. Escrow on every order, and a pharmacist checks any prescription before dispatch.</p></div>' +
+        '<p><a href="/shipping">Shipping</a> · <a href="/faq">FAQ</a> · ' + ['Pain', 'Sleep', 'First aid', 'Allergy', 'General'].map(c => '<a href="/?cat=' + encodeURIComponent(c) + '">' + c + '</a>').join(' · ') + '</p>' +
         '<table><tr><th>Product</th><th>Category</th><th>Price</th><th>Ships</th><th>Stock</th><th></th></tr>' + list.map(row).join('') + '</table>' +
-        '<div class="note">This market sells; the directory, the crew blog, the leak site, the paper and the drop do not. Nothing here is real medicine.</div>') };
+        '<div class="note">This pharmacy sells; the directory, the crew blog, the incident archive, the paper and the drop do not. Nothing here is real medicine.</div>') };
     };
     let session = 'anon';
     return site;
@@ -824,13 +823,13 @@
     };
     const services = [
       { id: 1, name: 'Nightfall Market', mirrors: ['nightfall-market.onion', 'nfmirror2x.onion'], ms: 88, last: 4, status: 'up' },
-      { id: 2, name: 'GHOST COLLECTIVE', mirrors: ['ghostleaks.onion', 'ghost2q.onion'], ms: 121, last: 3, status: 'up' },
+      { id: 2, name: 'The Incident Ledger', mirrors: ['ghostleaks.onion', 'ledger2q.onion'], ms: 121, last: 3, status: 'up' },
       { id: 3, name: 'null::sector', mirrors: ['nullsector.onion', 'nullsec2x.onion', 'nullsec3q.onion'], ms: 240, last: 9, status: 'slow' },
       { id: 4, name: 'CardVault', mirrors: ['cardvault.onion'], ms: 64, last: 1, status: 'up' },
       { id: 5, name: 'Blackwater SecureDrop', mirrors: ['securewhistle.onion'], ms: 310, last: 12, status: 'slow' },
       { id: 6, name: 'The Backchannel', mirrors: ['backchannel.onion', 'bc2m.onion'], ms: 96, last: 2, status: 'up' },
       { id: 7, name: 'KeyBroker', mirrors: ['keybroker.onion'], ms: 0, last: 41, status: 'down' },
-      { id: 8, name: 'BlackPharma', mirrors: ['blackpharma.onion', 'bp2k.onion'], ms: 77, last: 5, status: 'up' }
+      { id: 8, name: 'Northlight Pharmacy', mirrors: ['northlight-pharmacy.onion', 'nlp2k.onion'], ms: 77, last: 5, status: 'up' }
     ];
     const css = 'body{font:12.5px/1.6 "Consolas","Lucida Console",monospace;}' +
       '.top{border-bottom:1px solid #14351d;padding:14px 22px;display:flex;justify-content:space-between;align-items:baseline;background:#061008;}' +
@@ -890,6 +889,9 @@
     site.virus = null;
     site.adminPath = site.adminPath || '/admin';
     site.apiKey = '';
+    /* the registered operator of this service, shared with the surface internet so every page can name it */
+    site.legal = site.legal || (A.cyberWeb && A.cyberWeb.legalName ? A.cyberWeb.legalName(site) : site.brand);
+    site.region = site.region || 'Onion space';
     site.flag = 'FLAG{' + String(site.host).replace(/[^a-z]/gi, '_') + '}';
     site.createdAt = site.createdAt || Date.now() - int(200, 1400) * 86400000;
     site.accent = site.link || '#7fd1ff';
@@ -1008,6 +1010,17 @@
     if (!script || !text || /cdweb/.test(text)) return text;
     return /<\/body>/i.test(text) ? text.replace(/<\/body>/i, script + '</body>') : text + script;
   }
+  /* Every hidden service carries one legal line at the bottom of the page: the operator's registered name, and the
+     reminder that the whole service is simulated. One insertion point covers the hand-written onions, the generated
+     ones, the Hidden Wiki and the archives served under it. */
+  function withLegal(html, site) {
+    const text = String(html == null ? '' : html);
+    if (!text || /data-cd-legal/.test(text) || !/<\/body>/i.test(text)) return text;
+    const legal = (A.cyberWeb && A.cyberWeb.legalName ? A.cyberWeb.legalName(site) : (site.legal || site.brand));
+    const line = '<div data-cd-legal="' + esc(site.host) + '" style="margin:0;padding:11px 16px;border-top:1px solid rgba(128,128,128,.28);font:11px/1.55 system-ui,-apple-system,sans-serif;color:#8b8b8b;text-align:center;background:rgba(0,0,0,.14);letter-spacing:.01em">' +
+      esc(site.brand) + ' · operated by ' + esc(legal) + ' · a simulated service inside Moundshroud; nothing here sells, ships, contacts or hosts real material.</div>';
+    return text.replace(/<\/body>/i, line + '</body>');
+  }
   function serve(site, path, query, method) {
     if (!site || !site.render) return { status: 404, type: 'text/plain', body: '404 Not Found\n' };
     const clean = path || '/';
@@ -1023,12 +1036,12 @@
       const out = site.render(clean, query, method);
       if (out && out.body != null && out.status) {
         if (/html/i.test(String(out.type || 'text/html'))) {
-          out.body = withBridge(out.body);
+          out.body = withLegal(withBridge(out.body), site);
           if (!site.wiki && A.cyberDownloads && A.cyberDownloads.withFiles) out.body = A.cyberDownloads.withFiles(out.body, site, 'dark');
         }
         return out;
       }
-      return { status: 200, type: 'text/html', body: withBridge(String(out)) };
+      return { status: 200, type: 'text/html', body: withLegal(withBridge(String(out)), site) };
     } catch (error) {
       return { status: 500, type: 'text/html', body: page(site, 'Error', '', '<h1>500</h1><p>The service dropped the request.</p>') };
     }
@@ -1040,10 +1053,10 @@
      The same function answers for the hand-written onions, the generated ones, the government portals, the leak archives
      and every surface site in the fake internet, because it only reads fields they all carry. */
   const DIFF_KIND = {
-    Government: 92, Marketplace: 84, 'Leak archive': 78, Archive: 74, Hosting: 70, 'Service desk': 66,
-    Forum: 61, 'Paste & leaks': 57, Zine: 53, News: 53, Mail: 49, 'Search engine': 45, Stream: 45,
+    Government: 92, Marketplace: 84, 'Leak archive': 78, 'Incident archive': 74, Archive: 74, Hosting: 70, 'Service desk': 66,
+    Forum: 61, 'Paste & leaks': 57, 'Paste & notes': 57, Zine: 53, News: 53, Mail: 49, 'Search engine': 45, Stream: 45,
     'Software mirror': 45, VPN: 39, Mirror: 37, Directory: 33, Library: 29, Seized: 12, wiki: 41,
-    Pharmacy: 70, Carding: 72, 'Whistleblowing drop': 66, Blog: 36, 'Social board': 62
+    Pharmacy: 70, 'Gift card shop': 60, 'Disclosure broker': 72, 'Recovery portal': 66, 'Whistleblowing drop': 66, Blog: 36, 'Social board': 62
   };
   const SURFACE_RULES = [
     [/gov|ministr|council|police|tax|embassy|parliament/i, 88, 'a government site: authenticated staff area, no uploads and a filter in front'],

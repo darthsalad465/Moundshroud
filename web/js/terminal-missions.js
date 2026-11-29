@@ -75,6 +75,26 @@
         ]
       }
     ],
+    zsh: [
+      {
+        id: 'macos-zsh-tour', title: 'Tour macOS with Zsh', category: 'Files & macOS tools', level: 1,
+        intro: 'Zsh is the default macOS terminal shell. Learn where your Mac home folder is, check the macOS version, and inspect Homebrew packages.',
+        steps: [
+          { say: 'Check the macOS product name and version.', command: 'sw_vers', check: 'macOS|15\\.', hint: 'sw_vers is macOS’s version command.' },
+          { say: 'Ask Zsh where your home folder is.', command: 'pwd', check: '/Users/', hint: 'macOS user homes live under /Users/.' },
+          { say: 'List the installed Homebrew packages.', command: 'brew list', check: 'git|jq|node', hint: 'brew is the Homebrew package manager.' }
+        ]
+      },
+      {
+        id: 'zsh-clipboard-spotlight', title: 'Clipboard, Spotlight & Zsh builtins', category: 'Zsh & macOS workflow', level: 2,
+        intro: 'Use macOS Spotlight (mdfind), the clipboard (pbcopy / pbpaste), and Zsh’s native print and whence builtins.',
+        steps: [
+          { say: 'Copy a line into the macOS clipboard with pbcopy and read it back with pbpaste.', command: 'echo "hello macOS" | pbcopy && pbpaste', check: 'hello macOS', hint: 'pbcopy reads from a pipe; pbpaste prints it back.' },
+          { say: 'Search your files with macOS Spotlight.', command: 'mdfind todo', check: 'notes\\.txt', hint: 'mdfind searches both filenames and file contents.' },
+          { say: 'Ask Zsh how it resolves setopt.', command: 'whence -v setopt', check: 'builtin', hint: 'whence is Zsh’s native command locator.' }
+        ]
+      }
+    ],
     python: [
       {
         id: 'python-first', title: 'Your first Python lines', category: 'Languages', level: 1,

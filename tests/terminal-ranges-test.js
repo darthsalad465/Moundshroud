@@ -56,8 +56,8 @@ module.exports = function (ok) {
     /"stored":"\/uploads\/shell\.php"/.test(upload) && /Interactive shell on/.test(foothold) &&
     /NOPASSWD: \/usr\/bin\/python3/.test(privesc) &&
     /FLAG\{root_/.test(rootFlag) && rootPrompt.startsWith('root@') &&
-    done.includes('[x] Escalate to root') && done.includes('[x] Bypass the sign-in') && done.includes('[x] Upload a PHP webshell') &&
-    inShellStatus.includes('[x] Get a remote shell') &&
+    /\[x\] (?:\d+\.\s*)?Escalate to root/.test(done) && /\[x\] (?:\d+\.\s*)?Bypass the sign-in/.test(done) && /\[x\] (?:\d+\.\s*)?Upload a PHP webshell/.test(done) &&
+    /\[x\] (?:\d+\.\s*)?Get a remote shell/.test(inShellStatus) &&
     /Failed to connect to example\.com \(out of scope \/ offline\)/.test(offRange),
     JSON.stringify({ rootFlag: rootFlag.slice(0, 60), done }));
 

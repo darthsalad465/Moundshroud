@@ -18,7 +18,7 @@
   const NOTOOL = 'This build runs code only inside the browser sandbox; native code is disabled.';
   const L = [
     /* ---------- in the app ---------- */
-    { id: 'python', n: 'Python', ic: '🐍', run: 'py', ce: 'py', cm: '#', how: 'Python 3 with Pyodide, inside the app. numpy, pandas and matplotlib load on first use, and pygame, turtle and tkinter are built in: a drawing, an animation or a window shows the frames it made under the output.',
+    { id: 'python', n: 'Python', ic: '🐍', run: 'py', ce: 'py', cm: '#', how: 'Python 3 with Pyodide, inside the app. numpy, pandas, matplotlib and scipy load on first use, and pygame, turtle and tkinter are built in: a drawing, an animation or a window shows the frames it made under the output.',
       ex: R`def fizzbuzz(n):
     return "Fizz" * (n % 3 == 0) + "Buzz" * (n % 5 == 0) or str(n)
 

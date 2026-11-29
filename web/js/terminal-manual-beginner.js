@@ -39,20 +39,81 @@
   add('bash', 'pipes & chaining', 'Send words to another command', 'A pipe takes the words from one command and gives them to the next one.',
     'echo apple | wc -w', 'The answer is 1 because there is one word.',
     [['echo apple', 'Make a line with one word.'], ['|', 'Send the line to wc.'], ['wc -w', 'Count the words.']]);
+  add('bash', 'tree', 'See every folder as a tree', 'Draw your folders and files as an indented tree so you can see the whole layout at once.',
+    'tree -L 2', 'Shows folders and files up to 2 levels deep.', [['tree', 'Draw the folder tree.'], ['-L 2', 'Stop after 2 folder levels.']], {
+      '-a': 'Include hidden dot-files.', '-d': 'Show directories only (hide files).', '-L N': 'Limit depth to N directory levels.', '-f': 'Print the full relative path for each entry.'
+    });
+  add('bash', 'find', 'Search for files by name', 'Walk every folder below you and print paths matching a name or type.',
+    'find . -name "*.txt"', 'Prints every .txt file below the current folder.', [['find .', 'Start from this folder.'], ['-name "*.txt"', 'Match filenames ending in .txt.']], {
+      '-name PAT': 'Match filenames using wildcards (quote them).', '-iname PAT': 'Case-insensitive filename match.', '-type f': 'Match files only (-type d for folders).', '-maxdepth N': 'Limit search depth to N folders.'
+    });
+
+  add('zsh', 'ls', 'Show my files', 'List the files and folders in your current macOS folder.',
+    'ls -la', 'Prints permissions, sizes, dates, and hidden files such as .zshrc.', [['ls', 'List directory entries.'], ['-la', 'Long format (-l) plus hidden dotfiles (-a).']], {
+      '-a': 'Include hidden files beginning with a dot.', '-l': 'Long listing with permissions, owner, size, and date.', '-la': 'Combine -l and -a.'
+    });
+  add('zsh', 'pwd', 'Where am I?', 'Print the full path of your current macOS folder (such as /Users/moundshroud).', 'pwd', 'Shows your current working directory.');
+  add('zsh', 'cd', 'Go to another folder', 'Change into another folder. Use ~ for home, .. for parent, or - for the previous folder.', 'cd ..', 'Moves up one directory.', [['cd', 'Change directory.'], ['..', 'Parent folder.']], {
+    '..': 'Go up one folder.', '~': 'Go to your home folder.', '-': 'Jump back to the previous folder.'
+  });
+  add('zsh', 'sw_vers', 'Check macOS version', 'Show the macOS product name, release version, and build number.', 'sw_vers', 'Prints ProductName, ProductVersion, and BuildVersion.', [], {
+    '-productName': 'Print only the product name.', '-productVersion': 'Print only the version number.', '-buildVersion': 'Print only the build identifier.'
+  });
+  add('zsh', 'brew', 'Manage Homebrew packages', 'List, search, install, or inspect macOS Homebrew command-line packages.', 'brew list', 'Shows every installed Homebrew package.', [['brew', 'Homebrew package manager.'], ['list', 'Show installed formulae.']], {
+    'list': 'List installed packages.', 'search': 'Search available formulae.', 'install': 'Install a formula.', 'info': 'Show package details.', 'doctor': 'Check Homebrew health.'
+  });
+  add('zsh', 'mdfind', 'Spotlight search', 'Search files by name or content from the terminal, just like macOS Spotlight.', 'mdfind todo', 'Prints every file matching todo.', [['mdfind', 'Spotlight CLI search.'], ['todo', 'Keyword to find in filenames or contents.']], {
+    '-name': 'Match filenames only.', '-onlyin DIR': 'Restrict search to one folder.'
+  });
+  add('zsh', 'pbcopy', 'Copy & paste clipboard', 'Pipe any command’s output into pbcopy to put it on the clipboard, then run pbpaste to print it back.', 'echo hello | pbcopy && pbpaste', 'Copies hello to the clipboard and pastes it back.', [
+    ['echo hello', 'Produce the text hello.'], ['| pbcopy', 'Copy it into the clipboard.'], ['&& pbpaste', 'Paste it back to the screen.']
+  ]);
+  add('zsh', 'tree', 'See every folder as a tree', 'Draw folders and files as an indented UTF-8 tree.', 'tree -L 2', 'Shows folders and files up to 2 levels deep.', [['tree', 'Draw folder tree.'], ['-L 2', 'Limit depth to 2 levels.']], {
+    '-a': 'Include hidden dotfiles.', '-d': 'Directories only.', '-L N': 'Maximum folder depth.'
+  });
+  add('zsh', 'setopt', 'Configure Zsh options', 'View currently enabled Zsh options or turn options like autocd and extendedglob on.', 'setopt', 'Lists every enabled Zsh option.');
+  add('zsh', 'print', 'Print text the Zsh way', 'Zsh’s built-in output command: print one item per line (-l) or expand prompt tokens (-P).', 'print -l one two', 'Prints one and two on separate lines.', [['print', 'Zsh print builtin.'], ['-l', 'One argument per line.']], {
+    '-l': 'Print each argument on its own line.', '-n': 'Do not print a trailing newline.', '-r': 'Raw output (ignore backslashes).', '-P': 'Expand Zsh prompt sequences (%n, %m, %~).'
+  });
+  add('zsh', 'whence', 'Find what a command is', 'Ask Zsh whether a name is a builtin, alias, function, or executable path.', 'whence -v ls', 'Explains where ls comes from.', [['whence', 'Zsh command locator.'], ['-v', 'Verbose description.']], {
+    '-v': 'Verbose description.', '-w': 'Print category (builtin, alias, command).', '-p': 'Search PATH only.'
+  });
+  add('zsh', 'grep', 'Find a word', 'Search files or piped output line by line for a pattern.', 'echo Apple | grep -in apple', 'Shows 1:Apple.', [
+    ['echo Apple', 'Produce one line.'], ['|', 'Pipe to grep.'], ['grep -in apple', 'Case-insensitive (-i) with line numbers (-n).']
+  ], { '-i': 'Ignore case.', '-n': 'Show line numbers.', '-r': 'Search subfolders.', '-c': 'Count matching lines.', '-v': 'Invert match.' });
 
   add('powershell', 'get-childitem', 'Show my files', 'See the names of the files and folders where you are now.', 'Get-ChildItem',
-    'You get a list of files and folders.', [], { '-Force': 'Show hidden names too.', '-Recurse': 'Look inside smaller folders too.' });
+    'You get a list of files and folders.', [], { '-Force': 'Show hidden names too.', '-Recurse': 'Look inside smaller folders too.', '-Filter PATTERN': 'Match names like *.txt.' });
   add('powershell', 'get-location', 'Where am I?', 'Show the path to the folder you are in.', 'Get-Location', 'You see a folder path, such as C:\\Users\\solver.');
-  add('powershell', 'select-string', 'Find a word', 'Show lines that match the word you give it.', '', '', [],
-    { '-Pattern PATTERN': 'Give it a word or pattern to find.', '-Path PATH': 'Tell it which file to read.' });
-  add('powershell', 'get-content', 'Read a file', 'Show what is written inside a file. Pick a file name from Get-ChildItem first.');
+  add('powershell', 'set-location', 'Go to another folder', 'Move to another folder (aliases: cd, sl).', 'Set-Location ..', 'Moves up one folder.', [['Set-Location', 'Change current directory.'], ['..', 'Parent folder.']]);
+  add('powershell', 'select-string', 'Find a word', 'Show lines that match the word you give it (alias: sls).', '', '', [],
+    { '-Pattern PATTERN': 'Give it a word or pattern to find.', '-Path PATH': 'Tell it which file to read.', '-CaseSensitive': 'Require exact uppercase/lowercase match.' });
+  add('powershell', 'get-content', 'Read a file', 'Show what is written inside a file (aliases: gc, cat, type).', '', '', [],
+    { '-TotalCount N': 'Read only the first N lines.', '-Tail N': 'Read only the last N lines.', '-Raw': 'Read the entire file as one string.' });
+  add('powershell', 'where-object', 'Filter pipeline objects', 'Keep only the rows whose property passes a test (aliases: where, ?).',
+    'Get-Service | Where-Object Status -eq Running', 'Shows only running services.', [['Get-Service', 'Emit service objects.'], ['| Where-Object Status -eq Running', 'Keep rows where Status equals Running.']],
+    { '-eq / -ne': 'Equal / not equal.', '-gt / -lt': 'Greater than / less than.', '-like': 'Wildcard pattern match.', '-match': 'Regular expression match.' });
+  add('powershell', 'select-object', 'Pick columns or top rows', 'Keep chosen columns or only the first/last N rows (alias: select).',
+    'Get-Process | Select-Object -First 3', 'Shows the first 3 running processes.', [], { '-First N': 'Keep only the first N items.', '-Last N': 'Keep only the last N items.', '-Property': 'Pick specific columns.', '-Unique': 'Remove duplicates.' });
+  add('powershell', 'get-process', 'See running programs', 'List running processes with Id, Name, and CPU time (aliases: ps, gps).',
+    'Get-Process | Sort-Object CPU -Descending | Select-Object -First 5', 'Shows the 5 busiest processes.');
+  add('powershell', 'tree', 'See every folder as a tree', 'Draw the folder hierarchy as an indented tree.', 'tree', 'Displays the folder layout.');
 
   add('cmd', 'dir', 'Show my files', 'See the files and folders where you are now.', 'dir', 'You get a list of names.', [],
     { '/a': 'Show hidden names too.', '/s': 'Look inside smaller folders too.', '/b': 'Show just the list of names.' });
-  add('cmd', 'cd', 'Where am I?', 'See where you are now. Give cd a folder name when you want to move there.', 'cd', 'You see the path to your folder.');
-  add('cmd', 'findstr', 'Find a word', 'Show lines with the word you asked for.', '', '', [],
-    { '/i': 'Ignore capital letters in Windows FINDSTR.', '/n': 'Show line numbers.' });
+  add('cmd', 'cd', 'Where am I?', 'See where you are now. Give cd a folder name when you want to move there.', 'cd', 'You see the path to your folder.', [],
+    { '/d': 'Change drive letter and directory at the same time.' });
+  add('cmd', 'findstr', 'Find a word', 'Show lines matching a word or regex pattern.', '', '', [],
+    { '/i': 'Ignore capital letters.', '/n': 'Show line numbers.', '/s': 'Search subdirectories too.', '/c:TEXT': 'Match literal phrase including spaces.' });
   add('cmd', 'type', 'Read a file', 'Show what is written inside a file. Pick a file name from dir first.');
+  add('cmd', 'tree', 'See every folder as a tree', 'Draw the folder tree underneath your current folder.', 'tree', 'Shows subfolders as a tree.', [],
+    { '/f': 'Include filenames inside each folder.', '/a': 'Use plain ASCII characters instead of box-drawing lines.' });
+  add('cmd', 'tasklist', 'See running programs', 'List running Windows processes with PID and memory usage.', 'tasklist', 'Shows every active process.', [],
+    { '/v': 'Verbose output with window titles and CPU time.', '/svc': 'Show hosted Windows services.', '/fi FILTER': 'Filter rows (e.g. /fi "status eq running").' });
+  add('cmd', 'ipconfig', 'Check network & IP', 'Show IPv4/IPv6 addresses, subnet masks, and default gateway.', 'ipconfig', 'Prints adapter IP addresses.', [],
+    { '/all': 'Full adapter details including MAC and DNS.', '/flushdns': 'Clear the Windows DNS resolver cache.' });
+  add('cmd', 'certutil', 'Hash or Base64 a file', 'Compute SHA256/MD5 file hashes or encode/decode Base64.', 'certutil -hashfile notes.txt SHA256', 'Prints the SHA-256 fingerprint of notes.txt.', [],
+    { '-hashfile': 'Hash a file with SHA256, SHA1, or MD5.', '-encode': 'Encode a file to Base64.', '-decode': 'Decode a Base64 file back.' });
 
   add('python', 'print', 'Show a message', 'Ask Python to show you some text or a number.', 'print("hello")', 'You see hello.',
     [['print', 'Show something on the screen.'], ['"hello"', 'The quote marks tell Python this is a piece of text.']]);

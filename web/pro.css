@@ -20,8 +20,8 @@ html:not(.nopro):is(:not([data-style]), [data-style="modern"]) {
   & h2 { font-size: 18px; letter-spacing: -.01em; font-weight: 650; }
   & h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); font-weight: 650; }
 
-  & header { padding: 8px 16px; background: color-mix(in srgb, var(--panel) 95%, var(--bg)); border-bottom: 0; box-shadow: 0 1px 0 var(--hair); }
-  & header b { font-weight: 650; letter-spacing: .04em; }
+  & :where(body, #oswin) > header { padding: 8px 16px; background: color-mix(in srgb, var(--panel) 95%, var(--bg)); border-bottom: 0; box-shadow: 0 1px 0 var(--hair); }
+  & :where(body, #oswin) > header b { font-weight: 650; letter-spacing: .04em; }
 
   /* ---------- buttons, inputs, chips, cards ---------- */
   & .ib { border-radius: var(--r1); padding: 6px 12px; background: color-mix(in srgb, var(--panel2) 55%, transparent); border-color: var(--hair); transition: background var(--d) var(--ease), border-color var(--d) var(--ease), color var(--d) var(--ease), transform .12s var(--ease), box-shadow var(--d) var(--ease); }

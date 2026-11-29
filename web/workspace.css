@@ -1,0 +1,161 @@
+/* Shared desktop surfaces. Colors follow the chosen app theme. */
+html.sh {
+  --rail: 212px;
+  --workspace-bg: color-mix(in srgb, var(--bg) 83%, var(--panel));
+  --workspace-panel: color-mix(in srgb, var(--panel) 90%, var(--panel2));
+  --workspace-edge: color-mix(in srgb, var(--line) 82%, var(--text));
+  --workspace-active: color-mix(in srgb, var(--acc) 15%, var(--panel));
+}
+html.sh.rail-min { --rail: 64px; }
+html.sh body { transition: none; }
+html.sh body > main {
+  background: var(--workspace-bg);
+  border-radius: 16px 0 0;
+  box-shadow: none;
+}
+html.sh body > nav#nav { gap: 0; padding-inline: 8px; }
+html.sh body:has(#cmp:not([style*="none"])) #nav { mask-image: none; }
+html.sh #nav button { height: 34px; border-radius: 8px; }
+html.sh #nav .nsub { height: 32px; }
+html.sh #nav :is(button.on, button.has[aria-expanded="false"]) {
+  background: var(--workspace-active) !important;
+  box-shadow: inset 3px 0 var(--acc) !important;
+}
+html.sh #nav button .ni,
+html.sh #nav button:hover .ni { transform: none; filter: none; }
+html.sh #nav :is(.ngl, .ngi) { transition: none; }
+html.sh :is(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+/* Modern desktop chrome shares a row at wide sizes. Custom retro systems retain their geometry. */
+html.os.ost-mound {
+  --desktop-chrome: color-mix(in srgb, #101623 86%, var(--bg));
+  --desktop-line: #2c384c;
+  --desktop-text: #edf1fc;
+}
+html.os.ost-mound #oswin { border-color: var(--desktop-line); box-shadow: none; }
+html.os.ost-mound :is(#osbar, #oswbar) {
+  background: var(--desktop-chrome);
+  border-color: var(--desktop-line);
+  backdrop-filter: none;
+  color: var(--desktop-text);
+}
+html.os.ost-mound #oswin > header {
+  background: var(--desktop-chrome) !important;
+  border-bottom-color: var(--desktop-line) !important;
+  backdrop-filter: none;
+  min-width: 0;
+}
+html.os.ost-mound #oswin > main { background: var(--workspace-bg, var(--bg)) !important; }
+html.os.ost-mound #oswbar { height: 31px; }
+html.os.ost-mound #ostitle { color: var(--desktop-text); }
+html.os.ost-mound #osbar { padding-inline: 10px; gap: 5px; }
+html.os.ost-mound #osbar .osb { flex: none; height: min(36px, calc(var(--os-bar-h) - 6px)); min-width: 36px; padding-inline: 8px; border-radius: 8px; }
+html.os.ost-mound #osbar #osstart { padding-inline: 10px; background: #212a3d; border-color: #36435a; }
+html.os.ost-mound #osbar #osstart:hover,
+html.os.ost-mound #osbar #osstart[aria-expanded="true"] { background: #303952; }
+html.os.ost-mound #osbar #osstart .osi-ic { width: 24px; height: 24px; }
+html.os.ost-mound #osbar .osb.on { background: #282c46; border-color: #3b4261; }
+html.os.ost-mound #osbar #osdeskbtn { min-width: 12px; padding: 0; }
+html.os.ost-mound #osapps { overflow-x: auto; scrollbar-width: none; }
+html.os.ost-mound #osclock { font-variant-numeric: tabular-nums; }
+html.os:has(#osmenu.on) #cmp { z-index: 8099; }
+@media (min-width: 1080px) {
+  html.os.ost-mound:not(.afocus, .pfocus, .page-fs-on, .term-fs-on, .cd-fs-on, .os-desk) #oswin.os-wide:not(:has(.cd-expanded,.cs-wrap.cs-max)) {
+    display: grid;
+    grid-template: 48px minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+  html.os.ost-mound #oswin.os-wide > main { grid-column: 1 / -1; }
+  html.os.ost-mound #oswin.os-wide > header { grid-area: 1 / 1; }
+  html.os.ost-mound #oswin.os-wide > #oswbar {
+    grid-area: 1 / 2;
+    align-self: stretch;
+    height: auto;
+    padding-inline: 8px 5px;
+  }
+  html.os.ost-mound #oswin.os-wide #ostitle { max-width: 132px; }
+  html.os.ost-mound #oswin.os-wide > header :is(#hist, #newc, #talk, #cog, #afbtn) .hl { display: none; }
+  html.os.ost-mound #oswin.os-wide > header #gs { min-width: 0; flex: 1 1 160px; max-width: 350px; }
+}
+
+/* The Start menu stays usable with keyboard navigation and narrow windows. */
+html.os #osmenu [hidden] { display: none !important; }
+html.os:not(.ost-mound) #osmenu .osm-hd label { position: absolute; clip-path: inset(50%); }
+html.os.ost-mound #osmenu {
+  width: min(640px, calc(100vw - 16px));
+  background: var(--desktop-chrome);
+  color: var(--desktop-text);
+  border-color: var(--desktop-line);
+  backdrop-filter: none;
+  box-shadow: 0 20px 50px #0007;
+}
+html.os.ost-mound #osmenu .osm-hd { padding: 16px 16px 12px; }
+html.os.ost-mound #osmenu label { display: block; font-size: 19px; font-weight: 650; }
+html.os.ost-mound #osmenu input { min-height: 38px; color: var(--desktop-text); }
+html.os.ost-mound #osmenu .osm-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  align-content: start;
+  gap: 3px;
+  padding: 0 12px 12px;
+  overscroll-behavior: contain;
+}
+html.os.ost-mound #osmenu :is(.osm-g, .osm-empty) { grid-column: 1 / -1; color: #b7c4db; }
+html.os.ost-mound #osmenu .osm-empty { padding: 10px 8px; }
+html.os.ost-mound #osmenu .osm-it { min-height: 36px; min-width: 0; color: var(--desktop-text); }
+html.os.ost-mound #osmenu .osm-it > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.os.ost-mound #osmenu .osm-ft { padding: 10px 12px; border-color: var(--desktop-line); }
+
+/* Today brings actions and time-sensitive information into the first screen. */
+#p-home .td-scroll { flex: 1; padding: clamp(12px, 2.4vw, 30px); }
+html.sh #p-home .td-wrap { max-width: 1240px; padding-top: 0; }
+#p-home .td-welcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  justify-content: space-between;
+  padding: clamp(16px, 2.3vw, 30px);
+  border: 1px solid color-mix(in srgb, var(--acc) 28%, var(--line));
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 6% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 65%), var(--workspace-panel, var(--panel));
+}
+#p-home .td-date { color: var(--mute); font-size: 13px; font-weight: 600; }
+#p-home .td-welcome h1 { margin: 3px 0 0; font-size: clamp(27px, 3vw, 43px); font-weight: 650; line-height: 1.13; letter-spacing: -.04em; }
+#p-home .td-ask { flex: 1 1 410px; max-width: 590px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+#p-home .td-ask > label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+html #p-home .td-ask #tdq { flex: 1 1 140px; min-width: 0; height: 38px; box-shadow: none; border-radius: 8px !important; padding-inline: 12px !important; }
+html #p-home .td-ask :is(#tdgo, #tdall) { height: 38px; border-radius: 8px; padding-inline: 12px; box-shadow: none; }
+#p-home .td-ask small { flex-basis: 100%; }
+#p-home h2.td-heading { margin: 21px 0 9px; font: 650 16px/1.25 var(--f-ui, system-ui); letter-spacing: -.01em; }
+#p-home .td-launch { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 7px; }
+html #p-home .td-launch .td-tile {
+  min-width: 0;
+  min-height: 54px;
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 9px;
+  color: var(--text);
+  background: var(--workspace-panel, var(--panel));
+  box-shadow: none;
+  text-align: start;
+}
+html #p-home .td-launch .td-tile:hover { background: var(--workspace-active, var(--panel2)); border-color: var(--acc); transform: none; }
+html #p-home .td-launch .td-tile > .td-tile-icon { width: 30px; height: 30px; display: grid; place-items: center; flex: none; font-size: 17px; color: var(--acc); border-radius: 7px; background: color-mix(in srgb, var(--acc) 12%, transparent); transform: none; }
+html #p-home .td-launch .td-tile .td-tile-label { display: grid; gap: 2px; min-width: 0; font-size: 13px; }
+html #p-home .td-launch .td-tile .small { font-size: 11px; overflow-wrap: anywhere; }
+#p-home .td-wrap .td-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 9px; }
+#p-home .td-detail { margin-top: 9px; }
+#p-home .td-wrap .td-card { min-width: 0; padding: 13px 15px; border-radius: 10px; background: var(--workspace-panel, var(--panel)); box-shadow: none; }
+#p-home .td-wrap .td-card h4 { font: 650 14px/1.3 var(--f-ui, system-ui); letter-spacing: 0; text-transform: none; color: var(--text); }
+#p-home .td-wide { grid-column: 1 / -1; }
+
+/* Use the same calmer surfaces on the most frequently opened controls. */
+html.sh #p-chat .composer { border-color: var(--line); box-shadow: 0 4px 16px #0002; }
+html.sh #p-chat:has(#go.stop) .composer { animation: none; }
+html.sh #setx :is(.grp, h3) { letter-spacing: 0; }
+html.sh #cysub { background: var(--workspace-panel); }
+html.sh #cysub .ib { box-shadow: none; }
+html #boot:not(.boot-replay).done { transition: opacity 140ms ease-out; transform: none; filter: none; }

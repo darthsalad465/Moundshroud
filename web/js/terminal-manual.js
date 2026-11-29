@@ -421,7 +421,7 @@
     const flagPages = [];
     const seen = new Set(pages.map(page => page.key));
     const slashSwitches = shell.id === 'cmd';
-    const combinable = ['bash', 'network', 'crypto', 'docker', 'git', 'pentest', 'remote'].includes(shell.id);
+    const combinable = ['bash', 'zsh', 'network', 'crypto', 'docker', 'git', 'pentest', 'remote'].includes(shell.id);
     /* -OPERATOR and -ITEMTYPE are placeholders in a syntax line, not switches */
     const isSwitch = token => (/^--?[A-Za-z][\w-]{0,39}$/.test(token) && !/^-[A-Z]{2,}$/.test(token)) ||
       (slashSwitches && /^\/[A-Za-z?]{1,4}$/.test(token));
@@ -706,6 +706,8 @@
        the page is painted, not when the window opens: the engagement moves while the help stays up. */
     const targetGuide = typeof options.targetGuide === 'function' ? options.targetGuide : null;
     const targetGuideNow = () => { try { return targetGuide ? targetGuide() : null; } catch (e) { return null; } };
+    /* the host may withhold the target page while there is still an engagement to explain — the two hardest tiers do */
+    const targetGuideOff = typeof options.targetGuideOff === 'function' ? options.targetGuideOff : null;
     const heading = 'tpg-manual-heading-' + ++serial;
     let dialog, index, chapter = '', page = null, filter = '', flags = [], message = '', lastCommand = '', browsing = false, mission = null;
     let playLog = [];
@@ -790,9 +792,14 @@
       '<dt>Terminal</dt><dd>A place where you type what you want the computer to do.</dd>',
       '<dt>Command</dt><dd>Words you type to ask the computer to do something. Press Enter to send them.</dd>',
       '<dt>File and folder</dt><dd>A file holds something, such as a letter. A folder holds files or other folders.</dd>',
-      '<dt>Option</dt><dd>An extra bit that changes how a command works. For example, <code>-n</code> asks some commands to show line numbers.</dd>',
-      '<dt>Pipe <code>|</code></dt><dd>A mark that sends one command’s answer to the next command.</dd>',
-      '<dt>Exit code</dt><dd>A number that tells you how a command ended. In Bash, 0 usually means it worked.</dd>',
+      '<dt>Option / Switch / Flag</dt><dd>An extra bit that changes how a command works: <code>-n</code> or <code>--all</code> in Bash/Zsh, <code>-Force</code> in PowerShell, <code>/s</code> in CMD.</dd>',
+      '<dt>Pipe <code>|</code></dt><dd>Sends the output of one command straight into the input of the next command (in PowerShell it passes structured objects).</dd>',
+      '<dt>Redirect <code>&gt;</code> <code>&gt;&gt;</code> <code>&lt;</code></dt><dd><code>&gt; file</code> saves output to a file (overwriting); <code>&gt;&gt; file</code> appends to the end; <code>&lt; file</code> feeds a file as input.</dd>',
+      '<dt>Wildcard / Glob <code>*</code> <code>?</code></dt><dd><code>*</code> matches any characters (<code>*.txt</code>), <code>?</code> matches one character.</dd>',
+      '<dt>Variable</dt><dd>A named value remembered by the shell: <code>$VAR</code> in Bash/Zsh/PowerShell, <code>%VAR%</code> in CMD.</dd>',
+      '<dt>Path</dt><dd>A file’s address: relative to where you are (<code>web/js/app.js</code>) or absolute from the root (<code>/etc/hosts</code>, <code>C:\\app</code>).</dd>',
+      '<dt>App only vs Whole PC</dt><dd>In MoundShell, <b>📦 App only</b> works safely inside Moundshroud’s files; <b>🖥 Whole PC</b> runs real commands on your computer.</dd>',
+      '<dt>Exit code</dt><dd>A number that tells you how a command ended. 0 means success; any non-zero number means an error or no match.</dd>',
       '</dl></div></details>'
     ].join('');
     const windowGuide = '<details><summary>How to use this window</summary><div><dl>' +
@@ -1070,6 +1077,123 @@
       paintPage();
     }
 
+    function shellCheatSheetHtml() {
+      const id = index.shell.id;
+      const recipes = {
+        bash: [
+          ['ls -la', 'List every file including hidden dotfiles, permissions, and sizes'],
+          ['tree -L 2', 'Visual folder tree up to 2 levels deep'],
+          ['grep -rni "error" .', 'Search recursively for "error", ignoring case, with line numbers'],
+          ['find . -name "*.js" | wc -l', 'Count how many JavaScript files exist below this folder'],
+          ['cat notes.txt | sort | uniq -c | sort -rn', 'Frequency count of lines, busiest first'],
+          ['echo "hello" > out.txt && cat out.txt', 'Write to a file and read it back only if writing succeeded']
+        ],
+        zsh: [
+          ['sw_vers && uname -a', 'Show macOS version and Darwin kernel details'],
+          ['brew list', 'List installed Homebrew packages'],
+          ['echo "hello mac" | pbcopy && pbpaste', 'Copy to the clipboard and paste it back'],
+          ['mdfind todo', 'Spotlight search across files by name and content'],
+          ['tree -L 2', 'Visual UTF-8 folder tree up to 2 levels deep'],
+          ['print -P "%n@%m %~" && whence -v ls', 'Expand Zsh prompt escapes and check how ls resolves']
+        ],
+        powershell: [
+          ['Get-ChildItem -Force', 'List all items including hidden files as live objects'],
+          ['Get-ChildItem -Recurse -Filter *.txt | Select-Object -ExpandProperty Name', 'Find all .txt files recursively, names only'],
+          ['Get-Process | Sort-Object CPU -Descending | Select-Object -First 5', 'Top 5 busiest processes'],
+          ['Get-Service | Where-Object Status -eq Running | Measure-Object', 'Count running services'],
+          ['Select-String -Pattern "error" -Path notes.txt', 'Search a file for matching lines'],
+          ['Get-FileHash notes.txt', 'Compute SHA-256 checksum of a file']
+        ],
+        cmd: [
+          ['dir /a /b', 'Bare list of every file and hidden entry'],
+          ['dir /s /b *.txt', 'Find all .txt files in all subfolders'],
+          ['tree /f', 'Visual folder tree including filenames'],
+          ['findstr /i /n "error" notes.txt', 'Case-insensitive search with line numbers'],
+          ['tasklist | findstr /i "node"', 'Filter running processes by name'],
+          ['certutil -hashfile notes.txt SHA256', 'Compute SHA-256 checksum of a file']
+        ]
+      }[id];
+
+      const syntaxRows = {
+        bash: [
+          ['cmd1 | cmd2', 'Pipe stdout of cmd1 into stdin of cmd2'],
+          ['cmd1 && cmd2 / cmd1 || cmd2', 'Run cmd2 only if cmd1 succeeded (&&) or failed (||)'],
+          ['> file  /  >> file  /  < file', 'Overwrite file, append to file, or read stdin from file'],
+          ['"text $VAR"  vs  \'text $VAR\'', 'Double quotes expand $VAR; single quotes keep everything literal'],
+          ['$(cmd)  /  $((2+3))', 'Command substitution / integer arithmetic'],
+          ['Ctrl+C · Ctrl+L · Ctrl+T · ↑/↓', 'Stop running command · Clear screen · Toggle MoundShell · History']
+        ],
+        zsh: [
+          ['cmd1 | cmd2  ·  cmd | pbcopy', 'Pipe between tools, or straight into the clipboard'],
+          ['setopt / unsetopt', 'Toggle Zsh options (autocd, extendedglob, sharehistory, nomatch)'],
+          ['print -l / print -P', 'Zsh print builtin (one per line / expand %n, %m, %~)'],
+          ['whence -v / whence -w', 'Check if a command is an alias, builtin, function, or binary'],
+          ['pushd / popd / dirs -v', 'Push, pop, and inspect the Zsh directory stack'],
+          ['Ctrl+C · Ctrl+L · Ctrl+T · ↑/↓', 'Stop running command · Clear screen · Toggle MoundShell · History']
+        ],
+        powershell: [
+          ['cmd1 | Where-Object Prop -eq Val', 'Filter live pipeline objects by property'],
+          ['cmd1 | Select-Object -First 5', 'Keep specific columns or first/last N rows'],
+          ['cmd1 | Sort-Object Prop -Descending', 'Sort objects by any property'],
+          ['-eq -ne -gt -lt -ge -le -like -match', 'PowerShell comparison operators (never < or >)'],
+          ['$x = 42  ·  $env:PATH  ·  $_', 'Session variable · Environment variable · Current pipeline item'],
+          ['Ctrl+C · Ctrl+L · Ctrl+T · ↑/↓', 'Stop running command · Clear screen · Toggle MoundShell · History']
+        ],
+        cmd: [
+          ['cmd1 | cmd2', 'Pipe text output into find, findstr, sort, or more'],
+          ['cmd1 && cmd2  ·  cmd1 & cmd2', 'Chain on success (&&) or unconditionally (&)'],
+          ['> file  /  >> file', 'Overwrite or append output into a file'],
+          ['set VAR=val  ·  echo %VAR%', 'Set and expand CMD environment variables'],
+          ['cmd /?', 'Print built-in help for most Windows CMD utilities'],
+          ['Ctrl+C · Ctrl+L · Ctrl+T · ↑/↓', 'Stop running command · Clear screen · Toggle MoundShell · History']
+        ]
+      }[id];
+
+      const rosetta = [
+        ['List files (+ hidden)', 'ls -la', 'ls -la', 'Get-ChildItem -Force', 'dir /a'],
+        ['Folder tree', 'tree -L 2', 'tree -L 2', 'tree -L 2', 'tree /f'],
+        ['Current folder', 'pwd', 'pwd', 'Get-Location (gl)', 'cd'],
+        ['Read a file', 'cat file', 'cat file', 'Get-Content (gc) file', 'type file'],
+        ['Search text', 'grep -in pat file', 'grep -in pat file', 'Select-String (sls) pat file', 'findstr /i /n pat file'],
+        ['Find files', 'find . -name "*.js"', 'mdfind -name .js', 'Get-ChildItem -Recurse -Filter *.js', 'dir /s /b *.js'],
+        ['Count lines', 'wc -l file', 'wc -l file', 'Get-Content file | Measure-Object -Line', 'type file | find /c /v ""'],
+        ['Copy to clipboard', 'echo hi | pbcopy', 'echo hi | pbcopy', 'echo hi | Set-Clipboard', 'echo hi | clip'],
+        ['Running processes', 'ps aux', 'ps aux', 'Get-Process (gps)', 'tasklist'],
+        ['Open ports', 'ss -tulpn', 'lsof -i / ss -tulpn', 'Get-NetTCPConnection', 'netstat -ano'],
+        ['IP addresses', 'ip a', 'ifconfig / ip a', 'Get-NetIPAddress', 'ipconfig /all'],
+        ['DNS lookup', 'dig +short host', 'dig +short host', 'Resolve-DnsName host', 'nslookup host'],
+        ['SHA-256 hash', 'sha256sum file', 'shasum -a 256 file', 'Get-FileHash file', 'certutil -hashfile file SHA256'],
+        ['Set variable', 'export X=1', 'export X=1', '$X = 1', 'set X=1'],
+        ['Clear screen', 'clear', 'clear', 'Clear-Host (cls)', 'cls']
+      ];
+
+      const parts = [];
+      if (recipes && recipes.length) {
+        parts.push('<details open><summary>⚡ Quick recipes for ' + esc(index.shell.name) + ' (click to run or copy)</summary><div>' +
+          recipes.map(([cmd, desc]) =>
+            '<div class="tpg-manual-example" style="margin:6px 0"><pre>' + esc(cmd) + '</pre>' +
+            '<p class="small mute" style="margin:2px 0 6px">' + esc(desc) + '</p>' +
+            '<div class="tpg-manual-actions">' +
+            '<button type="button" data-manual-run="' + esc(cmd) + '">▶ Try it here</button>' +
+            '<button type="button" data-manual-insert="' + esc(cmd) + '">Copy to my terminal</button></div></div>'
+          ).join('') + '</div></details>');
+      }
+      if (syntaxRows && syntaxRows.length) {
+        parts.push('<details open><summary>🧭 ' + esc(index.shell.name) + ' syntax, operators &amp; keyboard shortcuts</summary><div>' +
+          '<table class="tpg-switch-table"><thead><tr><th>Pattern</th><th>What it does</th></tr></thead><tbody>' +
+          syntaxRows.map(([k, v]) => '<tr><td><code>' + esc(k) + '</code></td><td>' + esc(v) + '</td></tr>').join('') +
+          '</tbody></table></div></details>');
+      }
+      if (['bash', 'zsh', 'powershell', 'cmd'].includes(id)) {
+        parts.push('<details><summary>🔁 Cross-shell Rosetta Stone (Bash · Zsh · PowerShell · CMD)</summary><div style="overflow-x:auto">' +
+          '<table class="tpg-switch-table"><thead><tr><th>Task</th><th>🐧 Bash</th><th>🍎 Zsh / macOS</th><th>🪟 PowerShell</th><th>⌨️ CMD</th></tr></thead><tbody>' +
+          rosetta.map(([task, b, z, p, c]) =>
+            '<tr><td><b>' + esc(task) + '</b></td><td><code>' + esc(b) + '</code></td><td><code>' + esc(z) + '</code></td><td><code>' + esc(p) + '</code></td><td><code>' + esc(c) + '</code></td></tr>'
+          ).join('') + '</tbody></table></div></details>');
+      }
+      return parts.join('');
+    }
+
     function paintStart() {
       if (browsing) {
         const group = index.chapters.find(item => item.path === chapter);
@@ -1093,14 +1217,16 @@
       return missionBlock() +
         '<div class="row" style="gap:8px;flex-wrap:wrap;margin:4px 0 14px">' +
         '<button type="button" class="pri" data-manual-nav="tutorial">🎓 Walkthrough: learn this window</button>' +
-        '<button type="button" data-manual-nav="missions">🎯 Missions: practise in the playground</button></div>' +
+        '<button type="button" data-manual-nav="missions">🎯 Missions: practise in the playground</button>' +
+        '<button type="button" data-manual-nav="switches">🚩 Switches &amp; flags guide</button></div>' +
         '<h3>Every command, in plain words</h3><p>This window explains every command this shell understands. ' +
-        'Each page starts with a five-year-old’s explanation, then the details. Type in the playground at the bottom to try one right here, ' +
+        'Each page starts with a five-year-old’s explanation, then every flag, option, and real example. Type in the playground at the bottom to try one right here, ' +
         'and use <b>⛶ Fullscreen</b> to give the help and its playground the whole window.</p>' +
         '<h3>What do you want to do?</h3><p>Pick a card. It shows what to type and what happens next.</p>' +
         '<div class="tpg-manual-starters">' + starterCards + '</div>' +
+        shellCheatSheetHtml() +
         '<h3>Every command in ' + esc(index.shell.name) + ' (' + index.pages.length + ')</h3>' +
-        '<p>Every command this shell understands has a page here, grouped by what it does. Click any name to read it. The list on the left stays open too, and the box above searches all of it.</p>' +
+        '<p>Every command and switch this shell understands has a page here, grouped by what it does. Click any name to read it. The list on the left stays open too, and the box above searches all of it (tick <b>every shell</b> to search across Bash, Zsh, PowerShell, CMD, and more at once).</p>' +
         all +
         '<h3>Try commands as you read</h3><p>Use the playground at the bottom of this window: type any command and press Run. Nothing you type here can reach the internet or change a real computer.</p>' +
         wordsToKnow + windowGuide;
@@ -1125,46 +1251,81 @@
         .filter(flag => /^-[A-Za-z]$/.test(flag) && !seen.has(flag) && seen.add(flag));
     }
     function switchGuideHtml() {
-      const parents = index.pages.filter(page => !page.flag && !page.guide && page.real && shortFlags(page).length);
-      const rows = parents.slice(0, 14).map(page => {
+      const id = index.shell.id;
+      const isPs = id === 'powershell';
+      const isCmd = id === 'cmd';
+      const isZsh = id === 'zsh';
+      const parents = index.pages.filter(page => !page.flag && !page.guide && page.real && (isPs || isCmd ? (page.options && page.options.length) : shortFlags(page).length));
+      const rows = parents.slice(0, 18).map(page => {
+        if (isPs || isCmd) {
+          const ops = (page.options || []).map(([lbl]) => String(lbl).split(/[,|]/)[0].trim().split(/[\s=:]/)[0]).filter(Boolean).slice(0, 4);
+          return '<tr><td><button type="button" data-manual-page="' + esc(page.key) + '"><code>' + esc(page.name) + '</code></button></td>' +
+            '<td>' + ops.map(flag => {
+              const fk = page.key + ' ' + flag;
+              return index.pages.some(e => e.key === fk)
+                ? '<button type="button" class="tpg-manual-flag" data-manual-page="' + esc(fk) + '">' + esc(flag) + '</button>'
+                : '<code>' + esc(flag) + '</code>';
+            }).join(' ') + '</td>' +
+            '<td><code>' + esc(page.name + ' ' + ops.slice(0, 2).join(' ')) + '</code></td></tr>';
+        }
         const flags = shortFlags(page).slice(0, 4);
         const combined = '-' + flags.map(flag => flag.slice(1)).join('');
         return '<tr><td><button type="button" data-manual-page="' + esc(page.key) + '"><code>' + esc(page.key) + '</code></button></td>' +
           '<td>' + flags.map(flag => '<button type="button" class="tpg-manual-flag" data-manual-page="' + esc(page.key + ' ' + flag) + '">' + esc(flag) + '</button>').join(' ') + '</td>' +
           '<td><code>' + esc(page.key + ' ' + combined) + '</code></td></tr>';
       }).join('');
-      return '<div class="tpg-manual-tour"><h3>Switches: the dashes that change a command</h3>' +
-        '<p>A <b>switch</b> (also called a flag or an option) is a part that starts with a dash. It never decides <i>what</i> the command works on — it decides <i>how</i>. ' +
-        '<code>ls</code> lists a folder; <code>ls -l</code> lists it in long form; <code>ls -a</code> also shows hidden files. Nothing else changed.</p>' +
-        '<h4>Short and long are the same switch</h4><p>A switch has a short form with one dash and one letter, and often a long form with two dashes and a word. ' +
-        'They do the same thing: <code>-i</code> is <code>--ignore-case</code>, <code>-n</code> is <code>--line-number</code>, <code>-R</code> is <code>--recursive</code> in many tools. ' +
-        'Use whichever you can remember; long forms are easier to read in notes, short forms are faster to type.</p>' +
-        '<h4>Several short switches share one dash</h4>' +
-        '<p>This is the part that confuses people most, and it is simple once you see it: <b>letters after one dash are read one at a time</b>. ' +
-        '<code>-i -n</code> and <code>-in</code> are exactly the same thing. <code>-i -w</code> and <code>-iw</code> are the same thing. ' +
-        'Order does not matter: <code>-iw</code>, <code>-wi</code> and <code>-i -w</code> all mean “ignore capitals and match whole words”.</p>' +
-        '<div class="tpg-switch-examples">' +
-        ['grep -iw "error" notes.txt', 'ls -la', 'ps aux', 'tar -xzf backup.tar.gz', 'docker ps -a', 'git log --oneline --graph']
-          .map(line => '<div><pre>' + esc(line) + '</pre><p>' + esc(line.startsWith('grep -iw') ? '-iw is -i (ignore case) plus -w (whole words only). The pattern and the file still come after all the switches.' :
-            line.startsWith('ls -la') ? '-la is -l (long list) plus -a (show hidden files).' :
-            line.startsWith('ps aux') ? 'aux is three older-style switches written without dashes: every process, in user format, including processes with no terminal.' :
-            line.startsWith('tar -xzf') ? '-xzf is -x (extract) plus -z (gzip) plus -f (the next word is the file name).' :
-            line.startsWith('docker ps -a') ? '-a means all, including stopped containers.' :
-            '--oneline and --graph are long switches; they can be written together but not shortened into one dash.') + '</p></div>').join('') + '</div>' +
-        '<h4>Rules that keep you out of trouble</h4><ol class="tpg-switch-rules">' +
-        '<li><b>Switches go before the names.</b> <code>grep -in "error" log.txt</code> works; <code>grep "error" -in log.txt</code> will look for a file called -in.</li>' +
-        '<li><b>A switch that needs a value keeps it.</b> <code>-o FILE</code> means the next word belongs to -o, so <code>-on</code> is not “-o plus -n”. Long form: <code>--output=FILE</code>.</li>' +
-        '<li><b>Long switches do not stack letters.</b> Write <code>--recursive --ignore-case</code>, not <code>--ri</code>.</li>' +
-        '<li><b>Case matters.</b> <code>-r</code> and <code>-R</code> are different switches in tools that have both; read the page of the switch you are about to use.</li>' +
-        '<li><b>Same letter, different job.</b> <code>-n</code> adds line numbers in grep, but means “no newline” in echo. A switch belongs to its command, not to the terminal.</li>' +
-        '<li><b><code>--</code> ends the switches.</b> Everything after it is a name, even if it starts with a dash: <code>rm -- -weird-name</code>.</li></ol>' +
+      const heading = isPs ? 'PowerShell parameters: named switches with a single dash (-Force, -Recurse)'
+        : isCmd ? 'Command Prompt switches: forward slashes (/a, /s, /b, /i)'
+        : isZsh ? 'Zsh & macOS switches: short flags (-la), combined flags, and macOS options'
+        : 'Switches: the dashes that change a command';
+      const intro = isPs
+        ? '<p>PowerShell parameters start with a single dash and a full readable word like <code>-Force</code>, <code>-Recurse</code>, or <code>-Filter *.txt</code>. They are <b>case-insensitive</b> and can be shortened to any unambiguous prefix (e.g. <code>-Rec</code> for <code>-Recurse</code>). Unlike Bash, PowerShell never bundles letters like <code>-la</code> — write each parameter separately.</p>'
+        : isCmd
+          ? '<p>Classic Windows CMD switches start with a <b>forward slash</b> (<code>/a</code>, <code>/s</code>, <code>/b</code>, <code>/i</code>, <code>/n</code>) and are <b>case-insensitive</b> (<code>/s</code> and <code>/S</code> are identical). A few newer Windows tools like <code>ping -n 2</code>, <code>netstat -ano</code>, and <code>certutil -hashfile</code> use dashes instead.</p>'
+          : '<p>A <b>switch</b> (also called a flag or an option) starts with a dash. It decides <i>how</i> a command behaves: <code>ls</code> lists a folder, <code>ls -l</code> adds details, <code>ls -a</code> includes hidden files, and <code>ls -la</code> combines both.</p>';
+      const combos = isPs ? [
+        ['Get-ChildItem -Force -Recurse -Filter *.txt', 'find every .txt file below here, including hidden ones'],
+        ['Get-Process | Sort-Object CPU -Descending | Select-Object -First 5', 'top 5 processes by CPU'],
+        ['Select-String -Pattern "error" -Path notes.txt -CaseSensitive', 'case-sensitive text search'],
+        ['Get-Content notes.txt -TotalCount 20', 'first 20 lines of a file'],
+        ['Remove-Item temp -Recurse -WhatIf', 'preview recursive deletion safely before running'],
+        ['Test-NetConnection api.internal -Port 443 -InformationLevel Detailed', 'test TCP port 443 with latency & route']
+      ] : isCmd ? [
+        ['dir /a /s /b', 'all files and hidden entries recursively, bare paths only'],
+        ['findstr /i /n /s "error" *.log', 'case-insensitive recursive search with line numbers'],
+        ['tree /f /a', 'folder tree including filenames using ASCII characters'],
+        ['tasklist /svc /fi "status eq running"', 'running processes with hosted Windows services'],
+        ['netstat -ano', 'all active connections and listening ports with owning PID'],
+        ['ipconfig /all', 'full IP, DNS, DHCP, and MAC details for every adapter']
+      ] : isZsh ? [
+        ['ls -la', 'long list, including hidden dotfiles like .zshrc'],
+        ['tree -a -L 2', 'folder tree including hidden files, 2 levels deep'],
+        ['print -rnPl "%n@%m %~"', 'Zsh builtin print: raw, no newline, prompt expansion, one per line'],
+        ['whence -v ls', 'show whether ls is an alias, builtin, or executable'],
+        ['shasum -a 256 notes.txt', 'SHA-256 checksum on macOS'],
+        ['mdfind -name notes', 'Spotlight filename search'],
+        ['grep -rni "todo" .', 'recursive case-insensitive search with line numbers']
+      ] : [
+        ['ls -la', 'long list, including hidden files'],
+        ['tree -L 2 -d', 'folder tree limited to 2 levels, directories only'],
+        ['grep -inw "error" file', 'ignore case, show line numbers, whole words only'],
+        ['grep -rni "todo" .', 'search inside every file below this folder, with line numbers, ignoring case'],
+        ['cp -r src backup', 'copy a folder and everything in it'],
+        ['curl -sSL url', 'quiet, show errors, follow redirects'],
+        ['ss -tulpn', 'all listening TCP & UDP sockets with numeric ports and PIDs'],
+        ['git commit -am "message"', 'stage tracked changes and commit in one step']
+      ];
+      return '<div class="tpg-manual-tour"><h3>' + esc(heading) + '</h3>' + intro +
         '<h4>Combinations worth memorising</h4><table class="tpg-switch-table"><thead><tr><th>Write</th><th>It means</th></tr></thead><tbody>' +
-        [['ls -la', 'long list, including hidden files'], ['grep -inw "error" file', 'ignore case, show line numbers, whole words only'], ['grep -rni "todo" .', 'search inside every file below this folder, with line numbers, ignoring case'],
-          ['cp -r src backup', 'copy a folder and everything in it'], ['curl -sSL url', 'quiet, show errors, follow redirects'], ['ssh -p 2222 user@host', '-p takes the port number as its value'], ['git commit -am "message"', 'stage tracked changes and commit in one step']]
-          .map(([cmd, meaning]) => '<tr><td><code>' + esc(cmd) + '</code></td><td>' + esc(meaning) + '</td></tr>').join('') + '</tbody></table>' +
-        '<h4>Switches of the commands in this shell</h4><p>Press a switch to read its own page. Press the command name to see all of them in context.</p>' +
-        (rows ? '<table class="tpg-switch-table"><thead><tr><th>Command</th><th>Some switches</th><th>Written together</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>This shell has no switch pages.</p>') +
-        '<p class="small mute">Every switch and option also has its own page under <b>Options and switches</b>, and the search box finds them: try <code>-R</code>, <code>-in</code> or “whole word”.</p></div>';
+        combos.map(([cmd, meaning]) => '<tr><td><code>' + esc(cmd) + '</code></td><td>' + esc(meaning) + '</td></tr>').join('') + '</tbody></table>' +
+        '<h4>Rules that keep you out of trouble</h4><ol class="tpg-switch-rules">' +
+        '<li><b>Switches belong to their command.</b> <code>-n</code> means line numbers in <code>grep</code>, no newline in <code>echo</code>, and ping count in Windows <code>ping</code>.</li>' +
+        '<li><b>Values follow their switch.</b> <code>tree -L 2</code>, <code>-o out.txt</code>, <code>-Filter *.txt</code>, <code>/PID 2210</code> all bind the next word to the switch.</li>' +
+        '<li><b>Case sensitivity depends on the shell.</b> Bash/Zsh flags are case-sensitive (<code>-r</code> vs <code>-R</code>); PowerShell &amp; CMD switches are case-insensitive.</li>' +
+        '<li><b><code>--</code> ends switches in Unix shells.</b> Use <code>rm -- -weird-name</code> to pass a filename that begins with a dash.</li></ol>' +
+        '<h4>Switches of the commands in ' + esc(index.shell.name) + '</h4><p>Press a switch to read its own page. Press the command name to see all of them in context.</p>' +
+        (rows ? '<table class="tpg-switch-table"><thead><tr><th>Command</th><th>Key switches</th><th>Example combo</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>This shell has no switch pages.</p>') +
+        '<p class="small mute">Every switch and option also has its own page under <b>Options and switches</b>, and the search box finds them: try <code>-R</code>, <code>-Force</code>, <code>/s</code>, or “line number”.</p></div>';
     }
     function combineBlock(page) {
       const parent = index.pages.find(entry => entry.key === page.parent && !entry.flag);
@@ -1271,6 +1432,30 @@
       }).join('') + '</dl>' : '';
       const scope = index.mode === 'sandbox' ? 'The examples use the files in this playground. The real command may have more options.' :
         'Your puzzle may have different file names and support fewer options. Look at the names in your own terminal first.';
+      const quickFlagsStrip = !page.flag && page.options.length ? '<div class="tpg-manual-note" style="margin:8px 0"><b>🚩 Key flags &amp; options:</b> ' +
+        page.options.slice(0, 14).map(([label, text]) => {
+          const op = String(label).split(/,\s*/)[0].trim();
+          const fk = page.key + ' ' + op.split(/[\s=:]/)[0];
+          const hasPage = index.pages.some(entry => entry.key === fk);
+          return hasPage
+            ? '<button type="button" class="tpg-manual-flag" data-manual-page="' + esc(fk) + '" title="' + esc(text) + '">' + esc(op) + '</button>'
+            : '<code title="' + esc(text) + '" style="margin-right:5px">' + esc(op) + '</code>';
+        }).join(' ') + '</div>' : '';
+      const manSee = (TP.MAN && TP.MAN[index.shell.id] && TP.MAN[index.shell.id][page.key] && TP.MAN[index.shell.id][page.key].see) || [];
+      const relatedKeys = [];
+      for (const name of manSee) {
+        const hit = index.pages.find(e => !e.flag && (e.key === normal(name) || normal(e.name) === normal(name)));
+        if (hit && hit.key !== page.key && !relatedKeys.some(x => x.key === hit.key)) relatedKeys.push(hit);
+      }
+      if (relatedKeys.length < 4 && !page.flag) {
+        for (const sib of index.pages) {
+          if (relatedKeys.length >= 5) break;
+          if (!sib.flag && sib.key !== page.key && sib.chapter === page.chapter && !relatedKeys.some(x => x.key === sib.key)) relatedKeys.push(sib);
+        }
+      }
+      const relatedStrip = relatedKeys.length ? '<div class="tpg-manual-note" style="margin-top:12px"><b>🔗 Related commands:</b> ' +
+        relatedKeys.map(r => '<button type="button" class="tpg-manual-flag" data-manual-page="' + esc(r.key) + '">' + esc(r.name) + '</button>').join(' ') + '</div>' : '';
+
       return '<h3>' + esc(title) + '</h3>' +
         (page.added ? '<p class="tpg-manual-unreal"><b>➕ Not a standard ' + esc(index.shell.name) + ' command.</b> ' + esc(page.added) + '</p>' : '') +
         (page.real ? '' : '<p class="tpg-manual-unreal"><b>🚫 Not a real command in ' + esc(index.shell.name) + '.</b> ' +
@@ -1281,6 +1466,7 @@
         quickBlock +
         (start && !start.syntaxPage ? '<p><code class="tpg-manual-command-name">' + esc(page.name) + '</code></p>' : '') +
         '<p class="tpg-manual-meaning">' + esc(meaning) + '</p>' +
+        quickFlagsStrip +
         '<p class="tpg-manual-eli5"><b>👶 Explained like you’re five:</b> ' + esc(TP.eli5 ? TP.eli5(meaning) : meaning) +
           (start && start.syntaxPage ? '' : ' You tell the computer by typing this word and pressing Enter.') + '</p>' +
         explainLevels(page, start) +
@@ -1303,12 +1489,12 @@
         '<details><summary>More details and options</summary><div><h4>How to write it</h4><pre class="tpg-manual-syntax">' +
         esc(page.syntax) + '</pre><p class="tpg-manual-note">Square brackets mean you can leave that part out. Words like FILE show where to put your own file name.</p>' +
         (sample ? inputs : '') + page.description.filter(text => text !== meaning).map(text => '<p>' + esc(text) + '</p>').join('') +
-        (page.options.length ? '<h4>All options and inputs</h4><p class="small"><button type="button" data-manual-page="combining switches">How several switches share one dash</button></p>' + page.options.map(entry => option(entry, false)).join('') : '') +
+        (page.options.length ? '<h4>All options and inputs</h4><p class="small"><button type="button" data-manual-page="combining switches">How switches and flags work in ' + esc(index.shell.name) + '</button></p>' + page.options.map(entry => option(entry, false)).join('') : '') +
         (examples ? '<h4>More examples</h4>' + examples : '') + '<h4>Playground notes</h4><p>' + esc(scope) + '</p>' +
         (page.note ? '<p>' + esc(page.note) + '</p>' : '') +
         (page.aliases.length ? '<p>Other names for this command include <code>' + esc(page.aliases.join(', ')) + '</code>.</p>' : '') +
         (page.source ? '<a href="' + esc(page.source) + '" target="_blank" rel="noopener noreferrer">Read the official reference</a>' : '') +
-        '</div></details>';
+        '</div></details>' + relatedStrip;
     }
 
     function paintPage() {
@@ -1362,7 +1548,10 @@
       saveView(); chapter = match.path; page = null; flags = []; filter = ''; message = ''; browsing = true; paintPage();
     }
 
+    let playTC = null, navTC = null;
     function close() {
+      try { playTC && playTC.close && playTC.close(); } catch (e) { }
+      try { navTC && navTC.close && navTC.close(); } catch (e) { }
       if (!dialog?.open) return;
       if (typeof dialog.close === 'function') dialog.close();
       else dialog.removeAttribute('open');
@@ -1546,7 +1735,11 @@
     /* the page about the engagement the host shell is in; it exists only while that engagement does */
     function openTarget() {
       if (!targetGuideNow()) {
-        message = 'No engagement is open, so there is no target to explain. Start one with breach <target> in the moundshell.';
+        let off = false;
+        try { off = !!(targetGuideOff && targetGuideOff()); } catch (e) { off = false; }
+        message = off
+          ? 'This target’s page is switched off on its difficulty: hard and extreme targets are worked out without it. Everything else in this window still works, and the range’s status, hint and guide are unchanged.'
+          : 'No engagement is open, so there is no target to explain. Start one with breach <target> in the moundshell.';
         paintPage();
         return;
       }
@@ -1711,6 +1904,53 @@
           input.value = '';
           input.focus();
         });
+        const playIn = get('playin');
+        if (playIn && window.TerminalComplete) {
+          playTC = window.TerminalComplete.attach(playIn, () => {
+            const sh = index && index.shell;
+            const shId = (sh && sh.id) || 'bash';
+            return {
+              shell: shId,
+              commands: () => {
+                const set = new Set();
+                try {
+                  for (const p of (index && index.pages) || []) {
+                    if (p.flag || p.guide) continue;
+                    const first = String(p.key || p.name || '').split(/\s+/)[0];
+                    if (/^[\w./-]+$/.test(first)) set.add(first);
+                  }
+                  const ws = sh && (sh.workspace ? sh.workspace() : sh);
+                  if (ws && ws.cmds) for (const k of Object.keys(ws.cmds)) set.add(k);
+                } catch (e) { }
+                return [...set];
+              },
+              tree: () => {
+                try {
+                  const ws = sh && (sh.workspace ? sh.workspace() : sh);
+                  const s = ws && ws.snapshot ? ws.snapshot() : null;
+                  const t = s && (s.fs || s.tree);
+                  if (t && Array.isArray(s.cwd)) return { tree: t, cwd: s.cwd, home: s.home || [] };
+                } catch (e) { }
+                return null;
+              }
+            };
+          });
+          playIn.addEventListener('keydown', e => { playTC && playTC.handleKey(e); });
+        }
+        const navIn = get('input');
+        if (navIn && window.TerminalComplete) {
+          navTC = window.TerminalComplete.attach(navIn, () => ({
+            shell: 'bash',
+            commands: () => ['man', 'cd', 'ls', 'apropos', 'search', 'browse', 'tutorial', 'missions', 'switches', 'back', 'pwd', 'help', 'exit', 'quit', 'target'],
+            subcommands: cmd => {
+              if (!index) return null;
+              if (cmd === 'cd' || cmd === 'ls') return index.chapters.map(c => c.path);
+              if (cmd === 'man' || cmd === 'cat' || cmd === 'help') return index.pages.filter(p => !p.flag).map(p => p.name);
+              return null;
+            }
+          }));
+          navIn.addEventListener('keydown', e => { navTC && navTC.handleKey(e); });
+        }
         dialog.querySelector('[data-manual-play="clear"]')?.addEventListener('click', () => { playLog = []; paintPlay(); get('playin')?.focus(); });
         get('form').addEventListener('submit', event => { event.preventDefault(); const input = get('input'); navigate(input.value); input.value = ''; });
         dialog.addEventListener('submit', event => {
