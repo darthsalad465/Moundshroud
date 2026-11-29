@@ -192,7 +192,9 @@
     const G = { min: '▁', max: maxed ? '❐' : '▢', close: '✕' };
     const T = { min: 'Minimise', max: maxed ? 'Restore' : 'Maximise', close: 'Close' };
     const order = themeDef().ctl || ['min', 'max', 'close'];
-    ctlEl.innerHTML = order.map(w => '<button type="button" data-w="' + w + '" title="' + T[w] + '" aria-label="' + T[w] + '">' + G[w] + '</button>').join('');
+    /* ⤢ focus mode sits first, beside the window buttons: the app's own top bar (with its ⤢) can be hidden here */
+    ctlEl.innerHTML = '<button type="button" class="afbtn" data-afocus title="Focus mode: show only this page (Ctrl+Shift+F)" aria-label="Focus mode">⤢</button>' +
+      order.map(w => '<button type="button" data-w="' + w + '" title="' + T[w] + '" aria-label="' + T[w] + '">' + G[w] + '</button>').join('');
   };
 
   const wrap = () => {
@@ -259,6 +261,7 @@
     win.addEventListener('pointercancel', endResize);
 
     ctlEl.onclick = e => {
+      if (e.target.closest('[data-afocus]')) { e.stopPropagation(); if (A.focusMode) A.focusMode.toggle(); return; }
       const b = e.target.closest('[data-w]'); if (!b) return;
       e.stopPropagation();
       const w = b.dataset.w;

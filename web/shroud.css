@@ -38,8 +38,8 @@ html.sh body > header { grid-column: 1 / -1; grid-row: 1; }
 html.sh body > nav#nav { grid-column: 1; grid-row: 2; }
 html.sh body > main { grid-column: 2; grid-row: 2; min-width: 0; min-height: 0; }
 /* focus modes and screenshots hide the bars: the page then takes the whole window, as before */
-html.sh:is(.afocus, .pfocus, [data-shot]) body { display: flex; }
-html.sh:is(.afocus, .pfocus, [data-shot]) body > main { border: 0; border-radius: 0; }
+html.sh:is(.pfocus, [data-shot]) body { display: flex; }
+html.sh:is(.pfocus, [data-shot]) body > main { border: 0; border-radius: 0; }
 @media print { html.sh body { display: block; } html.sh body > main { border: 0; } }
 
 /* ---------- top bar ---------- */

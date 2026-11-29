@@ -615,6 +615,9 @@ try {
     try { await require('./opsec-bible-test.js')(ok); } catch (e) { ok('the OPSEC Bible server test loads', false, e.message); }
     try { await require('./opsec-bible-page-test.js')(ok); } catch (e) { ok('the OPSEC Bible page test loads', false, e.message); }
     try { await require('./opsec-mirror-test.js')(ok); } catch (e) { ok('the OPSEC Bible copy script test loads', false, e.message); }
+    try { await require('./focus-pick-test.js')(ok); } catch (e) { ok('the focus mode chooser test loads', false, e.message); }
+    try { await require('./focus-mode-test.js')(ok); } catch (e) { ok('the focus mode test loads', false, e.message); }
+    try { await require('./github-safety-test.js')(ok); } catch (e) { ok('the GitHub safety test loads', false, e.message); }
     try { await require('./security-test.js')(ok); } catch (e) { ok('the defensive release checks load', false, e.message); }
     try { await require('./offline-test.js')(ok); } catch (e) { ok('the offline mode checks load', false, e.message); }
     const switchyard = require('node:child_process').spawnSync(process.execPath,

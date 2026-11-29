@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-11-28';
+  const GUIDE_UPDATED = '2026-11-29';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -18,7 +18,7 @@
     ['Ctrl + Alt + E', 'Open emergency cards and contacts (Prepare &rarr; People)'],
     ['Ctrl + K', 'Search everything: chats, notes, files, library'],
     ['Ctrl + N', 'New chat (or new note when you are in Notes)'],
-    ['Ctrl + Shift + F', 'Focus mode: hide the top bar and tabs on any tab (⤢ in the top bar; Esc to leave)'],
+    ['Ctrl + Shift + F', 'Focus mode: show only the page you are looking at, with everything around it hidden (⤢ in the top bar or the window title bar; Esc to leave)'],
     ['F1', 'This guide'],
     ['Esc', 'Stop a reply that is being written in Chat; close a panel or dialog; with nothing open, close Moundshroud (it shuts everything down)'],
     ['Shift + Enter', 'Start a new line in the Chat and Agent message boxes (Enter alone sends)'],
@@ -26,6 +26,9 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-11-29', [
+      '<b>⤢ Focus mode shows only the page.</b> Focus mode (⤢ in the top bar or the window title bar, or Ctrl+Shift+F) now hides everything that is not the page you are looking at: the top bar, the tab menu, the window frame, the taskbar, and the page\'s own header, search bar and side lists. An OPSEC Bible post, a book, a lesson, a note or a chat fills the screen on its own; links inside it still work. A small <b>Exit focus</b> and <b>⛶ Full screen</b> control fades in at the top right when you move the mouse (or touch the very top edge of the screen) and cannot be clicked while it is hidden, so it never gets in the way. Esc always leaves. Settings, menus and messages still open over the page.'
+    ]],
     ['2026-11-28', [
       '<b>♞ Fianchetto mode for chess.</b> Leif\'s chess app <b>Fianchetto</b> (by Sneak3, used with his permission) now runs inside Moundshroud. Chess and the Chess books shelf open in it, and a <b>Classic | Fianchetto</b> switch (chess bar, Chess books shelf, Settings › Chess) brings back Moundshroud\'s own chess section any time. A <b>♞ Classic chess</b> button always sits above it. It adds books you can play through, Board Sense training games, Smart Tactics, a repertoire trainer, story mode, skills and leagues, special worlds and more. Your chess progress is copied in the first time it opens; your classic chess data is never changed.',
       '<b>📚 Chess books you can play.</b> In Fianchetto mode every move printed in a chess book is clickable and shows its position on a board, and printed games play to the end. 65 books now come as page scans, so every board picture shows. Two public-domain books from Leif\'s list were added (Alekhine\'s My Best Games of Chess 1908-1923 and Kling and Horwitz\'s Chess Studies), Checkmates for Three Pieces draws all 580 positions as boards, and 12 books with no readable boards or nothing on playing chess were removed. The shelf now has 76 books.',

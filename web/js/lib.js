@@ -89,7 +89,7 @@
     '<button class="ib" id="lvpn" title="Fake VPN: pretend this PC is somewhere else. Click for the providers, the countries and the exit address.">🛡</button><button class="pri" id="wgo" style="display:none">Search</button><button class="ib" id="ltor" title="Tor Browser: browse the whole web privately through the Tor network (opens in its own window)">🧅 Tor</button><button class="ib" id="lbm" title="Bookmarks: save your place on this page and jump back to it (Ctrl+D)">🔖</button><button class="ib page-fs-btn" id="lfs" title="Full screen this page (Esc to exit)">⛶<span class="fsw">Full screen</span></button><button class="ib" id="lmore" title="Customize and control the Browser">⋮</button>' +
     '<div id="lmenu"></div><div id="lhist"></div><div id="ltorpanel"></div><div id="lvpnpanel"></div></div><div id="lprog"></div><div id="lbmbar"></div>' +
     '<div class="chips" id="wbar" style="padding:3px 12px 7px"></div><div id="lfind"><input id="lfq" type="text" placeholder="Find in page"><span class="small mute" id="lfn"></span><button class="ib" id="lfp">▲</button><button class="ib" id="lfnx">▼</button><button class="ib" id="lfx">✕</button></div></div>' +
-    '<div id="lframes"><div id="lstat"></div></div><div class="wh" id="wh"></div>';
+    '<div id="lframes" data-focus="full"><div id="lstat"></div></div><div class="wh" id="wh"></div>';
   const q = $('wq'), sug = $('wsug'), frames = $('lframes'), head = $('lhead');
   /* 🧅 Tor: the official Tor Browser in its own window. The offline library stays here; the whole web goes through Tor
      there. If it is not on this PC yet, it can be fetched from Stock up's copy of the official download (checked first). */

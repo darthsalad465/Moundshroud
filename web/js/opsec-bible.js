@@ -61,7 +61,7 @@
       '<b style="font-size:16.5px">🛡️ OPSEC Bible</b><span class="small mute" id="opn"></span><span class="sp"></span><button class="ib" id="opspk" style="display:none" title="Read this OPSEC Bible article aloud">🔊 Read aloud</button><button class="ib" id="opbm" title="Bookmark this OPSEC Bible post or jump to any book bookmark">🔖 Bookmark</button><button class="ib" id="ophome" style="display:none">← All posts</button><button class="ib" id="opx">← Shelves</button></div>' +
       '<div class="row" id="opbar" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="opq" type="text" placeholder="Search the OPSEC Bible... (try tor, simplex, monero, metadata)" style="flex:1;min-width:220px">' +
       '<button class="ib" data-sec="opsec">🛡️ OPSEC</button><button class="ib" data-sec="productivity">⚡ Productivity</button></div></div>' +
-      '<div class="op-shell"><aside class="op-side" id="opside" style="display:none"></aside><div class="scroll op-main" id="opbody"></div></div><div class="op-foot" id="opfoot"></div>';
+      '<div class="op-shell"><aside class="op-side" id="opside" style="display:none"></aside><div class="scroll op-main" id="opbody" data-focus="read"></div></div><div class="op-foot" id="opfoot"></div>';
     root.appendChild(ov);
     $('opx').onclick = close;
     $('opspk').onclick = () => {

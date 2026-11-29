@@ -26,6 +26,11 @@ const SOURCE_DIRS = ['lib/', 'agent/', 'bin/', 'py/', 'web/', 'tests/', 'desktop
 const PRIVATE_NAME = /(^|\/)(?:\.env(?:\..*)?|secrets?|credentials?|id_rsa[^/]*|id_ed25519[^/]*|cookies?|browser[-_ ]?profile|chat[-_ ]?history|password[-_ ]?vault|personal[-_ ]?data|user[-_ ]?data|backups?|snapshots?|mailboxes?)(\/|$)|(^|\/)(?:chat[-_ ]?history|password[-_ ]?vault|personal[-_ ]?data|user[-_ ]?data|backup|snapshot)[-_][^/]*\.(?:json|txt|zip|db|sqlite|bak|backup)$/i;
 const PRIVATE_EXTENSION = /\.(?:sqlite3?|db|log|bak|backup|pem|key|p12|pfx|jks|kdbx|gguf|safetensors|onnx|exe|dll|pdb|mp3|wav|m4a|mp4|mov|mkv|webm|flac)$/i;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/* Tesseract OCR (used by Fianchetto) embeds its 2.86 MB WebAssembly program as base64; one run of those characters,
+   an AKIA followed by 16 capitals and digits, matches the AWS key pattern although it holds a 0, which no AWS key ID can. These two
+   files skip the credential scan (agreed 2026-11-29); their path and size checks still apply. */
+const SECRET_SCAN_EXEMPT = ['fianchetto/web/vendor/tesseract/tesseract-core-lstm.wasm.js', 'fianchetto/web/vendor/tesseract/tesseract-core-simd-lstm.wasm.js'];
+const exemptSpecs = ['.'].concat(SECRET_SCAN_EXEMPT.map(p => ':(exclude)' + p));
 const SECRET_PATTERN = '(-----BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9_]{30,}|github_pat_[A-Za-z0-9_]{35,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|xox[baprs]-[A-Za-z0-9-]{15,}|sk-(ant|proj|live)?[-_][A-Za-z0-9_-]{24,}|(api[_-]?key|access[_-]?token|client[_-]?secret|password)[[:space:]]*[:=][[:space:]]*["\\x27][A-Za-z0-9/+_=-]{24,}["\\x27])';
 const MAX_REPORTED = 80;
 
@@ -60,7 +65,7 @@ function inspectRevision(revision) {
     if (size > MAX_FILE_BYTES) add(`File is larger than 50 MB (${(size / 1048576).toFixed(1)} MB): ${file}`);
   }
   let matches = '';
-  try { matches = git(['grep', '-I', '-n', '-E', '-e', SECRET_PATTERN, revision, '--']); }
+  try { matches = git(['grep', '-I', '-n', '-E', '-e', SECRET_PATTERN, revision, '--', ...exemptSpecs]); }
   catch (e) { if (e.status !== 1) return add(`Could not scan ${revision} for credentials: ${e.message}`); }
   for (const row of matches.split(/\r?\n/).filter(Boolean)) {
     const rel = row.startsWith(revision + ':') ? row.slice(revision.length + 1) : row;
@@ -88,6 +93,7 @@ function scanPushInput() {
       const args = ['log', '--format=%H', '-G', SECRET_PATTERN, localSha];
       if (!ZERO.test(remoteSha)) args.push(`^${remoteSha}`);
       else args.push('--not', '--remotes=origin');
+      args.push('--', ...exemptSpecs);
       const riskyCommits = git(args).split(/\r?\n/).filter(Boolean);
       if (riskyCommits.length) add(`Potential credentials appear in outgoing commit(s): ${riskyCommits.slice(0, 10).map(x => x.slice(0, 8)).join(', ')}`);
     }

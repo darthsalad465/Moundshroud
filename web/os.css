@@ -49,12 +49,10 @@ html.os:is(.page-fs-on,.term-fs-on,.cd-fs-on) #oswin,
 html.os:has(.cd-expanded,.cs-wrap.cs-max) #oswin{overflow:visible!important}
 html.os:is(.page-fs-on,.term-fs-on,.cd-fs-on) :is(#oswbar,#oswin > header,#oswin .osz,#osbar),
 html.os:has(.cd-expanded,.cs-wrap.cs-max) :is(#oswbar,#oswin > header,#oswin .osz,#osbar){display:none!important;pointer-events:none!important}
-/* Focus modes inside the OS window: keep #pfx below #oswbar so it never overlaps #oswctl [▁ ▢ ✕], hide the inner
-   app header in afocus, and keep #afx clear of the bottom taskbar */
+/* Game focus inside the OS window: keep #pfx below #oswbar so it never overlaps #oswctl [▁ ▢ ✕].
+   (App focus mode, web/js/focus.js, hides the window frame and taskbar itself.) */
 html.os.pfocus #pfx{top:44px!important;right:12px!important}
 html.os.os-bar-top.pfocus #pfx{top:calc(var(--os-bar-h,34px) + 44px)!important}
-html.os.afocus #oswin > header{display:none!important}
-html.os.afocus:not(.os-bar-top) #afx{bottom:calc(var(--os-bar-h,60px) + 10px)!important}
 
 /* ---------- icons on the wallpaper: anywhere, dragged with the mouse ---------- */
 #osicons{position:fixed;inset:0 0 var(--os-bar-h,60px) 0;z-index:3;pointer-events:none}

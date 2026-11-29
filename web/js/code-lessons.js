@@ -1332,7 +1332,7 @@
   A.codeLessons = {
     render: host => {
       cancelPlay(); H = host; if (!document.getElementById('codelcss')) { const s = document.createElement('style'); s.id = 'codelcss'; s.textContent = css; document.head.appendChild(s); }
-      host.innerHTML = '<div class="scroll pad" id="clbody" style="flex:1;min-height:0"></div>'; if (!host._clBound) { host.addEventListener('click', onClick); host._clBound = true; }
+      host.innerHTML = '<div class="scroll pad" id="clbody" data-focus="read" style="flex:1;min-height:0"></div>'; if (!host._clBound) { host.addEventListener('click', onClick); host._clBound = true; }
       { const s = load(); if (C.newBadges(s).length) store(s); } /* badges already earned before badges existed */
       draw();
     },

@@ -35,7 +35,7 @@
     /* a thin bar of our own above the frame holds the way back, so it never covers anything Fianchetto draws */
     host.innerHTML = '<div class="cmwrap" style="display:flex;flex-direction:column;width:100%;min-height:320px">' +
       '<div class="row" style="flex:none;gap:8px;justify-content:flex-end;align-items:center;padding:0 2px 6px"><span class="small mute">Fianchetto, Leif\'s chess app</span><button class="ib" id="cmback" title="Back to Moundshroud\'s own chess section">&#9822; Classic chess</button></div>' +
-      '<div class="cmstage" style="position:relative;flex:1;min-height:0"><div class="cmmsg mute" style="padding:40px;text-align:center">Starting Fianchetto...</div></div></div>';
+      '<div class="cmstage" data-focus="full" style="position:relative;flex:1;min-height:0"><div class="cmmsg mute" style="padding:40px;text-align:center">Starting Fianchetto...</div></div></div>';
     const wrap = host.firstChild, stage = wrap.querySelector('.cmstage'), msg = wrap.querySelector('.cmmsg');
     wrap.querySelector('#cmback').onclick = () => set('classic');
     const fit = () => { const top = wrap.getBoundingClientRect().top; wrap.style.height = Math.max(320, window.innerHeight - Math.max(0, top) - 8) + 'px'; };
@@ -88,7 +88,7 @@
     A.showTab('lib'); closeOverlays(); if (A.chessbooks) A.chessbooks.close();
     const ov = overlay('cmpdf', '♟ ' + (title || 'Chess book'));
     ov.querySelector('[data-cmclose]').onclick = () => { closeOverlays(); if (A.chessbooks) A.chessbooks.open(); };
-    const f = document.createElement('iframe'); f.title = title || 'Chess book'; f.src = url; f.style.cssText = 'width:100%;height:100%;border:0;border-radius:8px;background:#fff';
+    const f = document.createElement('iframe'); f.title = title || 'Chess book'; f.src = url; f.style.cssText = 'width:100%;height:100%;border:0;border-radius:8px;background:#fff'; f.dataset.focus = 'full';
     ov.querySelector('.cmhost').appendChild(f);
   }
 

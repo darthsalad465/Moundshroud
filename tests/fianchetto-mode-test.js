@@ -40,7 +40,7 @@ module.exports = async ok => { await main(ok); await module.exports.client(ok); 
 /* Task 6: the guide, the tour and the release carry Fianchetto mode */
 module.exports.docs = async ok => {
   const rd = p => fs.readFileSync(path.join(root, p), 'utf8'), g = rd('web/js/guide.js'), t = rd('web/js/tutorial.js'), mr = rd('make-release.ps1'), dp = JSON.parse(rd('desktop/package.json'));
-  ok('guide: What\'s new names Fianchetto and credits Leif (Sneak3)', /\['2026-11-28', \[[\s\S]{0,400}Fianchetto[\s\S]{0,300}Sneak3/.test(g) && /GUIDE_UPDATED = '2026-11-28'/.test(g));
+  ok('guide: What\'s new names Fianchetto and credits Leif (Sneak3)', /\['2026-11-28', \[[\s\S]{0,400}Fianchetto[\s\S]{0,300}Sneak3/.test(g) && /GUIDE_UPDATED = '2026-1[12]-[0-3][0-9]'/.test(g));
   ok('tour: a step explains the Classic | Fianchetto switch', /S\('♞ Chess app: Classic or Fianchetto'/.test(t));
   ok('release: the zip copies fianchetto without its sync originals or personal folders', /'web', 'fianchetto'\)/.test(mr) && /'\.upstream', 'data', 'books', 'engines'/.test(mr) && /part3-fianchetto\.zip/.test(mr));
   const filt = ((dp.build.extraResources || [])[0] || {}).filter || [];

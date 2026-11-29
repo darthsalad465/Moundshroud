@@ -13,7 +13,7 @@
   A.cybercourse = {
     render(host) {
       let S = load(), view = { t: 'home' }, exam = null;
-      host.innerHTML = '<div class="scroll pad" style="flex:1"><div style="max-width:900px" id="cc"></div></div>';
+      host.innerHTML = '<div class="scroll pad" data-focus="read" style="flex:1"><div style="max-width:900px" id="cc"></div></div>';
       const cc = () => host.querySelector('#cc'), go = (t, a) => { view = { t, a }; draw(); host.querySelector('.scroll').scrollTop = 0; };
       const tryBtn = t => '<button class="ib" data-try="' + esc2(t.go) + '">' + esc2(t.label) + '</button>';
 

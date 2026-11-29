@@ -27,7 +27,7 @@
     b.style.display = '';
     const line = P.kind === 'yt' ? (P.item.channel || 'YouTube') : P.state === 'connecting' ? (P.item.file ? 'Opening…' : 'Connecting… live TV takes a few seconds to start.') : P.state === 'error' ? P.why : P.item.file ? '📥 From your downloads' : 'Live';
     if (!b.querySelector('.tv-stage')) {
-      b.innerHTML = '<div class="tv-phead"><b id="tvpn"></b><span id="tvpl" class="small"></span><span style="flex:1"></span><button class="ib" data-a="prev" id="tvpvp" title="Previous camera (←)">◀</button><button class="ib" data-a="next" id="tvpvn" title="Next camera (→)">▶</button><button class="ib" data-a="dlcur" id="tvdlb" title="Save this video on this PC">⬇ Download</button><button class="ib" data-a="fs" title="Full screen (F)">⛶ Full screen</button><button class="ib" data-a="close" title="Stop and close">✕ Close</button></div><div class="tv-stage" id="tvstage"></div>';
+      b.innerHTML = '<div class="tv-phead"><b id="tvpn"></b><span id="tvpl" class="small"></span><span style="flex:1"></span><button class="ib" data-a="prev" id="tvpvp" title="Previous camera (←)">◀</button><button class="ib" data-a="next" id="tvpvn" title="Next camera (→)">▶</button><button class="ib" data-a="dlcur" id="tvdlb" title="Save this video on this PC">⬇ Download</button><button class="ib" data-a="fs" title="Full screen (F)">⛶ Full screen</button><button class="ib" data-a="close" title="Stop and close">✕ Close</button></div><div class="tv-stage" id="tvstage" data-focus="full"></div>';
     }
     b.querySelector('#tvpn').textContent = P.kind === 'yt' ? P.item.title : P.item.name;
     const db = b.querySelector('#tvdlb'); if (db) db.style.display = P.kind === 'yt' && S && S.dl && S.dl.tool.found ? '' : 'none';
