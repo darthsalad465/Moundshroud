@@ -10,7 +10,7 @@ Moundshroud is a Windows desktop assistant that brings local AI, research tools,
 ## Live app reference
 
 - **App version:** 1.4.8.5
-- **In-app Guide last updated:** 2026-11-21
+- **In-app Guide last updated:** 2026-11-28
 
 ### Main sections
 
@@ -130,6 +130,7 @@ Everything below is a download. The first list is what makes the app run accepta
 - **[Music library](https://archive.org/details/audio)** — Public-domain and Creative Commons recordings in web\music, with their sources recorded.
 - **[King James Bible](https://www.gutenberg.org/ebooks/10)** — The KJV with the Apocrypha, in web\data\bible-kjv.json.
 - **[World English Bible](https://ebible.org/web/)** — The WEB Catholic edition, in web\data\bible-web.json.
+- **[The OPSEC Bible](http://gdatura24gtdy23lxd7ht3xzx6mi7mdlkabpvuefhrjn4t5jduviw5ad.onion/Nowhere/The-OPSEC-Bible)** — Privacy and anonymity tutorials by the Nowhere community, public domain (CC0), about 240 MB in data\opsec-bible. Downloaded from the Library card, from the GitHub copy or the official onion source through Tor.
 - **[Christian texts](https://www.ccel.org/)** — The Church Fathers, Aquinas, the Catholic Encyclopedia and more, in data\christian-texts (sources in its _sources.json).
 - **[Natural Earth and city data](https://www.naturalearthdata.com/)** — The offline 3D Globe’s map and city data in web\vendor\globe.
 
