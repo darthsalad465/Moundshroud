@@ -1,0 +1,21 @@
+{
+  "id": "papercut-bronze",
+  "name": "Papercut Bronze",
+  "family": "papercut",
+  "style": "bronze",
+  "kind": "restyle",
+  "author": "Nikolay Anzarov",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://nikoichu.itch.io/",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (bronze)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "papercut",
+  "tags": [
+    "fun",
+    "colour",
+    "ornate"
+  ]
+}

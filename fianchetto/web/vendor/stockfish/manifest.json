@@ -1,0 +1,9 @@
+{
+ "version": "17.1.0",
+ "js": "stockfish-17.1-lite-single-03e3232.js",
+ "wasm": "stockfish-17.1-lite-single-03e3232.wasm",
+ "licence": "GPL-3.0",
+ "licenceFile": "Copying.txt",
+ "source": "https://github.com/nmrugg/stockfish.js",
+ "integrity": "sha512-LvxdOzngaMjwdDKkZML4riABX9EWUkIE2ZJUsNvR2yFnM4WLiM6ggEXcBY8v53dK7uAfbxdJFcBiKTIQyGg6Zg=="
+}

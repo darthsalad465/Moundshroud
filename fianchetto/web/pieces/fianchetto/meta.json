@@ -1,0 +1,20 @@
+{
+  "id": "fianchetto",
+  "name": "Fianchetto",
+  "family": "cburnett",
+  "style": "fianchetto",
+  "kind": "restyle",
+  "author": "Colin M.L. Burnett (recoloured by Fianchetto)",
+  "licence": "BSD-3-Clause",
+  "licenceUrl": "https://opensource.org/license/bsd-3-clause",
+  "source": "https://commons.wikimedia.org/wiki/File:Chess_klt45.svg",
+  "taken": "2026-11-08",
+  "changes": "recoloured by tools/make-fianchetto-pieces.js",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "cburnett",
+  "tags": [
+    "classic",
+    "colour"
+  ]
+}

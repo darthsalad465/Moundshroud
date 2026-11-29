@@ -1,0 +1,20 @@
+{
+  "id": "chessnut-glass",
+  "name": "Chessnut Glass",
+  "family": "chessnut",
+  "style": "glass",
+  "kind": "restyle",
+  "author": "Alexis Luengas",
+  "licence": "Apache-2.0",
+  "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+  "source": "https://github.com/LexLuengas/chessnut-pieces",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (glass)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "chessnut",
+  "tags": [
+    "modern",
+    "colour"
+  ]
+}

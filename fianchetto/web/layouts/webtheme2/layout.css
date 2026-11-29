@@ -1,0 +1,37 @@
+/* Webtheme 2: flat top bar, open page. Colours come from the theme. */
+html[data-look="webtheme2"] body { font: 14.5px/1.5 "Noto Sans", "Segoe UI", system-ui, sans-serif; color: var(--text); }
+html[data-look="webtheme2"] header, html[data-look="webtheme2"] #nav, html[data-look="webtheme2"] #actabs { display: none !important; }
+html[data-look="webtheme2"] *, html[data-look="webtheme2"] *::before, html[data-look="webtheme2"] *::after { text-shadow: none !important; }
+
+/* top bar */
+#w2-top { flex: none; background: color-mix(in srgb, var(--panel) 40%, var(--bg)); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); height: 50px; position: relative; z-index: 40; }
+#w2-top .w2-in { display: flex; align-items: center; height: 100%; padding: 0 18px; gap: 4px; max-width: 1500px; margin: 0 auto; }
+#w2-top .w2-brand { font-size: 21px; font-weight: 300; letter-spacing: .02em; color: var(--text); margin-right: 22px; }
+#w2-top .w2-menu { display: flex; height: 100%; }
+#w2-top .w2-m { position: relative; height: 100%; }
+#w2-top .w2-b { height: 100%; background: none; border: 0; border-radius: 0; color: var(--mute); font: inherit; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 0 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+#w2-top .w2-b i { width: 0; height: 0; border: 4px solid transparent; border-top-color: currentColor; margin-top: 4px; }
+#w2-top .w2-m:hover .w2-b, #w2-top .w2-m.open .w2-b { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+#w2-top .w2-m.on .w2-b { color: var(--text); box-shadow: inset 0 -3px 0 var(--acc); }
+#w2-top .w2-dd { display: none; position: absolute; top: 50px; left: 0; min-width: 190px; background: var(--panel); border: 1px solid var(--line); border-top: 0; padding: 6px 0; box-shadow: 0 8px 18px #0006; }
+#w2-top .w2-m:hover .w2-dd, #w2-top .w2-m.open .w2-dd { display: block; }
+#w2-top .w2-dd button { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; color: var(--text); font: inherit; padding: 8px 16px; cursor: pointer; }
+#w2-top .w2-dd button:hover { background: var(--panel2); }
+#w2-top .w2-dd button.on { color: var(--acc); font-weight: 600; }
+#w2-top .w2-sp { flex: 1; }
+#w2-top .w2-tools { display: flex; gap: 8px; align-items: center; }
+#w2-top .w2-tools select { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; color: var(--text); padding: 4px 6px; max-width: 150px; }
+#w2-top .w2-look { background: none; border: 1px solid var(--line); border-radius: 3px; color: var(--mute); padding: 5px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+#w2-top .w2-look:hover { color: var(--text); border-color: var(--acc); }
+
+/* page */
+html[data-look="webtheme2"] main { flex: 1; min-height: 0; }
+html[data-look="webtheme2"] .card, html[data-look="webtheme2"] .acmsg { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; box-shadow: none; }
+html[data-look="webtheme2"] .ib, html[data-look="webtheme2"] select, html[data-look="webtheme2"] input[type="text"], html[data-look="webtheme2"] input[type="number"] { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; color: var(--text); background-image: none; }
+html[data-look="webtheme2"] .ib:hover { border-color: var(--acc); }
+html[data-look="webtheme2"] .ib.on { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+html[data-look="webtheme2"] button.pri { background: var(--acc); color: var(--onacc); border: 1px solid var(--acc); border-radius: 3px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; padding: 10px 20px; background-image: none; }
+html[data-look="webtheme2"] button.pri:hover { filter: brightness(1.1); }
+html[data-look="webtheme2"] h1, html[data-look="webtheme2"] h2, html[data-look="webtheme2"] h3 { font-family: inherit; letter-spacing: 0; text-transform: none; font-weight: 400; background: none; -webkit-text-fill-color: currentColor; }
+html[data-look="webtheme2"] .acb { border-radius: 2px !important; }
+html[data-look="webtheme2"] #plstage { padding: 6px 18px 24px !important; }

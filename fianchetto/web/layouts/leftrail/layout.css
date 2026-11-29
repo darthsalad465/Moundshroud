@@ -1,0 +1,40 @@
+/* Left rail: icon rail + page strip. Theme tokens only (colours, --st-r radius, --st-bw border width). */
+html[data-look="leftrail"] body { flex-direction: row; font: 14.5px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--text); }
+html[data-look="leftrail"] header, html[data-look="leftrail"] #nav, html[data-look="leftrail"] #actabs { display: none !important; }
+#lr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+html[data-look="leftrail"] main { flex: 1; min-height: 0; }
+
+#lr-rail { flex: none; width: 76px; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 4px; background: color-mix(in srgb, var(--panel) 55%, var(--bg)); border-right: var(--st-bw, 1px) solid var(--line); overflow-y: auto; scrollbar-width: none; }
+#lr-rail .lr-logo { display: flex; justify-content: center; padding: 4px 0 8px; }
+#lr-rail button { font: inherit; cursor: pointer; background: none; border: 0; color: var(--mute); }
+#lr-rail .lr-g { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; min-height: 52px; border-radius: var(--st-r, 4px); font-size: 11.5px; font-weight: 600; }
+#lr-rail .lr-g:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+#lr-rail .lr-g.on { color: var(--text); background: var(--panel2); box-shadow: inset 3px 0 0 var(--acc); }
+#lr-rail .lr-g.on svg { color: var(--acc); }
+#lr-rail .lr-foot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+#lr-rail .lr-foot select { width: 100%; max-width: none; background: var(--panel2); border: var(--st-bw, 1px) solid var(--line); border-radius: var(--st-r, 4px); color: var(--text); padding: 4px 2px; font-size: 11px; }
+#lr-rail .lr-look { border: var(--st-bw, 1px) solid var(--line); border-radius: var(--st-r, 4px); padding: 8px 2px; min-height: 40px; color: var(--text); font-size: 11.5px; }
+#lr-rail .lr-look:hover { border-color: var(--acc); }
+#lr-strip { flex: none; display: flex; gap: 4px; padding: 6px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+#lr-strip[hidden] { display: none; }
+#lr-strip .lr-t { flex: none; font: inherit; cursor: pointer; background: none; border: 0; color: var(--text); padding: 6px 12px; min-height: 34px; border-radius: var(--st-r, 4px); font-weight: 600; }
+#lr-strip .lr-t:hover { color: var(--text); background: var(--panel2); }
+#lr-strip .lr-t.on { color: var(--onacc); background: var(--acc); }
+
+/* phone: the rail becomes a row at the top */
+@media (max-width: 599px) {
+  html[data-look="leftrail"] body { flex-direction: column; }
+  #lr-rail { flex-direction: row; width: auto; align-items: center; padding: 4px 6px; border-right: 0; border-bottom: var(--st-bw, 1px) solid var(--line); overflow-x: auto; overflow-y: hidden; }
+  #lr-rail .lr-logo { padding: 0 6px 0 0; }
+  #lr-rail .lr-g { flex: none; min-width: 60px; }
+  #lr-rail .lr-g.on { box-shadow: inset 0 -3px 0 var(--acc); }
+  #lr-strip .lr-t { min-height: 44px; }
+  #lr-rail .lr-foot { margin: 0 0 0 auto; padding: 0; flex-direction: row; flex: none; }
+}
+
+html[data-look="leftrail"] .card, html[data-look="leftrail"] .acmsg { background: var(--panel); border: var(--st-bw, 0px) solid var(--line); border-radius: var(--st-r, 14px); }
+html[data-look="leftrail"] .ib, html[data-look="leftrail"] select, html[data-look="leftrail"] input[type="text"], html[data-look="leftrail"] input[type="number"] { background: var(--panel2); border: var(--st-bw, 0px) solid var(--line); border-radius: var(--st-r, 14px); color: var(--text); background-image: none; }
+html[data-look="leftrail"] .ib:hover { background: color-mix(in srgb, var(--panel2) 78%, var(--text)); }
+html[data-look="leftrail"] .ib.on, html[data-look="leftrail"] button.pri { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+html[data-look="leftrail"] button.pri { border-radius: var(--st-r, 14px); font-weight: 700; background-image: none; }
+html[data-look="leftrail"] h1, html[data-look="leftrail"] h2, html[data-look="leftrail"] h3 { font-family: inherit; letter-spacing: 0; text-transform: var(--st-up, none); background: none; -webkit-text-fill-color: currentColor; }

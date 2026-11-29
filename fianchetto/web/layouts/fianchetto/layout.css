@@ -1,0 +1,160 @@
+/* Fianchetto layout: Webtheme 1 structure (copied), styled after the X4 logo: charcoal does most of the work, cream marks where you are and the one main card, gold only on the main button (docs/DESIGN.md 60-30-10). */
+/* look-tokens:start (written by tools/look-tokens.js from its table: change the table, not these lines) */
+html[data-look="fianchetto"] { --fi-k: #2b2b30; --fi-k2: #35353b; --fi-kl: #45454c; --fi-km: #b3ab9a; --fi-kd: #1f1f23; --fi-kb: #3a3a40; --fi-on: #2b2b30; --fi-c: #f3ead8; --fi-c1: #e9dfc8; --fi-c2: #d9cdb0; --fi-c3: #cbbd9c; --fi-cl0: #d6c9ad; --fi-cl1: #cdbf9f; --fi-cl2: #bcab86; --fi-ce: #8d8266; --fi-cg: #c9c5bd; --fi-cm0: #4f493d; --fi-cm1: #4b4538; --fi-cm2: #474134; --fi-g: #d4a017; --fi-g2: #e2b53a; --fi-gk: #e2b53a; --fi-gd: #c0900f; --fi-gd2: #8a6508; --fi-gd3: #9c6f08; --fi-gl: #f2d27a; --fi-gl2: #f6e3a1; --fi-gs: #fff6d6; --fi-ga: #b8860b; --fi-ga2: #8a6508; --fi-ga3: #7a5a06; --fi-ok: #8fcf6e; --fi-warn: #e9b44c; --fi-bad: #ec7f76; --fi-oka: #2e6b2a; --fi-warna: #8a5a00; --fi-bada: #a8261c; --fi-cv0: #2d2825; --fi-cv1: #6c542f; }
+html[data-look="fianchetto"]:not([data-theme="fianchetto"]) { --fi-k: var(--panel); --fi-k2: var(--panel2); --fi-kl: var(--line); --fi-km: var(--mute); --fi-kd: color-mix(in srgb, var(--bg) 89%, #000); --fi-kb: color-mix(in srgb, var(--panel2) 69%, var(--line)); --fi-on: var(--onacc); --fi-c: var(--text); --fi-c1: color-mix(in srgb, color-mix(in srgb, var(--text) 95.79%, var(--panel)) 95%, var(--acc)); --fi-c2: color-mix(in srgb, color-mix(in srgb, var(--text) 87.64%, var(--panel)) 89%, var(--acc)); --fi-c3: color-mix(in srgb, color-mix(in srgb, var(--text) 78.82%, var(--panel)) 85%, var(--acc)); --fi-cl0: color-mix(in srgb, color-mix(in srgb, var(--text) 85.39%, var(--panel)) 89%, var(--acc)); --fi-cl1: color-mix(in srgb, color-mix(in srgb, var(--text) 80%, var(--panel)) 85%, var(--acc)); --fi-cl2: color-mix(in srgb, color-mix(in srgb, var(--text) 69.23%, var(--panel)) 78%, var(--acc)); --fi-ce: color-mix(in srgb, color-mix(in srgb, var(--text) 42.17%, var(--panel)) 83%, var(--acc)); --fi-cg: color-mix(in srgb, var(--text) 81%, var(--panel)); --fi-cm0: color-mix(in srgb, color-mix(in srgb, var(--panel) 89.89%, var(--text)) 89%, var(--acc)); --fi-cm1: color-mix(in srgb, color-mix(in srgb, var(--panel) 93.18%, var(--text)) 88%, var(--acc)); --fi-cm2: color-mix(in srgb, color-mix(in srgb, var(--panel) 95.45%, var(--text)) 88%, var(--acc)); --fi-g: var(--acc); --fi-g2: var(--acc2); --fi-gk: color-mix(in srgb, var(--acc) 80%, var(--text)); --fi-gd: color-mix(in srgb, var(--acc) 90%, #000); --fi-gd2: color-mix(in srgb, var(--acc) 64%, #000); --fi-gd3: color-mix(in srgb, var(--acc) 72%, #000); --fi-gl: color-mix(in srgb, var(--acc) 46%, var(--text)); --fi-gl2: color-mix(in srgb, var(--acc) 38%, #fff); --fi-gs: color-mix(in srgb, var(--acc) 16%, #fff); --fi-ga: color-mix(in srgb, var(--acc) 83%, var(--panel)); --fi-ga2: color-mix(in srgb, var(--acc) 56%, var(--panel)); --fi-ga3: color-mix(in srgb, var(--acc) 40%, var(--panel)); --fi-ok: var(--ok); --fi-warn: var(--warn); --fi-bad: var(--bad); --fi-oka: color-mix(in srgb, var(--ok) 26%, var(--panel)); --fi-warna: color-mix(in srgb, var(--warn) 34%, var(--panel)); --fi-bada: color-mix(in srgb, var(--bad) 50%, var(--panel)); --fi-cv0: color-mix(in srgb, var(--panel) 99%, var(--acc)); --fi-cv1: color-mix(in srgb, var(--panel) 63%, var(--acc)); }
+html[data-look="fianchetto"]:is([data-theme="plain"], [data-theme="paper"], [data-theme="frost"]) { --fi-kd: var(--bg); }
+/* look-tokens:end */
+html[data-look="fianchetto"] body { flex-direction: row; font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); }
+html[data-look="fianchetto"] header, html[data-look="fianchetto"] #nav, html[data-look="fianchetto"] #actabs { display: none !important; }
+#w1-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+html[data-look="fianchetto"] main { flex: 1; min-height: 0; }
+
+/* side menu */
+#w1-side { width: 230px; flex: none; display: flex; flex-direction: column; background: color-mix(in srgb, var(--panel) 70%, #000); border-right: 1px solid color-mix(in srgb, var(--line) 60%, transparent); overflow-y: auto; }
+#w1-side .w1-logo { display: flex; align-items: center; gap: 10px; padding: 18px 20px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+#w1-side .w1-nav { padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+#w1-side button { background: none; border: 0; color: var(--mute); font: inherit; cursor: pointer; text-align: left; width: 100%; border-radius: 8px; }
+#w1-side .w1-g { display: flex; align-items: center; gap: 14px; padding: 11px 14px; font-weight: 700; font-size: 16px; }
+#w1-side .w1-g:hover, #w1-side .w1-i:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+#w1-side .w1-g.on { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent) !important; }
+#w1-side .w1-g.on svg { color: var(--acc); }
+#w1-side .w1-sub { display: flex; flex-direction: column; padding: 2px 0 6px 50px; }
+#w1-side .w1-i { padding: 6px 12px; font-size: 14.5px; font-weight: 600; border-radius: 6px; }
+#w1-side .w1-i.on { color: var(--acc) !important; background: none !important; }
+#w1-side .w1-foot { margin-top: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+#w1-side .w1-foot select { width: 100%; max-width: none; background: var(--panel2); border: 0; border-radius: 6px; color: var(--text); padding: 7px 8px; }
+#w1-side .w1-look { background: var(--panel2) !important; color: var(--text) !important; text-align: center !important; padding: 8px !important; font-weight: 600; }
+#w1-side .w1-look:hover { background: color-mix(in srgb, var(--panel2) 80%, var(--text)) !important; }
+
+/* top strip */
+#w1-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 24px; font-size: 14px; color: var(--mute); border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+#w1-bar b { color: var(--text); font-size: 17px; }
+#w1-bar .w1-sep { opacity: .5; }
+
+/* shared pages */
+html[data-look="fianchetto"] .card, html[data-look="fianchetto"] .acmsg { background: var(--panel); border: 0; border-radius: 10px; box-shadow: 0 2px 0 color-mix(in srgb, var(--bg) 60%, #000) !important; }
+html[data-look="fianchetto"] .ib, html[data-look="fianchetto"] select, html[data-look="fianchetto"] input[type="text"], html[data-look="fianchetto"] input[type="number"] { background: var(--panel2); border: 0; border-radius: 8px; color: var(--text); background-image: none; }
+html[data-look="fianchetto"] .ib { font-weight: 600; padding: 7px 13px; }
+html[data-look="fianchetto"] .ib:hover { background: color-mix(in srgb, var(--panel2) 78%, var(--text)); }
+html[data-look="fianchetto"] .ib.on { background: var(--acc); color: var(--onacc); }
+html[data-look="fianchetto"] button.pri { background: var(--acc); color: var(--onacc); border: 0; border-bottom: 4px solid color-mix(in srgb, var(--acc) 62%, #000); border-radius: 10px; font-weight: 800; font-size: 17px; padding: 12px 22px; background-image: none; }
+html[data-look="fianchetto"] button.pri:hover { filter: brightness(1.08); }
+html[data-look="fianchetto"] button.pri:active { border-bottom-width: 1px; transform: translateY(3px); }
+html[data-look="fianchetto"] h1, html[data-look="fianchetto"] h2, html[data-look="fianchetto"] h3 { font-family: inherit; letter-spacing: 0; text-transform: none; background: none; -webkit-text-fill-color: currentColor; }
+html[data-look="fianchetto"] .acb { border-radius: 6px !important; }
+html[data-look="fianchetto"] #plstage { padding: 8px 24px 24px !important; }
+
+/* balance */
+html[data-look="fianchetto"] #w1-side { background: var(--fi-kd); }
+html[data-look="fianchetto"] #w1-side .w1-g.on { background: color-mix(in srgb, var(--text) 10%, transparent) !important; color: var(--text) !important; box-shadow: inset 3px 0 0 var(--acc); }
+html[data-look="fianchetto"] #w1-side .w1-i.on { color: var(--acc) !important; font-weight: 700; }
+/* the accent (gold / the dragon flame) only where users should look: the main button and the menu marker; other selected and hover states use the light colour */
+html[data-look="fianchetto"] .pri { background: var(--acc) !important; color: var(--fi-on) !important; box-shadow: none !important; }
+html[data-look="fianchetto"] .ib.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+html[data-look="fianchetto"] :is(.ib, .chip, .src, .grade button, .mode .card, .opt):hover { border-color: var(--text); }
+html[data-look="fianchetto"] .bar i { background: var(--text) !important; box-shadow: none; }
+html[data-look="fianchetto"] .ring { --c: var(--text); }
+html[data-look="fianchetto"] :is(input, textarea):focus { border-color: var(--text); }
+html[data-look="fianchetto"] :is(input[type=checkbox], input[type=range]) { accent-color: var(--text); }
+
+/* X4 polish (Nov 8, like the Dragon look): the logo's diagonal split as a gold gradient and faint split-square tiles; gold only where users press or where they are */
+html[data-look="fianchetto"] { --gold: linear-gradient(to top right, var(--fi-gd), var(--fi-g) 50%, var(--fi-gl)); --goldc: var(--fi-g2); }
+html[data-look="fianchetto"] button.pri, html[data-look="fianchetto"] .pri { background: var(--gold) !important; background-size: 140% 140% !important; background-position: 0 100% !important; border-bottom-color: var(--fi-gd2) !important; transition: background-position .35s ease, filter .2s; }
+html[data-look="fianchetto"] button.pri:hover, html[data-look="fianchetto"] .pri:hover { background-position: 100% 0 !important; filter: brightness(1.04); }
+html[data-look="fianchetto"] :is(button.pri, .pri):disabled { background: var(--panel2) !important; color: var(--mute) !important; border-bottom-color: color-mix(in srgb, var(--panel2) 60%, #000) !important; filter: none; }
+html[data-look="fianchetto"] #w1-side .w1-g.on { background: var(--gold) 0 0 / 3px 100% no-repeat, color-mix(in srgb, var(--text) 10%, transparent) !important; box-shadow: none; }
+html[data-look="fianchetto"] .ib.on { box-shadow: inset 0 -3px 0 var(--goldc); }
+html[data-look="fianchetto"] .bar i { background: var(--gold) !important; }
+html[data-look="fianchetto"] :is(.tab, .tabs .on, .tab.on, .tabs button.on) { border-image: none; }
+/* side menu: split-square tiles (half gold, half clear), fading out downwards */
+html[data-look="fianchetto"] #w1-side { background: linear-gradient(to bottom, color-mix(in srgb, var(--fi-kd) 30%, transparent), var(--fi-kd) 65%), linear-gradient(to top right, color-mix(in srgb, var(--fi-g) 13%, transparent) 50%, transparent 50%) 0 0 / 30px 30px, var(--fi-kd); }
+html[data-look="fianchetto"] #w1-side .w1-g svg { color: color-mix(in srgb, var(--fi-gk) 60%, var(--mute)); }
+html[data-look="fianchetto"] #w1-side .w1-g.on svg { color: var(--goldc); }
+/* the split's diagonal in gold under the page title */
+html[data-look="fianchetto"] #w1-bar { position: relative; border-bottom: 0; }
+html[data-look="fianchetto"] #w1-bar::after { content: ""; position: absolute; left: 20px; width: 150px; bottom: -2px; height: 8px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 8' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23b8860b'/%3E%3Cstop offset='.5' stop-color='%23d4a017'/%3E%3Cstop offset='1' stop-color='%23f2d27a' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 8L8 0H150L142 8Z' fill='url(%23g)'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+/* top strip tiles: very faint, fading out to the right and downwards */
+html[data-look="fianchetto"] #w1-bar::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: linear-gradient(to top right, color-mix(in srgb, var(--fi-g2) 10%, transparent) 50%, transparent 50%) 0 0 / 18px 18px;
+  -webkit-mask-image: linear-gradient(to right, #000, transparent 45%), linear-gradient(#000, transparent); mask-image: linear-gradient(to right, #000, transparent 45%), linear-gradient(#000, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+html[data-look="fianchetto"] #w1-bar > * { position: relative; z-index: 1; }
+/* warm gold on links, focus, checkboxes, hovers; thin gold edge on cards except Today's */
+html[data-look="fianchetto"] .card:not(#hmcard) { border-top: 2px solid color-mix(in srgb, var(--goldc) 45%, transparent) !important; }
+html[data-look="fianchetto"] a { color: var(--fi-gk); }
+html[data-look="fianchetto"] :is(.ib, .chip, .src, .grade button, .mode .card, .opt):hover { border-color: var(--goldc); }
+html[data-look="fianchetto"] :is(input, textarea, select):focus, html[data-look="fianchetto"] :focus-visible { outline-color: var(--goldc); border-color: var(--goldc); }
+html[data-look="fianchetto"] :is(input[type=checkbox], input[type=range]) { accent-color: var(--goldc); }
+@media (prefers-reduced-motion: reduce) { html[data-look="fianchetto"] * { transition: none !important; } }
+
+/* more cream (Leif, Nov 8): the logo is half cream, so the content cards, the logo block and the active menu item are cream; Today's card stays the lightest */
+html[data-look="fianchetto"] .card:not(#hmcard) { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }   /* Leif, Nov 9: the cream cards were too bright; cards are charcoal tiles like the Board Sense tiles */
+html[data-look="fianchetto"] .card:not(#hmcard) a { color: var(--fi-gk); }
+html[data-look="fianchetto"] #w1-side .w1-logo { background: var(--fi-c); color: var(--fi-k); margin: 0 0 8px; border-bottom: 3px solid var(--fi-g); }
+html[data-look="fianchetto"] #w1-side .w1-g.on { background: var(--gold) 0 0 / 3px 100% no-repeat, var(--fi-c) !important; color: var(--fi-k) !important; }
+html[data-look="fianchetto"] #w1-side .w1-g.on svg { color: var(--fi-ga2); }
+html[data-look="fianchetto"] #w1-side { background: linear-gradient(to bottom, color-mix(in srgb, var(--fi-kd) 30%, transparent), var(--fi-kd) 65%), linear-gradient(to top right, color-mix(in srgb, var(--fi-c) 8%, transparent) 50%, transparent 50%) 0 0 / 30px 30px, var(--fi-kd); }
+html[data-look="fianchetto"] #w1-bar { background: var(--fi-c); color: var(--fi-cm1); }
+html[data-look="fianchetto"] #w1-bar b { color: var(--fi-k); }
+html[data-look="fianchetto"] #w1-bar::before { background: linear-gradient(to top right, color-mix(in srgb, var(--fi-ga) 16%, transparent) 50%, transparent 50%) 0 0 / 18px 18px; }
+html[data-look="fianchetto"] .acmsg { --panel: var(--fi-c1); --panel2: var(--fi-c2); --text: var(--fi-k); --mute: var(--fi-cm1); --line: var(--fi-cl1); --acc: var(--fi-ga); background: var(--fi-c1) !important; color: var(--fi-k); border-top: 2px solid color-mix(in srgb, var(--goldc) 45%, transparent); }
+html[data-look="fianchetto"] :is(.hmc, .acmsg, .stc-tile) a { color: var(--fi-ga3); }
+
+/* Home rework (Leif, Nov 8): Today's card gone; the journey and daily puzzle cards a shade darker (the Daily goals tan), goals inside darker still */
+html[data-look="fianchetto"] :is(.hmc, .stc-tile) { --panel: var(--fi-c2); --panel2: var(--fi-c3); --text: var(--fi-k); --mute: var(--fi-cm2); --line: var(--fi-cl2); --acc: var(--fi-ga); background: var(--fi-c2) !important; color: var(--fi-k); border-top: 2px solid color-mix(in srgb, var(--goldc) 45%, transparent); }
+html[data-look="fianchetto"] :is(.hmc, .stc-tile) a { color: var(--fi-ga3); }
+html[data-look="fianchetto"] .hmc .acmsg { --panel: var(--fi-c3); background: var(--fi-c3) !important; }
+/* "White to move" / "Black to move" on the daily puzzle: a charcoal pill */
+html[data-look="fianchetto"] .acmsg.hmtm { display: inline-block; background: var(--fi-k) !important; color: var(--fi-c) !important; border-radius: 999px; padding: 5px 14px; font-weight: 600; }
+/* Play and Home in the side menu: a gold gradient line along the bottom whenever they are not the open page, so one of them always has it */
+html[data-look="fianchetto"] #w1-side .w1-g:not(.on):is([data-g="home"], [data-g="play"]) { position: relative; color: var(--text) !important; }
+html[data-look="fianchetto"] #w1-side .w1-g:not(.on):is([data-g="home"], [data-g="play"])::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 3px; border-radius: 2px; background: linear-gradient(to right, var(--fi-gd), var(--fi-g) 50%, transparent); pointer-events: none; }
+html[data-look="fianchetto"] #w1-side .w1-g:not(.on):is([data-g="home"], [data-g="play"]) svg { color: var(--fi-g); }
+/* journey choices: gray buttons, the logo gold (var(--fi-g)) only as an outline: full on the recommended one, faint on the others */
+html[data-look="fianchetto"] .stc-tile { --jpg: var(--fi-g); }
+html[data-look="fianchetto"] .stc-tile .stc-ch { background: var(--fi-cg); color: var(--fi-k); border: 1.5px solid color-mix(in srgb, var(--fi-g) 60%, transparent); box-shadow: inset 3px 0 0 color-mix(in srgb, var(--fi-g) 45%, transparent); }
+html[data-look="fianchetto"] .stc-tile .stc-ch.rec { border: 2px solid var(--fi-g); }
+/* journey army: the next piece, its ring and the progress bar in the logo gold */
+html[data-look="fianchetto"] .ja { --jpg: var(--fi-g); --ja-c1: var(--fi-gd3); --ja-c2: var(--fi-g); --ja-c3: var(--fi-gl2); }   /* the army fills with liquid gold */
+/* the journey army sits in the same charcoal box as the boards (Leif, Nov 8) */
+html[data-look="fianchetto"] .stc-tile .ja svg { box-shadow: 0 0 0 8px var(--fi-k), 0 0 0 9px var(--fi-kd); border-radius: 2px; margin: 9px; width: calc(100% - 18px); }
+/* every board in this look sits in the charcoal box, whatever frame is saved (Leif, Nov 8): main and Board Sense boards (.acb), mini-games (.mgb), book diagrams (.bkb), the Analysis board editor */
+/* shortcut: the board editor grid has no class, matched by its inline style; give it a class if that markup changes */
+html[data-look="fianchetto"] :is(.acb, .mgb, .bkb, div[style*="repeat(8,42px)"]) { border: 0 !important; border-radius: 2px !important; box-shadow: 0 0 0 10px var(--fi-k), 0 0 0 11px var(--fi-kd), 0 12px 30px rgba(0,0,0,.35) !important; }
+html[data-look="fianchetto"] .acbw { --fw: 11px; margin: 12px; }
+html[data-look="fianchetto"] :is(.mgb, .bkb, div[style*="repeat(8,42px)"]) { margin: 11px; }
+/* the streak inside the cream journey card: card colours */
+@container (min-width:860px) { html[data-look="fianchetto"] .hmjw > .hmtop { --text: var(--fi-k); --mute: var(--fi-cm0); --line: var(--fi-cl2); color: var(--fi-k); background: var(--fi-c2); border: 1px solid var(--fi-cl0); padding: 4px 10px; border-radius: 8px; }   /* its own cream plate: the text no longer depends on what sits behind it (it was dark on the dark page at ~1100 px) */ html[data-look="fianchetto"] .hmjw > .hmtop b { color: var(--fi-k) !important; } }
+/* motion, calm (Leif, Nov 8): a light runs along the logo's diagonal over the main button now and then; the gold diagonal under the title shimmers. Only under html.mo (web/js/motion.js). */
+html[data-look="fianchetto"] :is(button.pri, .pri):not(:disabled) { position: relative; overflow: hidden; isolation: isolate; }
+@keyframes fi-diag { 0%, 70% { transform: translate(-60%, 60%); } 100% { transform: translate(60%, -60%); } }
+html.mo[data-look="fianchetto"] :is(button.pri, .pri):not(:disabled)::after { content: ""; position: absolute; inset: -60%; z-index: -1; pointer-events: none; background: linear-gradient(to top right, transparent 45%, color-mix(in srgb, var(--fi-gs) 55%, transparent) 50%, transparent 55%); animation: fi-diag 6s ease-in-out infinite; }
+@keyframes fi-shim { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+html.mo[data-look="fianchetto"] #w1-bar::after { animation: fi-shim 4s ease-in-out infinite; }
+
+/* cream balance (Leif, Nov 9): on cream, every light pill gets a dark edge and every light graphic a grey border */
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) :is(.ib, .chip, select, input[type="text"], input[type="number"], input[type="search"], textarea):not(.on, .pri) { border: 1px solid var(--fi-ce); box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--fi-k) 26%, transparent); }
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) .chip { background: var(--panel2); color: var(--text); }
+/* a selected button on cream is charcoal: its label is cream (it had the page colour, charcoal on charcoal); inside a charcoal card on cream it is the other way round again */
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) .ib.on { color: var(--fi-c); }
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) .card .ib.on { color: var(--bg); }
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) :is(.chip, .ib):not(.on, .pri):hover { background: var(--fi-k); color: var(--fi-c); border-color: var(--fi-k); }
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) :is(canvas, svg[width="100%"], i[style*="aspect-ratio:1"], .bs-week > span) { border: 1px solid var(--fi-ce); }
+html[data-look="fianchetto"] :is(.acmsg, .hmc) :is(.acmsg, #cclog > div) { border: 1px solid var(--fi-ce) !important; box-shadow: none !important; }
+/* library (Leif, Nov 9): covers as cloth-bound books in the logo's charcoal, tan and brown, a spine band and a thin gold frame; the title colour comes from the book's name */
+html[data-look="fianchetto"] #p-library .cv { background: linear-gradient(to right, rgba(0, 0, 0, .3) 0 9px, color-mix(in srgb, var(--fi-g2) 50%, transparent) 9px 10px, transparent 10px), var(--cvb, hsl(calc(22 + var(--bkh, 0) * .04), calc(10% + var(--bkh, 0) * .08%), calc(16% + var(--bkh, 0) * .04%))) !important; color: var(--fi-c); }
+html[data-look="fianchetto"] #p-library .cv:not(:has(img))::after { content: ""; position: absolute; inset: 7px 7px 7px 17px; border: 1px solid color-mix(in srgb, var(--fi-g2) 40%, transparent); border-radius: 3px; pointer-events: none; }
+html[data-look="fianchetto"] #p-library .cv .cvp { color: var(--fi-gk); }
+html[data-look="fianchetto"] #p-library .bk { border-color: var(--fi-kb); }
+html[data-look="fianchetto"] #p-library .bk:hover { border-color: var(--fi-g); }
+html[data-look="fianchetto"] #p-library .st { color: var(--fi-gl); }
+/* on cream the status colours go dark too (they were the bright dark-page ones: gold, green and red text at 1.5:1) */
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) { --acc2: var(--fi-ga2); --ok: var(--fi-oka); --warn: var(--fi-warna); --bad: var(--fi-bada); }
+html[data-look="fianchetto"] :is(.acmsg, .hmc, .stc-tile) .card { --panel: var(--fi-k); --panel2: var(--fi-k2); --text: var(--fi-c); --mute: var(--fi-km); --line: var(--fi-kl); --acc: var(--fi-g); --acc2: var(--fi-g2); --ok: var(--fi-ok); --warn: var(--fi-warn); --bad: var(--fi-bad); }
+/* Another colour theme (Leif, Nov 10: "all the colours should change to their theme counterpart at the same colour ratios"): every colour above is a token, and in another theme each token is the same mix
+   of that theme's colours (the block at the top, from tools/look-tokens.js). Here only what a token cannot reach: the drawn title mark (a picture with its own gold) and the book covers. */
+html[data-look="fianchetto"]:not([data-theme="fianchetto"]) #w1-bar::after { background: linear-gradient(to right, var(--fi-gd), var(--fi-g) 50%, transparent); clip-path: polygon(0 100%, 8px 0, 100% 0, calc(100% - 8px) 100%); }
+html[data-look="fianchetto"]:not([data-theme="fianchetto"]) #p-library .cv { --cvb: color-mix(in srgb, var(--fi-cv1) calc(var(--bkh, 0) / 3.6 * 1%), var(--fi-cv0)); }
+
+/* theme pass, every page (Leif, Nov 18: designs and patterns on every page): a short gold line under each card title; never on the main card, boards or buttons. Tokens only. */
+html[data-look="fianchetto"] :is(.card, .hmc, .stc-tile) > :is(h2, h3):first-child { padding-bottom: 5px; background: linear-gradient(to right, var(--fi-g), transparent) 0 100% / 40px 2px no-repeat; }

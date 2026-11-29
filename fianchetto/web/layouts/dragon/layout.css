@@ -1,0 +1,152 @@
+/* Dragon layout: Webtheme 1 structure (copied), styled after the dragon logo: plum does most of the work, light lilac marks where you are and the one main card, peach only on the main button (docs/DESIGN.md 60-30-10). */
+/* look-tokens:start (written by tools/look-tokens.js from its table: change the table, not these lines) */
+html[data-look="dragon"] { --dr-k: #17111d; --dr-kc: #2a2034; --dr-ct: #f3e9ff; --dr-on: #1d1020; --dr-a: #ffb38a; --dr-e: #ff6a3d; --dr-eb: #b8442a; --dr-f: #ff8a5c; --dr-f2: #ff9466; --dr-h: #ffe7cf; --dr-hf: #ffe7cf; --dr-h2: #ffc9a3; --dr-ht: #ffc9a3; --dr-ft: #ff9466; --dr-cv0: #2b2235; --dr-cv1: #632b3d; }
+html[data-look="dragon"]:not([data-theme="dragon"]) { --dr-k: color-mix(in srgb, var(--bg) 80%, #000); --dr-kc: color-mix(in srgb, var(--panel) 59%, var(--panel2)); --dr-ct: var(--text); --dr-on: var(--onacc); --dr-a: var(--acc); --dr-e: color-mix(in srgb, var(--acc) 92%, #000); --dr-eb: color-mix(in srgb, var(--acc) 56%, #000); --dr-f: color-mix(in srgb, var(--acc) 88%, #000); --dr-f2: color-mix(in srgb, var(--acc) 91%, #000); --dr-h: color-mix(in srgb, var(--acc) 38%, #fff); --dr-hf: color-mix(in srgb, var(--acc) 28%, var(--text)); --dr-h2: color-mix(in srgb, var(--acc) 76%, #fff); --dr-ht: color-mix(in srgb, var(--acc) 73%, var(--text)); --dr-ft: var(--acc); --dr-cv0: color-mix(in srgb, var(--panel) 46%, var(--panel2)); --dr-cv1: color-mix(in srgb, var(--panel2) 83%, var(--acc)); }
+html[data-look="dragon"]:is([data-theme="plain"], [data-theme="paper"], [data-theme="frost"]) { --dr-k: var(--bg); }
+/* look-tokens:end */
+html[data-look="dragon"] body { flex-direction: row; font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); }
+html[data-look="dragon"] header, html[data-look="dragon"] #nav, html[data-look="dragon"] #actabs { display: none !important; }
+#w1-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+html[data-look="dragon"] main { flex: 1; min-height: 0; }
+
+/* side menu */
+#w1-side { width: 230px; flex: none; display: flex; flex-direction: column; background: color-mix(in srgb, var(--panel) 70%, #000); border-right: 1px solid color-mix(in srgb, var(--line) 60%, transparent); overflow-y: auto; }
+#w1-side .w1-logo { display: flex; align-items: center; gap: 10px; padding: 18px 20px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+#w1-side .w1-nav { padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+#w1-side button { background: none; border: 0; color: var(--mute); font: inherit; cursor: pointer; text-align: left; width: 100%; border-radius: 8px; }
+#w1-side .w1-g { display: flex; align-items: center; gap: 14px; padding: 11px 14px; font-weight: 700; font-size: 16px; }
+#w1-side .w1-g:hover, #w1-side .w1-i:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+#w1-side .w1-g.on { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent) !important; }
+#w1-side .w1-g.on svg { color: var(--acc); }
+#w1-side .w1-sub { display: flex; flex-direction: column; padding: 2px 0 6px 50px; }
+#w1-side .w1-i { padding: 6px 12px; font-size: 14.5px; font-weight: 600; border-radius: 6px; }
+#w1-side .w1-i.on { color: var(--acc) !important; background: none !important; }
+#w1-side .w1-foot { margin-top: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+#w1-side .w1-foot select { width: 100%; max-width: none; background: var(--panel2); border: 0; border-radius: 6px; color: var(--text); padding: 7px 8px; }
+#w1-side .w1-look { background: var(--panel2) !important; color: var(--text) !important; text-align: center !important; padding: 8px !important; font-weight: 600; }
+#w1-side .w1-look:hover { background: color-mix(in srgb, var(--panel2) 80%, var(--text)) !important; }
+
+/* top strip */
+#w1-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 24px; font-size: 14px; color: var(--mute); border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+#w1-bar b { color: var(--text); font-size: 17px; }
+#w1-bar .w1-sep { opacity: .5; }
+
+/* shared pages */
+html[data-look="dragon"] .card, html[data-look="dragon"] .acmsg { background: var(--panel); border: 0; border-radius: 10px; box-shadow: 0 2px 0 color-mix(in srgb, var(--bg) 60%, #000) !important; }
+html[data-look="dragon"] .ib, html[data-look="dragon"] select, html[data-look="dragon"] input[type="text"], html[data-look="dragon"] input[type="number"] { background: var(--panel2); border: 0; border-radius: 8px; color: var(--text); background-image: none; }
+html[data-look="dragon"] .ib { font-weight: 600; padding: 7px 13px; }
+html[data-look="dragon"] .ib:hover { background: color-mix(in srgb, var(--panel2) 78%, var(--text)); }
+html[data-look="dragon"] .ib.on { background: var(--acc); color: var(--onacc); }
+html[data-look="dragon"] button.pri { background: var(--acc); color: var(--onacc); border: 0; border-bottom: 4px solid color-mix(in srgb, var(--acc) 62%, #000); border-radius: 10px; font-weight: 800; font-size: 17px; padding: 12px 22px; background-image: none; }
+html[data-look="dragon"] button.pri:hover { filter: brightness(1.08); }
+html[data-look="dragon"] button.pri:active { border-bottom-width: 1px; transform: translateY(3px); }
+html[data-look="dragon"] h1, html[data-look="dragon"] h2, html[data-look="dragon"] h3 { font-family: inherit; letter-spacing: 0; text-transform: none; background: none; -webkit-text-fill-color: currentColor; }
+html[data-look="dragon"] .acb { border-radius: 6px !important; }
+html[data-look="dragon"] #plstage { padding: 8px 24px 24px !important; }
+
+/* balance */
+html[data-look="dragon"] #w1-side { background: var(--dr-k); }
+html[data-look="dragon"] #w1-side .w1-g.on { background: color-mix(in srgb, var(--text) 10%, transparent) !important; color: var(--text) !important; box-shadow: inset 3px 0 0 var(--acc); }
+html[data-look="dragon"] #w1-side .w1-i.on { color: var(--acc) !important; font-weight: 700; }
+/* the accent (gold / the dragon flame) only where users should look: the main button and the menu marker; other selected and hover states use the light colour */
+html[data-look="dragon"] .pri { background: var(--acc) !important; color: var(--dr-on) !important; box-shadow: none !important; }
+html[data-look="dragon"] .ib.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+html[data-look="dragon"] :is(.ib, .chip, .src, .grade button, .mode .card, .opt):hover { border-color: var(--text); }
+html[data-look="dragon"] .bar i { background: var(--text) !important; box-shadow: none; }
+html[data-look="dragon"] .ring { --c: var(--text); }
+html[data-look="dragon"] :is(input, textarea):focus { border-color: var(--text); }
+html[data-look="dragon"] :is(input[type=checkbox], input[type=range]) { accent-color: var(--text); }
+
+/* flame (Nov 8): the logo's flame as one gradient, ember -> peach -> cream core, bottom-left to top-right like the logo's diagonal; only on what users should press or where they are */
+html[data-look="dragon"] { --flame: linear-gradient(to top right, var(--dr-e), var(--dr-a) 55%, var(--dr-hf)); --ember: var(--dr-e); }
+html[data-look="dragon"] button.pri, html[data-look="dragon"] .pri { background: var(--flame) !important; background-size: 140% 140% !important; background-position: 0 100% !important; border-bottom-color: var(--dr-eb) !important; transition: background-position .35s ease, filter .2s; }
+html[data-look="dragon"] button.pri:hover, html[data-look="dragon"] .pri:hover { background-position: 100% 0 !important; filter: brightness(1.04); }
+html[data-look="dragon"] #w1-side .w1-g.on { background: color-mix(in srgb, var(--text) 10%, transparent) !important; box-shadow: none; }
+html[data-look="dragon"] #w1-side .w1-g.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--flame); pointer-events: none; }   /* the marker is its own layer, so the label never sits on the flame stops (contrast scan) */
+html[data-look="dragon"] #w1-side .w1-g.on svg { color: var(--dr-f); }
+html[data-look="dragon"] .ib.on { box-shadow: inset 0 -3px 0 var(--ember); }
+html[data-look="dragon"] .bar i { background: var(--flame) !important; }
+
+/* patterns, faint: the logo's checkerboard in the side menu, fading out downwards */
+html[data-look="dragon"] #w1-side { background: linear-gradient(to bottom, color-mix(in srgb, var(--dr-k) 55%, transparent), var(--dr-k) 55%), conic-gradient(var(--dr-kc) 25%, transparent 0 50%, var(--dr-kc) 0 75%, transparent 0) 0 0 / 32px 32px, var(--dr-k); }
+/* the logo's ripple flame as the line under the page title */
+html[data-look="dragon"] #w1-bar { position: relative; border-bottom: 0; }
+html[data-look="dragon"] #w1-bar::after { content: ""; position: absolute; left: 20px; width: 240px; bottom: -2px; height: 10px; pointer-events: none; opacity: .5;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -3 45 9' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23ff6a3d'/%3E%3Cstop offset='.6' stop-color='%23ffb38a'/%3E%3Cstop offset='1' stop-color='%23ffb38a' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M-1 -1Q4 -2.4 9 -.6T18 .4T27 .8T36 1.8L43.5 2.8L36 3.6Q31 5.4 27 3.8T18 4.4T9 5.2T-1 5.8Z' fill='url(%23f)'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+@media (prefers-reduced-motion: reduce) { html[data-look="dragon"] :is(button.pri, .pri) { transition: none; } }
+/* a disabled main button is not the one to press: no flame */
+html[data-look="dragon"] :is(button.pri, .pri):disabled { background: var(--panel2) !important; color: var(--mute) !important; border-bottom-color: color-mix(in srgb, var(--panel2) 60%, #000) !important; filter: none; }
+
+/* stronger flame colour (Leif, Nov 8: "more of that colour", no more flames): warm tints in the patterns, menu icons, links, card edges and hovers */
+html[data-look="dragon"] #w1-side { background: linear-gradient(to bottom, color-mix(in srgb, var(--dr-k) 35%, transparent), var(--dr-k) 65%), conic-gradient(color-mix(in srgb, var(--dr-e) 10%, transparent) 25%, transparent 0 50%, color-mix(in srgb, var(--dr-e) 10%, transparent) 0 75%, transparent 0) 0 0 / 32px 32px, var(--dr-k); }
+html[data-look="dragon"] #w1-side .w1-g svg { color: color-mix(in srgb, var(--dr-f) 60%, var(--mute)); }
+html[data-look="dragon"] .card { border-top: 1px solid color-mix(in srgb, var(--dr-f) 30%, transparent) !important; }
+html[data-look="dragon"] a { color: var(--dr-a); }
+html[data-look="dragon"] :is(.ib, .chip, .src, .grade button, .mode .card, .opt):hover { border-color: var(--dr-f); }
+html[data-look="dragon"] :is(input, textarea, select):focus, html[data-look="dragon"] :focus-visible { outline-color: var(--dr-f); border-color: var(--dr-f); }
+html[data-look="dragon"] :is(input[type=checkbox], input[type=range]) { accent-color: var(--dr-f); }
+/* scales on the top strip, fading out to the right and downwards (Leif: "it needs to fade") */
+html[data-look="dragon"] #w1-bar::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle at 50% 0, transparent 8px, color-mix(in srgb, var(--dr-f) 16%, transparent) 9px, transparent 10px) 0 0 / 20px 10px, radial-gradient(circle at 50% 0, transparent 8px, color-mix(in srgb, var(--dr-f) 16%, transparent) 9px, transparent 10px) 10px 5px / 20px 10px;
+  -webkit-mask-image: linear-gradient(to right, #000, transparent 45%), linear-gradient(#000, transparent); mask-image: linear-gradient(to right, #000, transparent 45%), linear-gradient(#000, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+html[data-look="dragon"] #w1-bar > * { position: relative; z-index: 1; }
+
+/* unlock sweep and right-answer spark (Nov 8); JS skips both under reduced motion */
+.dr-sweep { position: fixed; inset: 0; z-index: 9999; pointer-events: none; overflow: hidden; }
+.dr-sweep::before { content: ""; position: absolute; left: -30%; top: -30%; width: 160%; height: 160%; background: linear-gradient(to top right, transparent 49.4%, color-mix(in srgb, var(--dr-e) 90%, transparent) 49.8%, var(--dr-h) 50%, color-mix(in srgb, var(--dr-a) 90%, transparent) 50.2%, transparent 50.6%); filter: drop-shadow(0 0 10px var(--dr-e)) drop-shadow(0 0 24px color-mix(in srgb, var(--dr-e) 70%, transparent)); animation: dr-sweep 1.2s ease-in-out forwards; }
+@keyframes dr-sweep { from { transform: translate(-60%, 60%); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { transform: translate(60%, -60%); opacity: 0; } }
+.dr-spark { position: fixed; z-index: 50; pointer-events: none; overflow: hidden; border-radius: 6px; }
+.dr-spark::before { content: ""; position: absolute; left: -50%; top: -50%; width: 200%; height: 200%; background: linear-gradient(to top right, transparent 46%, color-mix(in srgb, var(--dr-e) 55%, transparent) 49%, color-mix(in srgb, var(--dr-h) 70%, transparent) 50%, color-mix(in srgb, var(--dr-e) 55%, transparent) 51%, transparent 54%); animation: dr-spark .6s ease-out forwards; }
+@keyframes dr-spark { from { transform: translate(-35%, 35%); opacity: 1; } to { transform: translate(35%, -35%); opacity: 0; } }
+
+/* fire, toned down (Leif, Nov 9: "reduce the fire influence", "only use fire where we want maximum user attention"): fire = the main button, the recommended journey choice and the army piece being filled.
+   Everything else gets ember: one faint glowing line on card bottoms (no dots, Leif Nov 9); a flame drawn in thin lines fills the dead space at the bottom of the side menu. Movement only under html.mo (web/js/motion.js). */
+html[data-look="dragon"] :is(.card, .hmc, .stc-tile) { background-image: linear-gradient(to right, transparent, color-mix(in srgb, var(--dr-e) 40%, transparent) 30%, color-mix(in srgb, var(--dr-a) 30%, transparent) 70%, transparent); background-repeat: no-repeat; background-position: 0 100%; background-size: 100% 1px; }
+html[data-look="dragon"] :is(.hmc, .stc-tile) { --jpg: var(--dr-f); }
+html[data-look="dragon"] .ja { --jpg: var(--dr-f); --ja-melt: sepia(1) saturate(6) hue-rotate(-35deg) brightness(1.15); --ja-c1: var(--dr-e); --ja-c2: var(--dr-f2); --ja-c3: var(--dr-h2); }   /* the army fills with the logo's fire: ember, peach, cream core, bottom-left to top-right */
+html[data-look="dragon"] { --pglw: color-mix(in srgb, var(--dr-e) 95%, transparent); }   /* Gilded and Legendary pieces glow ember */
+html[data-look="dragon"] #w1-side { background: var(--dragon-art, url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20120%20160%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%27.7%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff6a3d%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ffb38a%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffe7cf%27%20stop-opacity%3D%27.2%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20stroke%3D%27url(%23g)%27%20opacity%3D%27.34%27%3E%3Cpath%20stroke-width%3D%271.3%27%20d%3D%27M60%20156C28%20148%2014%20120%2022%2092C27%2074%2040%2066%2040%2050C50%2060%2052%2072%2050%2082C58%2070%2062%2052%2056%2030C52%2016%2058%208%2064%204C66%2022%2080%2034%2090%2050C102%2070%20104%2096%2098%20116C92%20140%2078%20152%2060%20156Z%27%2F%3E%3Cpath%20stroke-width%3D%271%27%20d%3D%27M60%20146C42%20140%2036%20122%2042%20106C46%2096%2054%2092%2056%2082C62%2092%2062%20100%2060%20108C68%20100%2072%2088%2070%2074C80%2086%2086%20102%2082%20118C78%20134%2070%20142%2060%20146Z%27%2F%3E%3Cpath%20stroke-width%3D%27.8%27%20d%3D%27M60%20136C52%20130%2052%20120%2058%20112C60%20120%2064%20122%2066%20118C68%20126%2066%20132%2060%20136Z%27%2F%3E%3Cpath%20stroke-width%3D%27.8%27%20d%3D%27M30%2070C26%2060%2030%2052%2036%2046M92%2040C96%2032%2094%2024%2088%2018M100%2084C106%2076%20106%2068%20102%2062M18%20112C12%20104%2012%2096%2016%2090%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")) 50% calc(100% - 64px) / 120px auto no-repeat, linear-gradient(to bottom, color-mix(in srgb, var(--dr-k) 35%, transparent), var(--dr-k) 65%), conic-gradient(color-mix(in srgb, var(--dr-e) 10%, transparent) 25%, transparent 0 50%, color-mix(in srgb, var(--dr-e) 10%, transparent) 0 75%, transparent 0) 0 0 / 32px 32px, var(--dr-k); }
+/* the main button: a slow heat shimmer moves through it (behind the label) */
+html[data-look="dragon"] :is(button.pri, .pri):not(:disabled) { position: relative; overflow: hidden; isolation: isolate; }
+@keyframes dr-heat { from { transform: translate(-25%, 25%); } to { transform: translate(35%, -20%); } }
+html.mo[data-look="dragon"] :is(button.pri, .pri):not(:disabled)::after { content: ""; position: absolute; inset: -20%; z-index: -1; pointer-events: none; background: radial-gradient(45% 60% at 30% 80%, color-mix(in srgb, var(--dr-h) 55%, transparent), transparent 70%); animation: dr-heat 3.2s ease-in-out infinite alternate; }
+/* the journey choices: embers rise from all three (Leif, Nov 9), strongest from the recommended one, which also has the logo's flame as one line along its bottom edge, its bright core sliding slowly */
+@keyframes dr-run { from { background-position: 100% 100%; } to { background-position: 0 100%; } }
+@keyframes dr-ember { 0% { transform: translateY(6px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-75%); opacity: 0; } }
+html[data-look="dragon"] .stc-ch { position: relative; overflow: hidden; }
+html[data-look="dragon"] .stc-ch.rec { background-image: linear-gradient(to right, var(--dr-e), var(--dr-a) 40%, var(--dr-h) 50%, var(--dr-a) 60%, var(--dr-e)); background-size: 300% 2px; background-position: 0 100%; background-repeat: no-repeat; }
+html.mo[data-look="dragon"] .stc-ch.rec { animation: stc-glow 2.4s ease-in-out infinite, dr-run 3.5s ease-in-out infinite alternate; }   /* keeps the journey glow (staircase-ui.js) */
+html.mo[data-look="dragon"] .stc-ch::before, html.mo[data-look="dragon"] #w1-side .w1-g.on::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 14% 100%, var(--dr-a) 0 1.6px, transparent 2.2px), radial-gradient(circle at 41% 96%, var(--dr-e) 0 1.3px, transparent 1.9px), radial-gradient(circle at 67% 100%, var(--dr-h) 0 1.4px, transparent 2px), radial-gradient(circle at 88% 98%, var(--dr-f) 0 1.2px, transparent 1.8px); animation: dr-ember 3.4s linear infinite; filter: opacity(.55); }   /* filter, since the keyframes own opacity */
+html.mo[data-look="dragon"] .stc-ch.rec::before { animation-duration: 2.6s; filter: none; }
+html.mo[data-look="dragon"] .stc-ch:nth-child(3)::before { animation-delay: -1.2s; }   /* the side choices do not rise in step */
+html.mo[data-look="dragon"] #w1-side .w1-g.on::after { filter: opacity(.8); }
+html[data-look="dragon"] #w1-side .w1-g.on { position: relative; overflow: hidden; }
+/* Home and Play stand out like in the Fianchetto look: lit text and an ember-to-cream line under them while their page is not open */
+html[data-look="dragon"] #w1-side .w1-g:not(.on):is([data-g="home"], [data-g="play"]) { position: relative; color: var(--text) !important; }
+html[data-look="dragon"] #w1-side .w1-g:not(.on):is([data-g="home"], [data-g="play"])::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--dr-e), var(--dr-a) 50%, transparent); pointer-events: none; }
+/* the streak's flame and the army's next piece flicker like embers */
+@keyframes dr-flick { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.08, .95) rotate(-3deg); } 60% { transform: scale(.96, 1.06) rotate(2deg); } }
+html.mo[data-look="dragon"] .bs-flame > span:first-child { display: inline-block; transform-origin: 50% 90%; animation: dr-flick 1.7s ease-in-out infinite; }
+@keyframes dr-glow { 0%, 100% { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--dr-e) 50%, transparent)); opacity: .7; } 50% { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--dr-f) 95%, transparent)); opacity: 1; } }
+html.mo[data-look="dragon"] .ja-next { animation: dr-glow 1.5s ease-in-out infinite; }
+
+/* library (Leif, Nov 9): covers in the logo's plum and wine with a spine band and a thin ember frame */
+html[data-look="dragon"] #p-library .cv { background: linear-gradient(to right, rgba(0, 0, 0, .32) 0 9px, color-mix(in srgb, var(--dr-f2) 50%, transparent) 9px 10px, transparent 10px), var(--cvb, hsl(calc(268 + var(--bkh, 0) * .2), calc(22% + var(--bkh, 0) * .05%), calc(17% + var(--bkh, 0) * .03%))) !important; color: var(--dr-ct); }
+html[data-look="dragon"] #p-library .cv:not(:has(img))::after { content: ""; position: absolute; inset: 7px 7px 7px 17px; border: 1px solid color-mix(in srgb, var(--dr-f2) 40%, transparent); border-radius: 3px; pointer-events: none; }
+html[data-look="dragon"] #p-library .cv .cvp { color: var(--dr-ft); }
+html[data-look="dragon"] #p-library .bk:hover { border-color: var(--dr-e); }
+html[data-look="dragon"] #p-library .st { color: var(--dr-ht); }
+/* Another colour theme (Leif, Nov 10: "all the colours should change to their theme counterpart at the same colour ratios"): every colour above is a token, and in another theme each token is the same mix
+   of that theme's colours (the block at the top, from tools/look-tokens.js). Here only what a token cannot reach: the two drawn flames are pictures with their own colours, so in another theme
+   the same drawing is a mask over that theme's flame; and the book covers. */
+html[data-look="dragon"]:not([data-theme="dragon"]) #w1-bar::after { background: linear-gradient(to right, var(--dr-e), var(--dr-a) 60%, transparent); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -3 45 9' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23ff6a3d'/%3E%3Cstop offset='.6' stop-color='%23ffb38a'/%3E%3Cstop offset='1' stop-color='%23ffb38a' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M-1 -1Q4 -2.4 9 -.6T18 .4T27 .8T36 1.8L43.5 2.8L36 3.6Q31 5.4 27 3.8T18 4.4T9 5.2T-1 5.8Z' fill='url(%23f)'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -3 45 9' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='f' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23ff6a3d'/%3E%3Cstop offset='.6' stop-color='%23ffb38a'/%3E%3Cstop offset='1' stop-color='%23ffb38a' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M-1 -1Q4 -2.4 9 -.6T18 .4T27 .8T36 1.8L43.5 2.8L36 3.6Q31 5.4 27 3.8T18 4.4T9 5.2T-1 5.8Z' fill='url(%23f)'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+/* the flame at the bottom of the side menu: out of the background (--dragon-art), drawn behind the menu's foot instead; the foot is hidden where the picture was (phone bar) */
+html[data-look="dragon"]:not([data-theme="dragon"]) { --dragon-art: linear-gradient(transparent, transparent); }
+html[data-look="dragon"]:not([data-theme="dragon"]) #w1-side { isolation: isolate; }
+html[data-look="dragon"]:not([data-theme="dragon"]) #w1-side .w1-foot { position: relative; }
+html[data-look="dragon"]:not([data-theme="dragon"]) #w1-side .w1-foot::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: 64px; width: min(120px, 74%); aspect-ratio: 3 / 4; transform: translateX(-50%); pointer-events: none; background: linear-gradient(to top right, var(--dr-e), var(--dr-a) 55%, var(--dr-h)); -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20120%20160%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%27.7%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff6a3d%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ffb38a%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffe7cf%27%20stop-opacity%3D%27.2%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20stroke%3D%27url(%23g)%27%20opacity%3D%27.34%27%3E%3Cpath%20stroke-width%3D%271.3%27%20d%3D%27M60%20156C28%20148%2014%20120%2022%2092C27%2074%2040%2066%2040%2050C50%2060%2052%2072%2050%2082C58%2070%2062%2052%2056%2030C52%2016%2058%208%2064%204C66%2022%2080%2034%2090%2050C102%2070%20104%2096%2098%20116C92%20140%2078%20152%2060%20156Z%27%2F%3E%3Cpath%20stroke-width%3D%271%27%20d%3D%27M60%20146C42%20140%2036%20122%2042%20106C46%2096%2054%2092%2056%2082C62%2092%2062%20100%2060%20108C68%20100%2072%2088%2070%2074C80%2086%2086%20102%2082%20118C78%20134%2070%20142%2060%20146Z%27%2F%3E%3Cpath%20stroke-width%3D%27.8%27%20d%3D%27M60%20136C52%20130%2052%20120%2058%20112C60%20120%2064%20122%2066%20118C68%20126%2066%20132%2060%20136Z%27%2F%3E%3Cpath%20stroke-width%3D%27.8%27%20d%3D%27M30%2070C26%2060%2030%2052%2036%2046M92%2040C96%2032%2094%2024%2088%2018M100%2084C106%2076%20106%2068%20102%2062M18%20112C12%20104%2012%2096%2016%2090%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20120%20160%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20y1%3D%271%27%20x2%3D%27.7%27%20y2%3D%270%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23ff6a3d%27%2F%3E%3Cstop%20offset%3D%27.55%27%20stop-color%3D%27%23ffb38a%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23ffe7cf%27%20stop-opacity%3D%27.2%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20stroke%3D%27url(%23g)%27%20opacity%3D%27.34%27%3E%3Cpath%20stroke-width%3D%271.3%27%20d%3D%27M60%20156C28%20148%2014%20120%2022%2092C27%2074%2040%2066%2040%2050C50%2060%2052%2072%2050%2082C58%2070%2062%2052%2056%2030C52%2016%2058%208%2064%204C66%2022%2080%2034%2090%2050C102%2070%20104%2096%2098%20116C92%20140%2078%20152%2060%20156Z%27%2F%3E%3Cpath%20stroke-width%3D%271%27%20d%3D%27M60%20146C42%20140%2036%20122%2042%20106C46%2096%2054%2092%2056%2082C62%2092%2062%20100%2060%20108C68%20100%2072%2088%2070%2074C80%2086%2086%20102%2082%20118C78%20134%2070%20142%2060%20146Z%27%2F%3E%3Cpath%20stroke-width%3D%27.8%27%20d%3D%27M60%20136C52%20130%2052%20120%2058%20112C60%20120%2064%20122%2066%20118C68%20126%2066%20132%2060%20136Z%27%2F%3E%3Cpath%20stroke-width%3D%27.8%27%20d%3D%27M30%2070C26%2060%2030%2052%2036%2046M92%2040C96%2032%2094%2024%2088%2018M100%2084C106%2076%20106%2068%20102%2062M18%20112C12%20104%2012%2096%2016%2090%27%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 0 0 / 100% 100% no-repeat; }
+html[data-look="dragon"]:not([data-theme="dragon"]) #p-library .cv { --cvb: color-mix(in srgb, var(--dr-cv1) calc(var(--bkh, 0) / 3.6 * 1%), var(--dr-cv0)); }
+
+/* theme pass, every page (Leif, Nov 18: designs and linework on every page, not overdone, attention stays on the board and the main button): a short ember line under each card title and a faint inner frame line on cards; never on the main card, boards or buttons. Tokens only. */
+html[data-look="dragon"] :is(.card, .hmc, .stc-tile) > :is(h2, h3):first-child { padding-bottom: 5px; background: linear-gradient(to right, var(--dr-e), transparent) 0 100% / 40px 2px no-repeat; }
+html[data-look="dragon"] :where(.card):not(.hmc .card):not(:has(canvas)) { outline: 1px solid color-mix(in srgb, var(--dr-f) 14%, transparent); outline-offset: -4px; }

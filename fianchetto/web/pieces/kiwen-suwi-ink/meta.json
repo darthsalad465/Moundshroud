@@ -1,0 +1,21 @@
+{
+  "id": "kiwen-suwi-ink",
+  "name": "Kiwen-suwi Ink",
+  "family": "kiwen-suwi",
+  "style": "ink",
+  "kind": "restyle",
+  "author": "neverRare",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/neverRare",
+  "taken": "2026-11-09",
+  "changes": "restyled by tools/make-piece-sets.js (ink)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "kiwen-suwi",
+  "tags": [
+    "fun",
+    "minimal",
+    "colour"
+  ]
+}

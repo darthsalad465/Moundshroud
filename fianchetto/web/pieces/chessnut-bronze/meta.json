@@ -1,0 +1,21 @@
+{
+  "id": "chessnut-bronze",
+  "name": "Chessnut Bronze",
+  "family": "chessnut",
+  "style": "bronze",
+  "kind": "restyle",
+  "author": "Alexis Luengas",
+  "licence": "Apache-2.0",
+  "licenceUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+  "source": "https://github.com/LexLuengas/chessnut-pieces",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (bronze)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "chessnut",
+  "tags": [
+    "modern",
+    "ornate",
+    "colour"
+  ]
+}

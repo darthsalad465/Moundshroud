@@ -1,0 +1,22 @@
+{
+  "id": "celtic-shadow",
+  "name": "Celtic Shadow",
+  "family": "celtic",
+  "style": "shadow",
+  "kind": "restyle",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (shadow)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "celtic",
+  "tags": [
+    "ornate",
+    "modern",
+    "minimal",
+    "colour"
+  ]
+}

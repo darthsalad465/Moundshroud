@@ -1,0 +1,94 @@
+{
+ "meta": {
+  "source": "web/data/puzzles.json (Lichess puzzle database, CC0)",
+  "seed": 20261030,
+  "count": 20,
+  "pieces": [
+   12,
+   25
+  ],
+  "note": "Fixed set: do not regenerate, results are compared over time."
+ },
+ "items": [
+  {
+   "id": "rQZaf",
+   "fen": "r4rk1/p4p1p/1qp3p1/3p4/2p2P2/3PRP2/PPP2Q1P/RN4K1 b - - 0 17"
+  },
+  {
+   "id": "JsnEi",
+   "fen": "4Rb1r/1kp3pp/2p2P2/3b4/1p6/1PNB3P/1BP3P1/2K5 b - - 0 28"
+  },
+  {
+   "id": "vBvfv",
+   "fen": "4r3/6R1/N2n1kb1/1P1P1p2/8/5p2/4BK2/6R1 b - - 0 50"
+  },
+  {
+   "id": "I9rvG",
+   "fen": "6k1/r1q2p1p/3p2pP/1p1Pp3/4NP2/1P4P1/1Q2P1K1/8 w - - 3 31"
+  },
+  {
+   "id": "sGaLv",
+   "fen": "8/4kp2/1b5p/1P4p1/3p4/5PP1/4KB1P/8 b - - 1 40"
+  },
+  {
+   "id": "Tmr7C",
+   "fen": "r3Q3/1p3pkp/pq3p2/2R5/8/P4P1b/7P/2R3K1 w - - 1 27"
+  },
+  {
+   "id": "hJK1r",
+   "fen": "r1b1r1k1/pp5p/2p5/4np1p/8/2N1PP2/PPPQB1q1/R1K5 w - - 0 20"
+  },
+  {
+   "id": "HsC3j",
+   "fen": "1r4k1/6p1/5rPp/pR6/5q2/1NQ5/1KP2P1P/4R3 b - - 0 33"
+  },
+  {
+   "id": "mdHoE",
+   "fen": "1r6/5Rk1/3Q1pr1/2p1p3/4P2p/1PP3Pq/P4P2/R5K1 b - - 0 25"
+  },
+  {
+   "id": "HapPZ",
+   "fen": "3k4/7R/1nBp1p2/3Pp3/4P3/5r2/1r1p4/R5K1 w - - 0 36"
+  },
+  {
+   "id": "2zpOS",
+   "fen": "8/5ppk/7p/8/2P1r3/2RQ2PP/4qP1K/8 b - - 12 55"
+  },
+  {
+   "id": "Y1Let",
+   "fen": "4r1k1/pp4pp/8/1Q1p1p2/3b1q2/8/PP1R2PP/4NK2 w - - 0 30"
+  },
+  {
+   "id": "ytlwo",
+   "fen": "r1b1nrk1/p1q2ppp/1pp5/3BP3/3P4/4P3/PPQN1P1P/R3K2R b KQ - 0 14"
+  },
+  {
+   "id": "haHB4",
+   "fen": "6b1/r5pk/ppQR4/4q2p/7b/2P5/PP6/K5R1 w - - 0 43"
+  },
+  {
+   "id": "n5Tbq",
+   "fen": "r4r2/6k1/p1p5/7Q/7P/P3P3/1qP2P2/3K3R w - - 0 31"
+  },
+  {
+   "id": "kj0ct",
+   "fen": "5rr1/ppp1k3/7p/4p3/2N1n3/1BP2P2/PP5K/R1B1R3 b - - 2 20"
+  },
+  {
+   "id": "M7Kex",
+   "fen": "2R5/4kp2/4pp2/3p4/3q1P1Q/7P/PPR3PK/3r4 b - - 8 39"
+  },
+  {
+   "id": "NJbJP",
+   "fen": "2N2r1k/R2n2pp/2p2q2/2P5/2Q5/2B5/1P4PP/6K1 b - - 0 28"
+  },
+  {
+   "id": "WbunK",
+   "fen": "r5k1/p4pp1/2pb1Q1p/2pp4/8/2NP3P/PPP2PP1/4rRK1 b - - 0 17"
+  },
+  {
+   "id": "RbW99",
+   "fen": "2R5/2Q1q2k/pp2r1pp/8/1P6/P7/5PPP/4rRK1 b - - 4 32"
+  }
+ ]
+}

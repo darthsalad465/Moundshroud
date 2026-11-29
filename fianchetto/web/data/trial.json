@@ -1,0 +1,1243 @@
+{
+ "meta": {
+  "seed": 20261031,
+  "built": "tools/build-trial.js",
+  "note": "Fixed set: never regenerate, Trials are compared over time.",
+  "flashMs": 5000,
+  "plies": 4,
+  "band": [
+   1200,
+   2000
+  ]
+ },
+ "flash": [
+  {
+   "id": "rQZaf",
+   "fen": "r4rk1/p4p1p/1qp3p1/3p4/2p2P2/3PRP2/PPP2Q1P/RN4K1 b - - 0 17"
+  },
+  {
+   "id": "JsnEi",
+   "fen": "4Rb1r/1kp3pp/2p2P2/3b4/1p6/1PNB3P/1BP3P1/2K5 b - - 0 28"
+  },
+  {
+   "id": "vBvfv",
+   "fen": "4r3/6R1/N2n1kb1/1P1P1p2/8/5p2/4BK2/6R1 b - - 0 50"
+  },
+  {
+   "id": "I9rvG",
+   "fen": "6k1/r1q2p1p/3p2pP/1p1Pp3/4NP2/1P4P1/1Q2P1K1/8 w - - 3 31"
+  },
+  {
+   "id": "sGaLv",
+   "fen": "8/4kp2/1b5p/1P4p1/3p4/5PP1/4KB1P/8 b - - 1 40"
+  },
+  {
+   "id": "Tmr7C",
+   "fen": "r3Q3/1p3pkp/pq3p2/2R5/8/P4P1b/7P/2R3K1 w - - 1 27"
+  },
+  {
+   "id": "hJK1r",
+   "fen": "r1b1r1k1/pp5p/2p5/4np1p/8/2N1PP2/PPPQB1q1/R1K5 w - - 0 20"
+  },
+  {
+   "id": "HsC3j",
+   "fen": "1r4k1/6p1/5rPp/pR6/5q2/1NQ5/1KP2P1P/4R3 b - - 0 33"
+  },
+  {
+   "id": "mdHoE",
+   "fen": "1r6/5Rk1/3Q1pr1/2p1p3/4P2p/1PP3Pq/P4P2/R5K1 b - - 0 25"
+  },
+  {
+   "id": "HapPZ",
+   "fen": "3k4/7R/1nBp1p2/3Pp3/4P3/5r2/1r1p4/R5K1 w - - 0 36"
+  },
+  {
+   "id": "2zpOS",
+   "fen": "8/5ppk/7p/8/2P1r3/2RQ2PP/4qP1K/8 b - - 12 55"
+  },
+  {
+   "id": "Y1Let",
+   "fen": "4r1k1/pp4pp/8/1Q1p1p2/3b1q2/8/PP1R2PP/4NK2 w - - 0 30"
+  },
+  {
+   "id": "ytlwo",
+   "fen": "r1b1nrk1/p1q2ppp/1pp5/3BP3/3P4/4P3/PPQN1P1P/R3K2R b KQ - 0 14"
+  },
+  {
+   "id": "haHB4",
+   "fen": "6b1/r5pk/ppQR4/4q2p/7b/2P5/PP6/K5R1 w - - 0 43"
+  },
+  {
+   "id": "n5Tbq",
+   "fen": "r4r2/6k1/p1p5/7Q/7P/P3P3/1qP2P2/3K3R w - - 0 31"
+  },
+  {
+   "id": "kj0ct",
+   "fen": "5rr1/ppp1k3/7p/4p3/2N1n3/1BP2P2/PP5K/R1B1R3 b - - 2 20"
+  },
+  {
+   "id": "M7Kex",
+   "fen": "2R5/4kp2/4pp2/3p4/3q1P1Q/7P/PPR3PK/3r4 b - - 8 39"
+  },
+  {
+   "id": "NJbJP",
+   "fen": "2N2r1k/R2n2pp/2p2q2/2P5/2Q5/2B5/1P4PP/6K1 b - - 0 28"
+  },
+  {
+   "id": "WbunK",
+   "fen": "r5k1/p4pp1/2pb1Q1p/2pp4/8/2NP3P/PPP2PP1/4rRK1 b - - 0 17"
+  },
+  {
+   "id": "RbW99",
+   "fen": "2R5/2Q1q2k/pp2r1pp/8/1P6/P7/5PPP/4rRK1 b - - 4 32"
+  }
+ ],
+ "tactic": [
+  {
+   "f": "2k2r2/ppp1Q3/7p/6p1/2P5/1P5P/P4qP1/4R2K w - g6 0 28",
+   "s": [
+    "e7e6"
+   ],
+   "v": [
+    "e7e6",
+    "c8b8",
+    "e6e8",
+    "f8e8",
+    "e1e8"
+   ],
+   "k": 3,
+   "l": "medium",
+   "t": "Back-rank mate",
+   "g": [
+    "Sacrifice",
+    "Mate in 3",
+    "Endgame"
+   ],
+   "x": "Qe6+",
+   "r": 1563,
+   "id": "Seftf"
+  },
+  {
+   "f": "6k1/6p1/5pNp/5P1P/1pP3P1/1r6/r7/3RK3 w - - 8 50",
+   "s": [
+    "d1d8"
+   ],
+   "v": [
+    "d1d8",
+    "g8f7",
+    "d8f8"
+   ],
+   "k": 2,
+   "l": "medium",
+   "t": "Hook mate",
+   "g": [
+    "Mate in 2",
+    "Endgame"
+   ],
+   "x": "Rd8+",
+   "r": 1529,
+   "id": "G5Ect"
+  },
+  {
+   "f": "6r1/2pk4/pp1p1Q2/3P1b2/P1Pp4/8/1P3Pr1/4RK2 b - - 1 39",
+   "s": [
+    "f5d3"
+   ],
+   "v": [
+    "f5d3",
+    "e1e2",
+    "g2g1"
+   ],
+   "k": 2,
+   "l": "medium",
+   "t": "Pin",
+   "g": [
+    "Mate in 2",
+    "Endgame"
+   ],
+   "x": "Bd3+",
+   "r": 1356,
+   "id": "hWmWo"
+  },
+  {
+   "f": "6rk/3q3p/p5PQ/2p3R1/8/2p2RKP/4r3/3q4 w - - 0 40",
+   "s": [
+    "g6g7"
+   ],
+   "v": [
+    "g6g7",
+    "d7g7",
+    "h6g7",
+    "g8g7",
+    "f3f8",
+    "g7g8",
+    "g5g8"
+   ],
+   "k": 4,
+   "l": "hard",
+   "t": "Mate in 4",
+   "g": [
+    "Advanced pawn"
+   ],
+   "x": "g7+",
+   "r": 1890,
+   "id": "2289I"
+  },
+  {
+   "f": "4R3/8/r7/5k1p/5pP1/7K/6P1/8 b - - 0 41",
+   "s": [
+    "h5g4"
+   ],
+   "v": [
+    "h5g4",
+    "h3h2",
+    "g4g3",
+    "h2g1",
+    "a6a1",
+    "e8e1",
+    "a1e1"
+   ],
+   "k": 4,
+   "l": "medium",
+   "t": "Mate in 4",
+   "g": [
+    "Endgame"
+   ],
+   "x": "hxg4+",
+   "r": 1730,
+   "id": "QbO0B"
+  },
+  {
+   "f": "8/6p1/3k3p/1p1p1p1P/1P1K4/8/5PP1/8 w - - 1 36",
+   "s": [
+    "f2f4"
+   ],
+   "v": [
+    "f2f4",
+    "d6c6",
+    "d4e5",
+    "d5d4",
+    "e5d4"
+   ],
+   "k": 3,
+   "l": "medium",
+   "t": "Zugzwang",
+   "g": [
+    "Quiet move",
+    "Endgame"
+   ],
+   "x": "f4",
+   "r": 1618,
+   "id": "ngvIP"
+  },
+  {
+   "f": "r3k1nr/ppp2ppp/2nb4/3qpb2/4N3/P1BB4/2PP1PPP/R2QK1NR w KQkq - 8 10",
+   "s": [
+    "e4d6"
+   ],
+   "v": [
+    "e4d6",
+    "c7d6",
+    "d3f5",
+    "d5g2",
+    "d1f3",
+    "g2f3",
+    "g1f3"
+   ],
+   "k": 4,
+   "l": "medium",
+   "t": "Discovered attack",
+   "g": [],
+   "x": "Nxd6+",
+   "r": 1556,
+   "id": "Hj0wC"
+  },
+  {
+   "f": "5r2/1p2k1pp/4p3/pK1p1n2/4P1Q1/1N5P/2r2PP1/3R3R b - - 0 25",
+   "s": [
+    "f5d6"
+   ],
+   "v": [
+    "f5d6",
+    "b5b6",
+    "c2c6",
+    "b6a5",
+    "f8a8",
+    "a5b4",
+    "c6c4"
+   ],
+   "k": 4,
+   "l": "medium",
+   "t": "Mate in 4",
+   "g": [],
+   "x": "Nd6+",
+   "r": 1709,
+   "id": "PIini"
+  },
+  {
+   "f": "3q1rk1/1p4pp/3QN3/2PbPp2/r4P2/8/pR4PP/R5K1 b - - 3 31",
+   "s": [
+    "d8d6"
+   ],
+   "v": [
+    "d8d6",
+    "e5d6",
+    "d5e6"
+   ],
+   "k": 2,
+   "l": "medium",
+   "t": "Capturing the defender",
+   "g": [],
+   "x": "Qxd6",
+   "r": 1479,
+   "id": "9zYlD"
+  },
+  {
+   "f": "rn4k1/pp2n3/2p3p1/3p2Pp/3N1r2/2NP3R/PPP5/2KR4 w - - 0 19",
+   "s": [
+    "d4e6"
+   ],
+   "v": [
+    "d4e6",
+    "f4g4",
+    "e6c7",
+    "b8a6",
+    "c7a8"
+   ],
+   "k": 3,
+   "l": "medium",
+   "t": "Trapped piece",
+   "g": [],
+   "x": "Ne6",
+   "r": 1426,
+   "id": "SkDvI"
+  },
+  {
+   "f": "7r/4qpk1/pp1p2p1/2p5/2P1PRRr/P2P1QK1/2P5/8 w - - 0 39",
+   "s": [
+    "g4h4"
+   ],
+   "v": [
+    "g4h4",
+    "h8h4",
+    "f4h4"
+   ],
+   "k": 2,
+   "l": "medium",
+   "t": "Endgame",
+   "g": [],
+   "x": "Rxh4",
+   "r": 1344,
+   "id": "s4Pg3"
+  },
+  {
+   "f": "rnb1k2r/ppp1bppp/4pn2/8/3qN3/3B3P/PPP2PP1/R1BQK1NR w KQkq - 0 7",
+   "s": [
+    "d3b5"
+   ],
+   "v": [
+    "d3b5",
+    "c8d7",
+    "d1d4"
+   ],
+   "k": 2,
+   "l": "medium",
+   "t": "Discovered attack",
+   "g": [],
+   "x": "Bb5+",
+   "r": 1427,
+   "id": "RpsFU"
+  },
+  {
+   "f": "r3k2r/pp3pp1/2n1p3/3p4/3P2n1/P1N1PRq1/1P1B2B1/2RQ2K1 b kq - 3 17",
+   "s": [
+    "h8h1"
+   ],
+   "v": [
+    "h8h1",
+    "g1h1",
+    "g3h2"
+   ],
+   "k": 2,
+   "l": "medium",
+   "t": "Attraction",
+   "g": [
+    "Pin",
+    "Sacrifice",
+    "Mate in 2"
+   ],
+   "x": "Rh1+",
+   "r": 1694,
+   "id": "wGkkC"
+  },
+  {
+   "f": "3r2k1/p4p2/1p2pPp1/6Q1/2Pb1P2/P6R/1q1r2PP/5R1K w - - 4 30",
+   "s": [
+    "h3h8"
+   ],
+   "v": [
+    "h3h8",
+    "g8h8",
+    "g5h6",
+    "h8g8",
+    "h6g7"
+   ],
+   "k": 3,
+   "l": "medium",
+   "t": "Attraction",
+   "g": [
+    "Sacrifice",
+    "Mate in 3"
+   ],
+   "x": "Rh8+",
+   "r": 1455,
+   "id": "x2uv1"
+  },
+  {
+   "f": "r4rk1/ppp1qpp1/6Np/6n1/2BQ4/3P3b/PPP2PPP/R3R1K1 b - - 12 16",
+   "s": [
+    "g5f3"
+   ],
+   "v": [
+    "g5f3",
+    "g2f3",
+    "e7g5",
+    "d4g4",
+    "h3g4"
+   ],
+   "k": 3,
+   "l": "medium",
+   "t": "Clearance",
+   "g": [
+    "Fork",
+    "Sacrifice"
+   ],
+   "x": "Nf3+",
+   "r": 1243,
+   "id": "7SkXB"
+  }
+ ],
+ "vis": [
+  {
+   "fen": "r6r/pp1b1pk1/4p1pp/q2nP3/3NQP2/2pR4/P1P2BPP/R5K1 b - - 8 20",
+   "sans": [
+    "Rac8",
+    "Rg3",
+    "Kh7",
+    "h4"
+   ],
+   "endFen": "2r4r/pp1b1p1k/4p1pp/q2nP3/3NQP1P/2p3R1/P1P2BP1/R5K1 b - h3 0 22",
+   "real": true,
+   "ply0": 39,
+   "src": "Capa game 6: Chajes v Capablanca, Rice Memorial 1916",
+   "who": "O. Chajes (White) v J. R. Capablanca",
+   "level": 5,
+   "seed": 2018313711,
+   "plies": 4,
+   "side0": -1,
+   "num0": 20,
+   "changed": [
+    0,
+    2,
+    14,
+    15,
+    39,
+    43,
+    46,
+    55
+   ],
+   "mode": "questions",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 43,
+     "text": "After all the moves above, what is on <b>d3</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "0",
+     "why": "d3 holds nothing."
+    },
+    {
+     "t": "file",
+     "file": 3,
+     "text": "Is the <b>d-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "yes",
+     "why": "The d-file is open."
+    },
+    {
+     "t": "attack",
+     "sq": 22,
+     "side": -1,
+     "text": "How many <b>black</b> pieces attack <b>g6</b>? Count every black piece that could capture on g6 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "2",
+     "why": "g6 is attacked by 2 black pieces."
+    }
+   ]
+  },
+  {
+   "fen": "b1n1r3/r4kp1/p1ppNp1p/1p3P2/1P2P1P1/P1NR4/2P2K1P/3R4 b - - 1 24",
+   "sans": [
+    "a5",
+    "h4",
+    "axb4",
+    "axb4"
+   ],
+   "endFen": "b1n1r3/r4kp1/2ppNp1p/1p3P2/1P2P1PP/2NR4/2P2K2/3R4 b - - 0 26",
+   "real": true,
+   "ply0": 47,
+   "src": "Capa game 5: Lasker v Capablanca, St. Petersburg 1914",
+   "who": "Dr. E. Lasker (White) v J. R. Capablanca",
+   "level": 5,
+   "seed": 947178697,
+   "plies": 4,
+   "side0": -1,
+   "num0": 24,
+   "changed": [
+    16,
+    39,
+    40,
+    55
+   ],
+   "mode": "rebuild",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 40,
+     "text": "After all the moves above, what is on <b>a3</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "0",
+     "why": "a3 holds nothing."
+    },
+    {
+     "t": "file",
+     "file": 1,
+     "text": "Is the <b>b-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "no",
+     "why": "The b-file is closed, it has a pawn."
+    },
+    {
+     "t": "attack",
+     "sq": 43,
+     "side": 1,
+     "text": "How many <b>white</b> pieces attack <b>d3</b>? Count every white piece that could capture on d3 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "2",
+     "why": "d3 is attacked by 2 white pieces."
+    }
+   ]
+  },
+  {
+   "fen": "8/R4ppk/1p4q1/2ppr3/7P/6P1/PP3P2/3Q2K1 w - c6 0 33",
+   "sans": [
+    "Rd7",
+    "Qe6",
+    "Qd3+",
+    "g6"
+   ],
+   "endFen": "8/3R1p1k/1p2q1p1/2ppr3/7P/3Q2P1/PP3P2/6K1 w - - 0 35",
+   "real": true,
+   "ply0": 64,
+   "src": "Capablanca v Alekhine, game 1 (1927)",
+   "who": "Capablanca (White) v Alekhine (Black)",
+   "level": 5,
+   "seed": 1420153343,
+   "plies": 4,
+   "side0": 1,
+   "num0": 33,
+   "changed": [
+    8,
+    11,
+    14,
+    20,
+    22,
+    43,
+    59
+   ],
+   "mode": "rebuild",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 20,
+     "text": "After all the moves above, what is on <b>e6</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "-5",
+     "why": "e6 holds a black queen."
+    },
+    {
+     "t": "file",
+     "file": 0,
+     "text": "Is the <b>a-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "no",
+     "why": "The a-file is closed, it has a pawn."
+    },
+    {
+     "t": "attack",
+     "sq": 44,
+     "side": -1,
+     "text": "How many <b>black</b> pieces attack <b>e3</b>? Count every black piece that could capture on e3 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "1",
+     "why": "e3 is attacked by 1 black piece."
+    }
+   ]
+  },
+  {
+   "fen": "rn1qkb1r/pp2pppp/5n2/2p5/1PPp2b1/P3PN2/3P1PPP/RNBQKB1R w KQkq - 1 6",
+   "sans": [
+    "exd4",
+    "cxd4",
+    "h3",
+    "Bxf3"
+   ],
+   "endFen": "rn1qkb1r/pp2pppp/5n2/8/1PPp4/P4b1P/3P1PP1/RNBQKB1R w KQkq - 0 8",
+   "real": true,
+   "ply0": 10,
+   "src": "Gukesh v Ding Liren, game 11 (2024)",
+   "who": "Gukesh (White) v Ding Liren (Black)",
+   "level": 5,
+   "seed": 459157128,
+   "plies": 4,
+   "side0": 1,
+   "num0": 6,
+   "changed": [
+    26,
+    38,
+    44,
+    45,
+    47,
+    55
+   ],
+   "mode": "questions",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 44,
+     "text": "After all the moves above, what is on <b>e3</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "0",
+     "why": "e3 holds nothing."
+    },
+    {
+     "t": "file",
+     "file": 2,
+     "text": "Is the <b>c-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "no",
+     "why": "The c-file is closed, it has a pawn."
+    },
+    {
+     "t": "attack",
+     "sq": 2,
+     "side": -1,
+     "text": "How many <b>black</b> pieces attack <b>c8</b>? Count every black piece that could capture on c8 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "1",
+     "why": "c8 is attacked by 1 black piece."
+    }
+   ]
+  },
+  {
+   "fen": "1r3rk1/5ppp/1q2b3/8/8/RP3BP1/1Q3P2/3R2K1 b - - 0 27",
+   "sans": [
+    "g6",
+    "Qd4",
+    "Qb5",
+    "b4"
+   ],
+   "endFen": "1r3rk1/5p1p/4b1p1/1q6/1P1Q4/R4BP1/5P2/3R2K1 b - - 0 29",
+   "real": true,
+   "ply0": 53,
+   "src": "Ding Liren v Gukesh, game 14 (2024)",
+   "who": "Ding Liren (White) v Gukesh (Black)",
+   "level": 5,
+   "seed": 778835730,
+   "plies": 4,
+   "side0": -1,
+   "num0": 27,
+   "changed": [
+    14,
+    17,
+    22,
+    25,
+    33,
+    35,
+    41,
+    49
+   ],
+   "mode": "questions",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 17,
+     "text": "After all the moves above, what is on <b>b6</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "0",
+     "why": "b6 holds nothing."
+    },
+    {
+     "t": "file",
+     "file": 0,
+     "text": "Is the <b>a-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "yes",
+     "why": "The a-file is open."
+    },
+    {
+     "t": "attack",
+     "sq": 33,
+     "side": -1,
+     "text": "How many <b>black</b> pieces attack <b>b4</b>? Count every black piece that could capture on b4 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "1",
+     "why": "b4 is attacked by 1 black piece."
+    }
+   ]
+  },
+  {
+   "fen": "rnbq1rk1/pp3ppp/4pn2/3p4/1bPP4/2NB1N2/PP3PPP/R1BQ1RK1 b - - 0 8",
+   "sans": [
+    "dxc4",
+    "Bxc4",
+    "b6",
+    "Bg5"
+   ],
+   "endFen": "rnbq1rk1/p4ppp/1p2pn2/6B1/1bBP4/2N2N2/PP3PPP/R2Q1RK1 b - - 1 10",
+   "real": true,
+   "ply0": 15,
+   "src": "Kramnik v Kasparov, game 10 (2000)",
+   "who": "Kramnik (White) v Kasparov (Black)",
+   "level": 5,
+   "seed": 609301955,
+   "plies": 4,
+   "side0": -1,
+   "num0": 8,
+   "changed": [
+    9,
+    17,
+    27,
+    30,
+    34,
+    43,
+    58
+   ],
+   "mode": "rebuild",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 58,
+     "text": "After all the moves above, what is on <b>c1</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "0",
+     "why": "c1 holds nothing."
+    },
+    {
+     "t": "file",
+     "file": 7,
+     "text": "Is the <b>h-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "no",
+     "why": "The h-file is closed, it has a pawn."
+    },
+    {
+     "t": "attack",
+     "sq": 27,
+     "side": -1,
+     "text": "How many <b>black</b> pieces attack <b>d5</b>? Count every black piece that could capture on d5 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "3",
+     "why": "d5 is attacked by 3 black pieces."
+    }
+   ]
+  },
+  {
+   "fen": "r4rk1/ppp2p2/3b3p/2p1p1p1/4P3/3P1PBP/PPP2P2/R4RK1 b - - 0 15",
+   "sans": [
+    "f6",
+    "Kg2",
+    "a5",
+    "a4"
+   ],
+   "endFen": "r4rk1/1pp5/3b1p1p/p1p1p1p1/P3P3/3P1PBP/1PP2PK1/R4R2 b - a3 0 17",
+   "real": true,
+   "ply0": 29,
+   "src": "Capa Ex. 54: Winter v Capablanca, Hastings 1919",
+   "who": "W. Winter (White) v J. R. Capablanca",
+   "level": 5,
+   "seed": 489436093,
+   "plies": 4,
+   "side0": -1,
+   "num0": 15,
+   "changed": [
+    8,
+    13,
+    21,
+    24,
+    32,
+    48,
+    54,
+    62
+   ],
+   "mode": "rebuild",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 62,
+     "text": "After all the moves above, what is on <b>g1</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "0",
+     "why": "g1 holds nothing."
+    },
+    {
+     "t": "file",
+     "file": 3,
+     "text": "Is the <b>d-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "no",
+     "why": "The d-file is closed, it has a pawn."
+    },
+    {
+     "t": "attack",
+     "sq": 34,
+     "side": 1,
+     "text": "How many <b>white</b> pieces attack <b>c4</b>? Count every white piece that could capture on c4 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "1",
+     "why": "c4 is attacked by 1 white piece."
+    }
+   ]
+  },
+  {
+   "fen": "rnbq1rk1/pp3ppp/4pn2/2pp4/1bPP4/2NBPN2/PP3PPP/R1BQK2R w KQ c6 0 7",
+   "sans": [
+    "O-O",
+    "cxd4",
+    "exd4",
+    "dxc4"
+   ],
+   "endFen": "rnbq1rk1/pp3ppp/4pn2/8/1bpP4/2NB1N2/PP3PPP/R1BQ1RK1 w - - 0 9",
+   "real": true,
+   "ply0": 12,
+   "src": "Kramnik v Kasparov, game 10 (2000)",
+   "who": "Kramnik (White) v Kasparov (Black)",
+   "level": 5,
+   "seed": 1835879127,
+   "plies": 4,
+   "side0": 1,
+   "num0": 7,
+   "changed": [
+    26,
+    27,
+    34,
+    44,
+    60,
+    61,
+    62,
+    63
+   ],
+   "mode": "questions",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 34,
+     "text": "After all the moves above, what is on <b>c4</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "-1",
+     "why": "c4 holds a black pawn."
+    },
+    {
+     "t": "file",
+     "file": 0,
+     "text": "Is the <b>a-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "no",
+     "why": "The a-file is closed, it has a pawn."
+    },
+    {
+     "t": "attack",
+     "sq": 55,
+     "side": -1,
+     "text": "How many <b>black</b> pieces attack <b>h2</b>? Count every black piece that could capture on h2 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "0",
+     "why": "h2 is attacked by 0 black pieces."
+    }
+   ]
+  },
+  {
+   "fen": "3r4/4k3/2p1pR2/p1r3pb/4P2p/PP6/1KB3PP/5R2 w - - 5 34",
+   "sans": [
+    "R1f2",
+    "Rd4",
+    "Rh6",
+    "Bd1"
+   ],
+   "endFen": "8/4k3/2p1p2R/p1r3p1/3rP2p/PP6/1KB2RPP/3b4 w - - 9 36",
+   "real": true,
+   "ply0": 66,
+   "src": "Carlsen v Anand, game 5 (2013)",
+   "who": "Carlsen (White) v Anand (Black)",
+   "level": 5,
+   "seed": 1990146229,
+   "plies": 4,
+   "side0": 1,
+   "num0": 34,
+   "changed": [
+    3,
+    21,
+    23,
+    31,
+    35,
+    53,
+    59,
+    61
+   ],
+   "mode": "rebuild",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 21,
+     "text": "After all the moves above, what is on <b>f6</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "0",
+     "why": "f6 holds nothing."
+    },
+    {
+     "t": "file",
+     "file": 3,
+     "text": "Is the <b>d-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "yes",
+     "why": "The d-file is open."
+    },
+    {
+     "t": "attack",
+     "sq": 41,
+     "side": 1,
+     "text": "How many <b>white</b> pieces attack <b>b3</b>? Count every white piece that could capture on b3 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "2",
+     "why": "b3 is attacked by 2 white pieces."
+    }
+   ]
+  },
+  {
+   "fen": "k2rrq2/p4p1p/1np1pp2/N1p5/3P1P2/3RQ1P1/P1P4P/2KR4 w - - 4 26",
+   "sans": [
+    "dxc5",
+    "Nd5",
+    "Qd4",
+    "Rc8"
+   ],
+   "endFen": "k1r1rq2/p4p1p/2p1pp2/N1Pn4/3Q1P2/3R2P1/P1P4P/2KR4 w - - 3 28",
+   "real": true,
+   "ply0": 50,
+   "src": "Capa game 4: Capablanca v Snosko-Borovski, St. Petersburg 1913",
+   "who": "J. R. Capablanca (White) v E. A. Snosko-Borovski",
+   "level": 5,
+   "seed": 171591130,
+   "plies": 4,
+   "side0": 1,
+   "num0": 26,
+   "changed": [
+    2,
+    3,
+    17,
+    26,
+    27,
+    35,
+    44
+   ],
+   "mode": "rebuild",
+   "qs": [
+    {
+     "t": "piece",
+     "sq": 27,
+     "text": "After all the moves above, what is on <b>d5</b>?",
+     "opts": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1",
+      "-6",
+      "-5",
+      "-4",
+      "-3",
+      "-2",
+      "-1",
+      "0"
+     ],
+     "ans": "-2",
+     "why": "d5 holds a black knight."
+    },
+    {
+     "t": "file",
+     "file": 1,
+     "text": "Is the <b>b-file</b> open after those moves? (Open means no pawns on it, white or black.)",
+     "opts": [
+      "yes",
+      "no"
+     ],
+     "ans": "yes",
+     "why": "The b-file is open."
+    },
+    {
+     "t": "attack",
+     "sq": 21,
+     "side": 1,
+     "text": "How many <b>white</b> pieces attack <b>f6</b>? Count every white piece that could capture on f6 right now. Pinned pieces count. A piece standing behind another piece does not.",
+     "opts": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "lab": {
+      "4": "4 or more"
+     },
+     "ans": "1",
+     "why": "f6 is attacked by 1 white piece."
+    }
+   ]
+  }
+ ]
+}

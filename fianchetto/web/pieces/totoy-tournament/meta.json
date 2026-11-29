@@ -1,0 +1,21 @@
+{
+  "id": "totoy-tournament",
+  "name": "Totoy Tournament",
+  "family": "totoy",
+  "style": "tournament",
+  "kind": "restyle",
+  "author": "Kosal Sen",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/lichess-org/lila",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (tournament)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "totoy",
+  "tags": [
+    "modern",
+    "classic",
+    "colour"
+  ]
+}

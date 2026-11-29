@@ -1,0 +1,22 @@
+{
+  "id": "rhosgfx-ink",
+  "name": "Pixel Ink",
+  "family": "rhosgfx",
+  "style": "ink",
+  "kind": "restyle",
+  "author": "RhosGFX",
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://rhosgfx.itch.io/",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (ink)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "rhosgfx",
+  "tags": [
+    "pixel",
+    "fun",
+    "minimal",
+    "colour"
+  ]
+}

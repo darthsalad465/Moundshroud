@@ -1,0 +1,22 @@
+{
+  "id": "spatial-bronze",
+  "name": "Spatial Bronze",
+  "family": "spatial",
+  "style": "bronze",
+  "kind": "restyle",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (bronze)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "spatial",
+  "tags": [
+    "modern",
+    "3d",
+    "ornate",
+    "colour"
+  ]
+}

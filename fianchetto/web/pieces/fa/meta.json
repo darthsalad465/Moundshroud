@@ -1,0 +1,20 @@
+{
+ "id": "fa",
+ "name": "Awesome",
+ "family": "fa",
+ "style": "original",
+ "kind": "found",
+ "author": "Fonticons, Inc. (Font Awesome Free)",
+ "licence": "CC-BY-4.0",
+ "licenceUrl": "https://fontawesome.com/license/free",
+ "source": "https://github.com/FortAwesome/Font-Awesome",
+ "taken": "2026-11-18",
+ "changes": "centred on a square canvas; white = outline icon over a light fill, black = solid icon with a light edge (node script)",
+ "noChanges": false,
+ "shareAlike": false,
+ "derivedFrom": null,
+ "tags": [
+  "minimal",
+  "modern"
+ ]
+}

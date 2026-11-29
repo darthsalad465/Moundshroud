@@ -1,0 +1,22 @@
+{
+  "id": "fantasy-boxwood",
+  "name": "Fantasy Boxwood",
+  "family": "fantasy",
+  "style": "boxwood",
+  "kind": "restyle",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (boxwood)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "fantasy",
+  "tags": [
+    "fun",
+    "ornate",
+    "classic",
+    "colour"
+  ]
+}

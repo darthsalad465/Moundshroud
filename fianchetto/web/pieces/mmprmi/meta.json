@@ -1,0 +1,20 @@
+{
+ "id": "mmprmi",
+ "name": "Prmi",
+ "family": "mmprmi",
+ "style": "original",
+ "kind": "found",
+ "author": "Maurizio Monge",
+ "licence": "MIT",
+ "licenceUrl": "https://github.com/maurimo/chess-art/blob/main/LICENSE",
+ "source": "https://github.com/maurimo/chess-art/tree/main/fancy/prmi",
+ "taken": "2026-11-18",
+ "changes": "viewBox cropped to a common size (node + Chrome getBBox)",
+ "noChanges": false,
+ "shareAlike": false,
+ "derivedFrom": null,
+ "tags": [
+  "fun",
+  "colour"
+ ]
+}

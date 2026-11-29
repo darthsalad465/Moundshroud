@@ -1,0 +1,31 @@
+/* motion.css: app-wide motion for every look (docs/DESIGN.md section 4, Leif Nov 8). Only under html.mo (set by web/js/motion.js: off for reduced motion, Low-power mode, the app's animation switch).
+   :where() keeps these rules at zero weight, so a look's own animation (the journey glow, flames) always wins. */
+:root { --mo-out: cubic-bezier(.22, 1, .36, 1); --mo-io: cubic-bezier(.65, 0, .35, 1); }
+@keyframes mo-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes mo-pop { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes mo-pop-c { from { opacity: 0; transform: translateX(-50%) scale(.95); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes mo-pulse { 0% { transform: scale(1); } 45% { transform: scale(1.04); } 100% { transform: scale(1); } }
+
+/* press: shrink to 0.97 at once while held (no tween while held) */
+html.mo :is(button, .chip):not(:disabled):active { transform: scale(.97); transition: none; }
+
+/* lists: rows rise in, 30 ms apart (journey choices, daily goals, news, card grids, the open menu group, the "Step done" choices) */
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > * { animation: mo-rise .24s var(--mo-out) both; }
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > :nth-child(2) { animation-delay: 30ms; }
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > :nth-child(3) { animation-delay: 60ms; }
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > :nth-child(4) { animation-delay: 90ms; }
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > :nth-child(5) { animation-delay: 120ms; }
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > :nth-child(6) { animation-delay: 150ms; }
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > :nth-child(7) { animation-delay: 180ms; }
+:where(html.mo) :where(.stc-chs, .hmgl, .hmnl, .acg, .w1-sub, .stc-pop-b, .stc2-card.now) > :nth-child(n+8) { animation-delay: 210ms; }
+
+/* popovers start at 0.95: the milestone card grows from the piece under it, the "Step done" popup from the bottom */
+:where(html.mo) :where(.jp-card:not([hidden])) { transform-origin: 50% 0; animation: mo-pop .2s var(--mo-out); }
+:where(html.mo) :where(.stc-pop) { transform-origin: 50% 100%; animation: mo-pop-c .22s var(--mo-out); }
+
+/* success: a gentle pulse when a message turns green (puzzles, the daily puzzle, lessons) */
+:where(html.mo) :where(.acmsg.ok) { animation: mo-pulse .32s var(--mo-out); }
+
+/* the journey army: a newly earned piece travels to its square on an arc (ease-in-out), then settles with a pulse */
+@keyframes ja-arc { 0% { opacity: 0; transform: translate(-70px, 46px) scale(.8); } 45% { opacity: 1; transform: translate(-30px, -22px) scale(1.06); } 85% { transform: translate(0, 0) scale(1.04); } 100% { transform: none; } }
+:where(html.mo) :where(.ja-new) { transform-box: fill-box; transform-origin: 50% 50%; animation: ja-arc .8s var(--mo-io) both; }

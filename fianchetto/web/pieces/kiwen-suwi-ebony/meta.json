@@ -1,0 +1,23 @@
+{
+  "id": "kiwen-suwi-ebony",
+  "name": "Kiwen-suwi Ebony",
+  "family": "kiwen-suwi",
+  "style": "ebony",
+  "kind": "restyle",
+  "author": "neverRare",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/neverRare",
+  "taken": "2026-11-09",
+  "changes": "restyled by tools/make-piece-sets.js (ebony)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "kiwen-suwi",
+  "tags": [
+    "fun",
+    "minimal",
+    "classic",
+    "dark",
+    "colour"
+  ]
+}

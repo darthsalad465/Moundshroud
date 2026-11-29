@@ -1,0 +1,56 @@
+{
+ "anderssen.jpg": {
+  "bot": "anderssen",
+  "title": "Anderssen Adolf.jpg",
+  "author": "Unknown",
+  "year": "c. 1860",
+  "licence": "Public domain (Commons: PD-old, author unknown, over 70 years)",
+  "source": "https://commons.wikimedia.org/wiki/File%3AAnderssen_Adolf.jpg",
+  "note": "Thumbnail about 250 px wide, re-saved as JPEG. Re-check the licence on the file page before launch."
+ },
+ "morphy.jpg": {
+  "bot": "morphy",
+  "title": "Paul Morphy 1859 photo portrait.jpg",
+  "author": "Photographer not named",
+  "year": "1859",
+  "licence": "Public domain (Commons: PD-old-70, PD-US-expired)",
+  "source": "https://commons.wikimedia.org/wiki/File%3APaul_Morphy_1859_photo_portrait.jpg",
+  "note": "Thumbnail about 250 px wide, re-saved as JPEG. Re-check the licence on the file page before launch."
+ },
+ "steinitz.jpg": {
+  "bot": "steinitz",
+  "title": "Steinitz, Wilhelm 1883 - DPLA - 71346d3993a39f8e3e36b7ba3efd93ee.jpg",
+  "author": "Lilienthal (New Orleans)",
+  "year": "1883",
+  "licence": "Public domain (Commons: PD-US, published 1883)",
+  "source": "https://commons.wikimedia.org/wiki/File%3ASteinitz%2C_Wilhelm_1883_-_DPLA_-_71346d3993a39f8e3e36b7ba3efd93ee.jpg",
+  "note": "Thumbnail about 250 px wide, re-saved as JPEG. Re-check the licence on the file page before launch."
+ },
+ "lasker.jpg": {
+  "bot": "lasker",
+  "title": "Dr (Emanuel) Lasker (échecs) (joueur d'échecs) - btv1b53045805f.jpg",
+  "author": "Agence Rol (via Bibliotheque nationale de France)",
+  "year": "1921",
+  "licence": "Public domain (Commons: PD-France, PD-anon-expired, PD-US-expired)",
+  "source": "https://commons.wikimedia.org/wiki/File%3ADr_(Emanuel)_Lasker_(%C3%A9checs)_(joueur_d'%C3%A9checs)_-_btv1b53045805f.jpg",
+  "note": "Thumbnail about 250 px wide, re-saved as JPEG. Re-check the licence on the file page before launch."
+ },
+ "capablanca.jpg": {
+  "bot": "capablanca",
+  "title": "Der Kubaner J. R. Capablanca 1922 J. Harkanyi.png",
+  "author": "Isidor Harkanyi",
+  "year": "1922",
+  "licence": "Public domain (Commons: PD-old-auto-expired, author died over 70 years ago)",
+  "source": "https://commons.wikimedia.org/wiki/File%3ADer_Kubaner_J._R._Capablanca_1922_J._Harkanyi.png",
+  "note": "Thumbnail about 250 px wide, re-saved as JPEG. Re-check the licence on the file page before launch."
+ },
+ "alekhine.jpg": {
+  "bot": "alekhine",
+  "title": "Alexander Alekhine.jpg",
+  "author": "Unknown",
+  "year": "1918",
+  "licence": "Public domain (Commons: PD-old-70, PD-US-expired)",
+  "source": "https://commons.wikimedia.org/wiki/File%3AAlexander_Alekhine.jpg",
+  "note": "Thumbnail about 250 px wide, re-saved as JPEG. Re-check the licence on the file page before launch."
+ }
+}

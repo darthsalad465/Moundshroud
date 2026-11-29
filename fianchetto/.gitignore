@@ -1,0 +1,41 @@
+/books/
+/data/
+/engines/
+/music/
+node_modules/
+# tools/ subfolders are in git (Nov 18, private repo for PC + laptop), except big or rebuildable data (books go by flash drive):
+/tools/data/otb/
+/tools/data/net/
+/tools/data/net-scale-cache.tsv
+/tools/data/*-pid.txt
+/tools/book-bench/lab/r3-pgn-data/
+/tools/ocr-train/data/
+/tools/ocr-train/out/chess_checkpoint
+/tools/piece-clf/pos-index/
+/tools/piece-clf/pos-index-low/
+/tools/scan-lab/data/
+/tools/book-bench/dump/grey/
+/tools/book-bench/lab/games-nov18-out/
+/tools/book-bench/lab/piece-reader/data/
+/tools/book-bench/lab/piece-reader/data2/
+/tools/book-bench/lab/figs-nov21/
+/tools/flat-board-bench/cache/
+/tools/book-bench/lab/*.pid
+/tools/book-bench/lab/*-out.txt
+# PaddleOCR trial (dropped Nov 18): scripts and results stay, downloaded models do not
+/tools/ocr-lab/paddle/model-en/
+/tools/ocr-lab/paddle/model-latin/
+/tools/ocr-lab/paddle/ort/
+/tools/ocr-lab/paddle/tess/
+/tools/piece-scan-sheets/
+/tools/piece-maker-shots/
+.env*
+*.log
+/.claude/
+/ai/
+/tools/maia/
+# Blender (portable, GPL) and downloaded 3D models: rebuildable downloads, not in git
+/tools/blender/
+/tools/models/
+/tools/py/
+__pycache__/

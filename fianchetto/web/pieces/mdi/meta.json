@@ -1,0 +1,20 @@
+{
+ "id": "mdi",
+ "name": "Material",
+ "family": "mdi",
+ "style": "original",
+ "kind": "found",
+ "author": "Michael Richins, Pictogrammers (Material Design Icons)",
+ "licence": "Apache-2.0",
+ "licenceUrl": "https://github.com/Templarian/MaterialDesign-SVG/blob/master/LICENSE",
+ "source": "https://github.com/Templarian/MaterialDesign-SVG",
+ "taken": "2026-11-18",
+ "changes": "one-colour icon filled light (white) or dark (black) with an outline (node script)",
+ "noChanges": false,
+ "shareAlike": false,
+ "derivedFrom": null,
+ "tags": [
+  "minimal",
+  "modern"
+ ]
+}

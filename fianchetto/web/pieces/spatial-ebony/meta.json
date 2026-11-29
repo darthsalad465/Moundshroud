@@ -1,0 +1,23 @@
+{
+  "id": "spatial-ebony",
+  "name": "Spatial Ebony",
+  "family": "spatial",
+  "style": "ebony",
+  "kind": "restyle",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (ebony)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "spatial",
+  "tags": [
+    "modern",
+    "3d",
+    "classic",
+    "dark",
+    "colour"
+  ]
+}

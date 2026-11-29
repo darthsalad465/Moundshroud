@@ -1,0 +1,21 @@
+{
+  "id": "firi-shadow",
+  "name": "Firi Shadow",
+  "family": "firi",
+  "style": "shadow",
+  "kind": "restyle",
+  "author": "James Faure",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/jfaure/Firi-pieceset",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (shadow)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "firi",
+  "tags": [
+    "modern",
+    "minimal",
+    "colour"
+  ]
+}

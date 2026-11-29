@@ -1,0 +1,20 @@
+{
+ "id": "sense",
+ "name": "Sense",
+ "family": "sense",
+ "style": "original",
+ "kind": "found",
+ "author": "sense-chess contributors",
+ "licence": "CC-BY-SA-4.0",
+ "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+ "source": "https://github.com/sense-chess/artwork/tree/master/pieces",
+ "taken": "2026-11-18",
+ "changes": "removed hidden background group, viewBox cropped to a common size (node + Chrome getBBox)",
+ "noChanges": false,
+ "shareAlike": true,
+ "derivedFrom": null,
+ "tags": [
+  "modern",
+  "minimal"
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "id": "celtic",
+  "name": "Celtic",
+  "family": "celtic",
+  "style": "original",
+  "kind": "found",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "none",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": null,
+  "tags": [
+    "ornate"
+  ]
+}

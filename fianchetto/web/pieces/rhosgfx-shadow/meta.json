@@ -1,0 +1,23 @@
+{
+  "id": "rhosgfx-shadow",
+  "name": "Pixel Shadow",
+  "family": "rhosgfx",
+  "style": "shadow",
+  "kind": "restyle",
+  "author": "RhosGFX",
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://rhosgfx.itch.io/",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (shadow)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "rhosgfx",
+  "tags": [
+    "pixel",
+    "fun",
+    "modern",
+    "minimal",
+    "colour"
+  ]
+}

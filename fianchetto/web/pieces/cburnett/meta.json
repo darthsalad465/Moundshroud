@@ -1,0 +1,19 @@
+{
+  "id": "cburnett",
+  "name": "Classic",
+  "family": "cburnett",
+  "style": "original",
+  "kind": "found",
+  "author": "Colin M.L. Burnett",
+  "licence": "BSD-3-Clause",
+  "licenceUrl": "https://opensource.org/license/bsd-3-clause",
+  "source": "https://commons.wikimedia.org/wiki/File:Chess_klt45.svg",
+  "taken": "2026-11-08",
+  "changes": "none",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": null,
+  "tags": [
+    "classic"
+  ]
+}

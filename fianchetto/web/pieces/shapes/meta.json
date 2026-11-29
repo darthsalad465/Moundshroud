@@ -1,0 +1,20 @@
+{
+  "id": "shapes",
+  "name": "Shapes",
+  "family": "shapes",
+  "style": "original",
+  "kind": "found",
+  "author": "flugsio",
+  "licence": "CC-BY-SA-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "source": "https://github.com/flugsio/chess_shapes",
+  "taken": "2026-10-31",
+  "changes": "none",
+  "noChanges": false,
+  "shareAlike": true,
+  "derivedFrom": null,
+  "tags": [
+    "minimal",
+    "modern"
+  ]
+}

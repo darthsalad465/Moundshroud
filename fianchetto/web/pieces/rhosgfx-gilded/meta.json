@@ -1,0 +1,22 @@
+{
+  "id": "rhosgfx-gilded",
+  "name": "Pixel Gilded",
+  "family": "rhosgfx",
+  "style": "gilded",
+  "kind": "restyle",
+  "author": "RhosGFX",
+  "licence": "CC0-1.0",
+  "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://rhosgfx.itch.io/",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (gilded)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "rhosgfx",
+  "tags": [
+    "pixel",
+    "fun",
+    "ornate",
+    "colour"
+  ]
+}

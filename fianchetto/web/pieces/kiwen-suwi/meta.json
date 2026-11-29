@@ -1,0 +1,20 @@
+{
+  "id": "kiwen-suwi",
+  "name": "Kiwen-suwi",
+  "family": "kiwen-suwi",
+  "style": "original",
+  "kind": "found",
+  "author": "neverRare",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/neverRare",
+  "taken": "2026-11-09",
+  "changes": "none",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": null,
+  "tags": [
+    "fun",
+    "minimal"
+  ]
+}

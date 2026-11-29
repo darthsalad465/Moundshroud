@@ -1,0 +1,20 @@
+{
+ "id": "skoll",
+ "name": "Icon",
+ "family": "skoll",
+ "style": "original",
+ "kind": "found",
+ "author": "Skoll (game-icons.net)",
+ "licence": "CC-BY-3.0",
+ "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+ "source": "https://github.com/game-icons/icons/tree/master/skoll",
+ "taken": "2026-11-18",
+ "changes": "removed black background square; recoloured to white/black pieces with an outline (node script)",
+ "noChanges": false,
+ "shareAlike": false,
+ "derivedFrom": null,
+ "tags": [
+  "minimal",
+  "modern"
+ ]
+}

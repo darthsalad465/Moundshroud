@@ -1,0 +1,21 @@
+{
+  "id": "spatial-ocean",
+  "name": "Spatial Ocean",
+  "family": "spatial",
+  "style": "ocean",
+  "kind": "restyle",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (ocean)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "spatial",
+  "tags": [
+    "modern",
+    "3d",
+    "colour"
+  ]
+}

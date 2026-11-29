@@ -1,0 +1,22 @@
+{
+  "id": "firi-boxwood",
+  "name": "Firi Boxwood",
+  "family": "firi",
+  "style": "boxwood",
+  "kind": "restyle",
+  "author": "James Faure",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/jfaure/Firi-pieceset",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (boxwood)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "firi",
+  "tags": [
+    "modern",
+    "minimal",
+    "classic",
+    "colour"
+  ]
+}

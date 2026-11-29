@@ -1,0 +1,20 @@
+{
+  "id": "shahi-ivory-brown",
+  "name": "Shahi",
+  "family": "shahi-ivory-brown",
+  "style": "original",
+  "kind": "found",
+  "author": "Tamer Karatekin",
+  "licence": "Shahi-1.0",
+  "licenceUrl": "https://github.com/TamerKaratekin/shahi-chess-shatranj-font/blob/main/LICENSE.txt",
+  "source": "https://github.com/TamerKaratekin/shahi-chess-shatranj-font",
+  "taken": "2026-11-09",
+  "changes": "none",
+  "noChanges": true,
+  "shareAlike": false,
+  "derivedFrom": null,
+  "tags": [
+    "ornate",
+    "classic"
+  ]
+}

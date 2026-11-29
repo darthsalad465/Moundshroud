@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fianchetto</title>
+<link rel="icon" type="image/svg+xml" href="/web/logo.svg?v=x4">
+<link rel="manifest" href="/web/manifest.webmanifest">
+<meta name="description" content="Fianchetto is a chess app to play bots, train your board sense and read your chess books, all in your browser.">
+<meta name="theme-color" content="#262421">
+<link rel="stylesheet" href="/web/style.css">
+<link rel="stylesheet" href="/web/anim.css">
+<link rel="stylesheet" href="/web/pro.css">
+<link rel="stylesheet" href="/web/games-ui.css">
+<link rel="stylesheet" href="/web/motion.css">
+<link rel="stylesheet" href="/web/ui2.css">
+<script src="/web/js/moundshroud-bridge.js"></script>
+<script src="/web/js/looks-data.js"></script>
+<script src="/web/js/looks-pick.js"></script>
+</head><body>
+<header>
+  <a class="brand" href="#"><script>document.write(LOOKS.logo(LOOKS.logoId()))</script><b>Fianchetto</b></a>
+  <span style="flex:1"></span>
+  <select id="model" title="AI model (optional, used by the coach and bot chat)" style="display:none"></select>
+</header>
+<nav id="nav"></nav>
+<main>
+  <section class="panel on" id="p-chess"></section>
+  <section class="panel" id="p-library"></section>
+</main>
+<div id="pop"></div>
+<div id="ov"><div class="dlg" id="dlg"></div></div>
+<div id="toast"></div>
+
+<!-- page shell (from Moundshroud) -->
+<script src="/web/js/core.js"></script>
+<script src="/web/js/icons.js"></script>
+<script src="/web/js/motion.js"></script>
+<script src="/web/js/hotkeys.js"></script>
+<script src="/web/js/fx.js"></script>
+<script src="/web/js/sfx.js"></script>
+<script src="/web/js/music.js"></script>
+<script src="/web/js/ai.js"></script>
+<script src="/web/js/connections.js"></script>
+<script src="/web/js/power.js"></script>
+<script src="/web/js/characters.js"></script>
+<script src="/web/js/charvoice.js"></script>
+<script src="/web/js/pet-anim.js"></script>
+<script src="/web/js/play-shim.js"></script>
+<!-- chess (order as in Moundshroud) -->
+<script src="/web/js/chess-engine.js"></script>
+<script src="/web/js/move-tree.js"></script>
+<script src="/web/js/move-panel.js"></script>
+<script src="/web/js/bot-move.js"></script>
+<script src="/web/js/bot-game.js"></script>
+<script src="/web/js/book-notation.js"></script>
+<script src="/web/js/book-textpos.js"></script>
+<script src="/web/js/book-games.js"></script>
+<script src="/web/js/book-compile.js"></script>
+<script src="/web/js/book-lines.js"></script>
+<script src="/web/js/piece-clf.js"></script>
+<script src="/web/js/piece-reader.js"></script>
+<script src="/web/js/diagram-scan.js"></script>
+<script src="/web/js/book-scan.js"></script><script src="/web/js/book-share.js"></script>
+<script src="/web/js/pdf-scan.js"></script><script src="/web/js/pdf-text.js"></script>
+<script src="/web/js/setup-editor.js"></script>
+<script src="/web/js/book-reader.js"></script><script src="/web/js/book-translate.js"></script><script src="/web/js/book-rank.js"></script><script src="/web/js/book-toc.js"></script><script src="/web/js/epub-book.js"></script><script src="/web/js/pdf-fix.js"></script><script src="/web/js/pdf-reader.js"></script>
+<script src="/web/js/chess-study-data.js"></script>
+<script src="/web/js/chess-courses.js"></script>
+<script src="/web/js/chess-games2.js"></script>
+<script src="/web/js/chess-capa.js"></script>
+<script src="/web/js/book-lessons.js"></script>
+<script src="/web/js/book-marks.js"></script>
+<script src="/web/js/chess-wchamp.js"></script>
+<script src="/web/js/chess-tips.js"></script>
+<script src="/web/js/chess-puzzles.js"></script>
+<script src="/web/js/piece-sets.js"></script>
+<script src="/web/js/chess-settings.js"></script>
+<script src="/web/js/play-chess-study.js"></script>
+<script src="/web/js/retry-kit.js"></script>
+<script src="/web/js/chess-analysis.js"></script>
+<script src="/web/js/chess-coach.js"></script>
+<script src="/web/js/chess-clock.js"></script>
+<script src="/web/js/premove.js"></script>
+<script src="/web/js/chess-play.js"></script>
+<script src="/web/js/chess-botsplay.js"></script>
+<script src="/web/js/chess-ways.js"></script>
+<script src="/web/js/chess-learn.js"></script>
+<script src="/web/js/chess-neg.js"></script>
+<script src="/web/js/chess-trainer.js"></script>
+<script src="/web/js/chess-profile.js"></script>
+<script src="/web/js/chess-online.js"></script>
+<script src="/web/js/bot-voices.js"></script>
+<script src="/web/js/chess-react.js"></script>
+<script src="/web/js/chess-bots.js"></script>
+<script src="/web/js/my-bots.js"></script>
+<script src="/web/js/bot-roster.js"></script>
+<script src="/web/js/chess-vx.js"></script>
+<script src="/web/js/chess-variants.js"></script>
+<script src="/web/js/chess-live.js"></script>
+<script src="/web/js/review-with.js"></script>
+<script src="/web/js/chess-review.js"></script>
+<script src="/web/js/engine-hub.js"></script>
+<script src="/web/js/engine-term.js"></script>
+<script src="/web/js/chess-analyze-ui.js"></script>
+<script src="/web/js/chess-fun.js"></script>
+<script src="/web/js/puzzle-source.js"></script>
+<script src="/web/js/chess-minis.js"></script>
+<script src="/web/js/chess-board-ui.js"></script>
+<script src="/web/js/piece-maker-core.js"></script><script src="/web/js/piece-render3d.js"></script><script src="/web/js/piece-maker-ui.js"></script>
+<script src="/web/js/history-vault.js"></script>
+<script src="/web/js/chess-history.js"></script>
+<script src="/web/js/chess-fun2.js"></script>
+<script src="/web/js/chess-tourney.js"></script>
+<script src="/web/js/chess-daily.js"></script>
+<script src="/web/js/endgame-tree.js"></script>
+<script src="/web/js/puzzle-score.js"></script>
+<script src="/web/js/chess-extras.js"></script>
+<script src="/web/js/chess-social.js"></script>
+<script src="/web/js/chess-sf.js"></script>
+<script src="/web/js/bot-labs.js"></script>
+<script src="/web/js/chess-career.js"></script>
+<script src="/web/js/chess-story.js"></script>
+<script src="/web/js/chess-notify.js"></script>
+<script src="/web/js/chess-voice.js"></script>
+<script src="/web/js/app-core.js"></script>
+<script src="/web/js/settings-extra.js"></script>
+<script src="/web/js/boardsense-rating.js"></script>
+<script src="/web/js/boardsense.js"></script>
+<script src="/web/js/boardsense-place.js"></script>
+<script src="/web/js/boardsense-fatigue.js"></script>
+<script src="/web/js/boardsense-streak.js"></script>
+<script src="/web/js/boardsense-kit.js"></script>
+<script src="/web/js/boardsense-flash.js"></script>
+<script src="/web/js/boardsense-vis.js"></script>
+<script src="/web/js/boardsense-tactic.js"></script>
+<script src="/web/js/boardsense-sight.js"></script>
+<script src="/web/js/boardsense-threat.js"></script>
+<script src="/web/js/boardsense-structure.js"></script>
+<script src="/web/js/boardsense-hold.js"></script>
+<script src="/web/js/boardsense-timebank.js"></script>
+<script src="/web/js/boardsense-crossroads.js"></script>
+<script src="/web/js/boardsense-race.js"></script>
+<script src="/web/js/boardsense-ghost.js"></script>
+<script src="/web/js/boardsense-rush.js"></script>
+<script src="/web/js/boardsense-lines.js"></script>
+<script src="/web/js/boardsense-drift.js"></script>
+<script src="/web/js/boardsense-curveball.js"></script>
+<script src="/web/js/boardsense-sched.js"></script>
+<script src="/web/js/repertoire.js"></script><script src="/web/js/opening-compare.js"></script><script src="/web/js/opening-tools.js"></script>
+<script src="/web/js/course-review.js"></script>
+<script src="/web/js/boardsense-mix.js"></script>
+<script src="/web/js/boardsense-bonus.js"></script>
+<script src="/web/js/boardsense-auto.js"></script>
+<script src="/web/js/boardsense-fog.js"></script>
+<script src="/web/js/pocket-rules.js"></script><script src="/web/js/boardsense-pocket.js"></script>
+<script src="/web/js/progression.js"></script>
+<script src="/web/js/skill-ratings.js"></script>
+<script src="/web/js/progression-classic.js"></script>
+<script src="/web/js/progression-ui.js"></script>
+<script src="/web/js/bot-rewards.js"></script>
+<script src="/web/js/progression-sources.js"></script>
+<script src="/web/js/boardsense-config.js"></script>
+<script src="/web/js/play-sites.js"></script>
+<script src="/web/js/lichess-play.js"></script>
+<script src="/web/js/lan-play.js"></script>
+<script src="/web/js/two-player.js"></script>
+<script src="/web/js/chesscom-login.js"></script>
+<script src="/web/js/games-lib.js"></script>
+<script src="/web/js/import-games.js"></script>
+<script src="/web/js/accounts.js"></script>
+<script src="/web/js/mygames-sets.js"></script>
+<script src="/web/js/chess-mygames.js"></script>
+<script src="/web/js/smart-tactics.js"></script>
+<script src="/web/js/puzzle-sets.js"></script>
+<script src="/web/js/mistake-puzzles.js"></script>
+<script src="/web/js/lesson-marks.js"></script>
+<script src="/web/js/research-summary.js"></script>
+<script src="/web/js/ai-coach.js"></script>
+<script src="/web/js/weekly-plan.js"></script>
+<script src="/web/js/peer-compare.js"></script>
+<script src="/web/js/league.js"></script>
+<script src="/web/js/boardsense-card.js"></script>
+<script src="/web/js/boardsense-trial.js"></script>
+<script src="/web/js/boardsense-motif.js"></script>
+<script src="/web/js/daily-once.js"></script>
+<script src="/web/js/home-journey.js"></script>
+<script src="/web/js/chess-home.js"></script>
+<!-- your chess books -->
+<script src="/web/js/pdf-convert.js"></script><script src="/web/js/book-onestep.js"></script>
+<script src="/web/js/book-recs.js"></script><script src="/web/js/books.js"></script>
+<script src="/web/js/app-mode.js"></script><script src="/web/js/mode-tools.js"></script><script src="/web/js/opponents.js"></script><script src="/web/js/structures.js"></script><script src="/web/js/bot-prep.js"></script><script src="/web/js/scout.js"></script><script src="/web/js/mode-frame.js"></script><script src="/web/js/theme-kit.js"></script>
+<script src="/web/js/games-hub.js"></script><script src="/web/js/ways-hub.js"></script><script src="/web/js/mode-staircase.js"></script><script src="/web/js/staircase-milestones.js"></script><script src="/web/js/start-lessons.js"></script><script src="/web/js/start-instructor.js"></script><script src="/web/js/staircase-ui.js"></script>
+<!-- Special themes: the files of each theme, in load order. ChessMode.load() writes the tags of the active theme only. Adding a theme = one line here. -->
+<script type="application/json" id="theme-files">{"rpg":["rpg-maps","rpg-world","rpg-art","rpg-town"],"classroom":["mode-classroom","theme-school-art","theme-school"],"coffeehouse":["mode-coffeehouse","theme-cafe-art","theme-cafe"],"career":["theme-career-art","theme-career"],"express":["theme-express-art","theme-express"]}</script><script>ChessMode.load()</script>
+<script src="/web/js/looks.js"></script>
+<script src="/web/vendor/qrcode-generator/qrcode.js"></script><script src="/web/vendor/gifenc/gifenc.js"></script>
+<script src="/web/js/share.js"></script>
+<script src="/web/js/info.js"></script>
+<script src="/web/js/coach-help.js"></script>
+</body></html>

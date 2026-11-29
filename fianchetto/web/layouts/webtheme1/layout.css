@@ -1,0 +1,40 @@
+/* Webtheme 1: side menu + content. Colours come from the theme. */
+html[data-look="webtheme1"] body { flex-direction: row; font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--text); }
+html[data-look="webtheme1"] header, html[data-look="webtheme1"] #nav, html[data-look="webtheme1"] #actabs { display: none !important; }
+#w1-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+html[data-look="webtheme1"] main { flex: 1; min-height: 0; }
+
+/* side menu */
+#w1-side { width: 230px; flex: none; display: flex; flex-direction: column; background: color-mix(in srgb, var(--panel) 40%, var(--bg)); border-right: 1px solid color-mix(in srgb, var(--line) 60%, transparent); overflow-y: auto; }
+#w1-side .w1-logo { display: flex; align-items: center; gap: 10px; padding: 18px 20px; font-size: 22px; font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+#w1-side .w1-nav { padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+#w1-side button { background: none; border: 0; color: var(--mute); font: inherit; cursor: pointer; text-align: left; width: 100%; border-radius: 8px; }
+#w1-side .w1-g { display: flex; align-items: center; gap: 14px; padding: 11px 14px; font-weight: 700; font-size: 16px; }
+#w1-side .w1-g:hover, #w1-side .w1-i:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+#w1-side .w1-g.on { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent) !important; }
+#w1-side .w1-g.on svg { color: var(--acc); }
+#w1-side .w1-sub { display: flex; flex-direction: column; padding: 2px 0 6px 50px; }
+#w1-side .w1-i { padding: 6px 12px; font-size: 14.5px; font-weight: 600; border-radius: 6px; }
+#w1-side .w1-i.on { color: var(--acc) !important; background: none !important; }
+#w1-side .w1-foot { margin-top: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+#w1-side .w1-foot select { width: 100%; max-width: none; background: var(--panel2); border: 0; border-radius: 6px; color: var(--text); padding: 7px 8px; }
+#w1-side .w1-look { background: var(--panel2) !important; color: var(--text) !important; text-align: center !important; padding: 8px !important; font-weight: 600; }
+#w1-side .w1-look:hover { background: color-mix(in srgb, var(--panel2) 80%, var(--text)) !important; }
+
+/* top strip */
+#w1-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 24px; font-size: 14px; color: var(--mute); border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+#w1-bar b { color: var(--text); font-size: 17px; }
+#w1-bar .w1-sep { color: var(--mute); }
+
+/* shared pages */
+html[data-look="webtheme1"] .card, html[data-look="webtheme1"] .acmsg { background: var(--panel); border: 0; border-radius: 10px; box-shadow: 0 2px 0 color-mix(in srgb, var(--bg) 60%, #000) !important; }
+html[data-look="webtheme1"] .ib, html[data-look="webtheme1"] select, html[data-look="webtheme1"] input[type="text"], html[data-look="webtheme1"] input[type="number"] { background: var(--panel2); border: 0; border-radius: 8px; color: var(--text); background-image: none; }
+html[data-look="webtheme1"] .ib { font-weight: 600; padding: 7px 13px; }
+html[data-look="webtheme1"] .ib:hover { background: color-mix(in srgb, var(--panel2) 78%, var(--text)); }
+html[data-look="webtheme1"] .ib.on { background: var(--acc); color: var(--onacc); }
+html[data-look="webtheme1"] button.pri { background: var(--acc); color: var(--onacc); border: 0; border-bottom: 4px solid color-mix(in srgb, var(--acc) 62%, #000); border-radius: 10px; font-weight: 800; font-size: 17px; padding: 12px 22px; background-image: none; }
+html[data-look="webtheme1"] button.pri:hover { filter: brightness(1.08); }
+html[data-look="webtheme1"] button.pri:active { border-bottom-width: 1px; transform: translateY(3px); }
+html[data-look="webtheme1"] h1, html[data-look="webtheme1"] h2, html[data-look="webtheme1"] h3 { font-family: inherit; letter-spacing: 0; text-transform: none; background: none; -webkit-text-fill-color: currentColor; }
+html[data-look="webtheme1"] .acb { border-radius: 6px !important; }
+html[data-look="webtheme1"] #plstage { padding: 8px 24px 24px !important; }

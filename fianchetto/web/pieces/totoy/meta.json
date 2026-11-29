@@ -1,0 +1,19 @@
+{
+  "id": "totoy",
+  "name": "Totoy",
+  "family": "totoy",
+  "style": "original",
+  "kind": "found",
+  "author": "Kosal Sen",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/lichess-org/lila",
+  "taken": "2026-10-31",
+  "changes": "none",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": null,
+  "tags": [
+    "modern"
+  ]
+}

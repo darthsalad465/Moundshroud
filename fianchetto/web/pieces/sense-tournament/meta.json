@@ -1,0 +1,22 @@
+{
+  "id": "sense-tournament",
+  "name": "Sense Tournament",
+  "family": "sense",
+  "style": "tournament",
+  "kind": "restyle",
+  "author": "sense-chess contributors",
+  "licence": "CC-BY-SA-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "source": "https://github.com/sense-chess/artwork/tree/master/pieces",
+  "taken": "2026-11-18",
+  "changes": "restyled by tools/make-piece-sets.js (tournament)",
+  "noChanges": false,
+  "shareAlike": true,
+  "derivedFrom": "sense",
+  "tags": [
+    "modern",
+    "minimal",
+    "classic",
+    "colour"
+  ]
+}

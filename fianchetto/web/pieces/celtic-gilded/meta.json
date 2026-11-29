@@ -1,0 +1,20 @@
+{
+  "id": "celtic-gilded",
+  "name": "Celtic Gilded",
+  "family": "celtic",
+  "style": "gilded",
+  "kind": "restyle",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (gilded)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "celtic",
+  "tags": [
+    "ornate",
+    "colour"
+  ]
+}

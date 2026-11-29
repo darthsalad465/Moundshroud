@@ -1,0 +1,507 @@
+/* Sub-tab strip, Play bots, Ways to play. Colours come from the theme variables; each layout gets its own arrangement. */
+.acsubs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.acsubs .acs{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--mute);padding:8px 14px;cursor:pointer;font:inherit;margin-bottom:-1px}
+.acsubs .acs:hover{color:var(--text)}
+.acsubs .acs.on{color:var(--text);border-bottom-color:var(--acc);font-weight:600}
+
+.pbh{margin:0 0 4px;font-size:22px;font-weight:600}
+.pbw,.wpw{width:100%;max-width:1100px}
+.pbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:14px}
+.pbcard{display:flex;gap:10px;align-items:center;text-align:left;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+.pbcard:hover,.pbcard.on{border-color:var(--acc)}
+.pbav{display:inline-flex;align-items:center;justify-content:center;font-size:30px;width:44px;height:44px;flex:none}
+.pbav.big{font-size:56px;width:84px;height:84px}
+.pbini{font-size:15px;font-weight:700;border-radius:50%;background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+.pbav.big.pbini{font-size:26px}
+.pbtx{display:flex;flex-direction:column;min-width:0}.pbtx b{font-size:15px}
+.pbr{color:var(--acc2);font-size:12px;font-weight:600}.pbt{color:var(--mute);font-size:12px}
+.pbresume{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:12px 0 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.pbform{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:520px;margin-top:12px}
+.pbhead{display:flex;gap:14px;align-items:center;margin-bottom:14px}.pbn{font-size:20px;font-weight:700}
+.pbrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.pbl{width:92px;color:var(--mute);font-size:13px;flex:none}
+.pbseg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.pbseg label{cursor:pointer}.pbseg input{position:absolute;opacity:0;pointer-events:none}
+.pbseg span{display:block;padding:7px 16px;background:var(--panel2);border-right:1px solid var(--line)}
+.pbseg label:last-child span{border-right:0}
+.pbseg input:checked+span{background:var(--acc);color:var(--onacc);font-weight:600}
+.pbseg input:focus-visible+span{outline:2px solid var(--acc2)}
+.pbplay{display:block;width:100%;padding:12px;font-size:17px;margin-top:16px}
+.pbmore{display:block;margin:12px 0 0;background:none;border:0;color:var(--acc2);cursor:pointer;font:inherit;padding:4px 0;text-decoration:underline}
+.pbmorebox{margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.pbchk{display:inline-flex;gap:6px;align-items:center;font-size:13px;cursor:pointer}
+
+.wcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:14px}
+.wcard{display:flex;flex-direction:column;gap:6px;text-align:left;padding:16px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;min-height:130px}
+button.wcard{cursor:pointer}button.wcard:hover{border-color:var(--acc)}
+.wcard b{font-size:17px}.wcard span{color:var(--mute);font-size:13px;flex:1}
+.wcard .wgo{font-style:normal;color:var(--acc2);font-weight:600;font-size:13px}
+.wcard.soon{opacity:.6;border-style:dashed}.wcard.soon .wgo{color:var(--mute)}
+
+/* classic: a plain list, initials instead of pictures */
+html[data-look="classic"] .pbgrid{grid-template-columns:1fr;gap:0;border:1px solid var(--line);border-radius:2px;background:var(--panel)}
+html[data-look="classic"] .pbcard{border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--panel);padding:6px 10px;gap:12px}
+html[data-look="classic"] .pbcard:hover{background:var(--panel2)}
+html[data-look="classic"] .pbav{width:30px;height:30px}
+html[data-look="classic"] .pbtx{flex-direction:row;align-items:baseline;gap:10px;flex-wrap:wrap}
+html[data-look="classic"] .pbform,html[data-look="classic"] .wcard,html[data-look="classic"] .pbresume{border-radius:2px;border-width:1px}
+html[data-look="classic"] .pbseg,html[data-look="classic"] .pbseg span{border-radius:0}
+html[data-look="classic"] .pbplay{width:auto;display:inline-block;padding:7px 18px;font-size:14px}
+html[data-look="classic"] .wcards{grid-template-columns:1fr;gap:0}
+html[data-look="classic"] .wcard{min-height:0;border-width:0 0 1px;background:var(--panel)}
+
+/* webtheme 1: big cards, big green Play button */
+html[data-look="webtheme1"] .pbgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+html[data-look="webtheme1"] .pbcard{flex-direction:column;text-align:center;padding:16px 10px;border:0;border-bottom:4px solid rgba(0,0,0,.35);border-radius:8px;background:var(--panel)}
+html[data-look="webtheme1"] .pbcard:hover{background:var(--panel2);border-bottom-color:var(--acc)}
+html[data-look="webtheme1"] .pbav{font-size:54px;width:84px;height:84px}
+html[data-look="webtheme1"] .pbav.pbini{font-size:26px}
+html[data-look="webtheme1"] .pbtx{align-items:center}
+html[data-look="webtheme1"] .pbplay{font-size:22px;padding:16px;font-weight:700}
+html[data-look="webtheme1"] .pbform{max-width:560px;border:0;border-radius:8px}
+html[data-look="webtheme1"] .wcard{border:0;border-bottom:4px solid rgba(0,0,0,.35);border-radius:8px;background:var(--panel)}
+
+/* webtheme 2: flat list on the left, the form beside it */
+html[data-look="webtheme2"] .pbw.pbsplit .pbbody{display:grid;grid-template-columns:minmax(260px,1fr) minmax(340px,1.2fr);gap:20px;align-items:start}
+html[data-look="webtheme2"] .pbgrid{grid-template-columns:1fr;gap:0;margin-top:12px;border:1px solid var(--line);border-radius:6px;background:var(--panel);max-height:70vh;overflow:auto}
+html[data-look="webtheme2"] .pbcard{border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--panel);padding:8px 12px}
+html[data-look="webtheme2"] .pbcard.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--acc)!important}
+html[data-look="webtheme2"] .pbav{width:34px;height:34px;font-size:22px}
+html[data-look="webtheme2"] .pbside .pbform{margin-top:12px}
+html[data-look="webtheme2"] .pbform,html[data-look="webtheme2"] .wcard{border-radius:6px;border-width:1px}
+html[data-look="webtheme2"] .pbplay{border-radius:6px}
+@media(max-width:800px){html[data-look="webtheme2"] .pbw.pbsplit .pbbody{grid-template-columns:1fr}}
+
+#acengsw{display:none!important}
+.pbw>.small{display:block}
+.pbh{display:block;clear:both}
+
+/* Home */
+.hmw{width:100%;max-width:1100px}
+/* Trends sits right under the daily puzzle (Leif, Nov 10); from 1200px wide the puzzle board gives up height, but squares stay 44px or more (Leif, Nov 17: a play board is never small), so Trends may need a small scroll at 768-800px high */
+.hmpc{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (min-width:1200px){.hmw .hmpc:has(#hmtw:not([hidden])) .hmbd{--csz:min(60px,calc((100cqw - 36px)/8),max(44px,calc((100vh - 440px)/8)))}}
+/* 1280x800: the 44px board stays, so the gaps around it and in Trends tighten until Trends fits (Leif, Nov 17) */
+@media (min-width:1200px) and (max-height:860px){.hmw .hmpc:has(#hmtw:not([hidden])){gap:4px}.hmw #hmhl{padding:2px 9px;font-size:12px;min-height:0}.hmw #hmtw{padding:3px 12px}.hmw .hmtw2{margin-top:2px}.hmw #hmp h3{margin-bottom:2px}.hmw .hmpc #hmpb{margin-top:4px}.hmw .hmpc #hmpm{margin-top:4px!important}.hmw .hmpc #hmp .row{margin-top:2px!important}.hmw>.hmc{padding-top:6px;padding-bottom:10px}}
+/* wide and ultrawide screens (Leif, Nov 9): the journey and the daily puzzle side by side, so the main things show without scrolling; news below */
+@media (min-width:1500px){.hmw{max-width:1900px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;column-gap:20px;align-items:start}
+  .hmw>.hmhead,.hmw>#hmn{grid-column:1/-1}.hmw>.hmjw{grid-column:1;grid-row:2}.hmw>.hmgo{grid-column:1;grid-row:3}.hmw>#hmsk{grid-column:1;grid-row:4}.hmw>.hmc{grid-column:2;grid-row:2/span 4}.hmw>#hmn{grid-row:6}   /* the last left row (1fr) takes the puzzle's extra height, so the left items stay stacked */
+  div:has(> #acbody > .hmw){max-width:1900px!important}}   /* the chess page wrapper is 1240px wide (play-chess-study.js); Home may use the whole screen */
+.hmgo{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.hmc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.hmh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:12px}
+.hmstreak{color:var(--acc2);font-size:14px;white-space:nowrap}.hmstreak b{font-size:22px}
+.hmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px;align-items:start}
+.hmcol{display:flex;flex-direction:column;gap:16px;min-width:0}
+#hmp{container-type:inline-size;min-width:0}
+.hmsec h3,.hmsub h3{margin:0 0 8px;font-size:15px;font-weight:600}
+.hmsub{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--panel2)}
+.hmnews{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.hmrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.hmbd{--csz:min(44px,calc((100cqw - 36px)/8));margin-top:8px;max-width:100%}
+.hmw #cvdock{display:none!important}
+.hmbar{height:6px;border-radius:3px;background:var(--panel);overflow:hidden;margin:2px 0 8px}.hmbar i{display:block;height:100%;background:var(--ok)}
+.hmgl{display:flex;flex-direction:column;gap:2px}
+.hmg{display:flex;align-items:center;gap:10px;padding:6px 2px;cursor:pointer}
+.hmg input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--acc);margin:0;cursor:pointer}
+.hmg.done .hmt{text-decoration:line-through;color:var(--mute)}
+.hmt{flex:1;min-width:0}.hmn{color:var(--mute);font-size:13px}
+.hmx{background:none;border:0;color:var(--mute);cursor:pointer;font-size:20px;line-height:1;padding:0 6px}.hmx:hover{color:var(--bad)}
+.hmdlg{min-width:0;padding:16px;max-height:88vh;overflow:auto;box-sizing:border-box}.hmdlg .hmg{cursor:default;border-bottom:1px solid var(--line)}
+.hmhelp{margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--panel2);font-size:13px;line-height:1.55}
+.hmadd{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}.hmadd input[type=text]{width:min(220px,100%)}.hmadd input[type=number]{width:80px}
+.hmsug{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.hmquote{font-size:16px;line-height:1.5;margin:2px 0 6px}
+.hmnl{display:flex;flex-direction:column}
+.hmnl a{display:flex;flex-direction:column;gap:2px;padding:7px 0;border-bottom:1px solid var(--line);color:var(--text);text-decoration:none}.hmnl a:hover b{color:var(--acc2);text-decoration:underline}
+.hmsum{margin-top:8px;font-size:14px;white-space:pre-wrap}
+/* Home, top to bottom (chess-home.js): greeting line, Your journey (its choices carry the main button), chips, skills line, grid, Try a world, news */
+.hmjw{position:relative;container-type:inline-size}.hmjw>.hmtop{display:flex;justify-content:flex-end;margin:0 0 8px}   /* the streak sits in the journey card's free corner when it is wide enough, else just above it (Leif, Nov 8) */
+@container (min-width:860px){.hmjw>.hmtop{position:absolute;top:14px;right:16px;margin:0;z-index:1}.hmjw .stc-tile .art{max-width:min(560px,calc(100% - 330px))}}
+.hmhead{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px;margin:0 0 10px}.hmhead h2{margin:0}.hmtop{display:inline-flex;align-items:center;gap:10px;margin-left:auto}
+.hmgo{flex-wrap:wrap;gap:6px;margin:0 0 6px;scrollbar-width:none}.hmgo::-webkit-scrollbar{display:none}.hmgo .chip{flex:none;padding:7px 14px;font-size:13.5px}
+.hmskl{color:var(--mute);font-size:13px;padding:2px 2px 10px;cursor:pointer;scrollbar-width:none}.hmskl::-webkit-scrollbar{display:none}.hmskl b,.hmskl span:hover{color:var(--text)}
+.hmworld{margin:12px 0 0}.hmworld>b{margin-right:4px}
+@media(max-width:599px){.hmw{display:flex;flex-direction:column}.hmw>.hmhead{order:-2}.hmw>.hmc{order:-1}}   /* phone: the daily puzzle board comes right after the greeting, not under the journey card (Leif, Nov 17: no scrolling to play) */
+@media(max-width:520px){.hmhead .hmtop{margin-left:0}}   /* phone: the journey army spans the card (staircase-ui.js) */
+html[data-look="classic"] .hmc,html[data-look="classic"] .hmsub{border-radius:2px}
+html[data-look="webtheme1"] .hmc{border:0;border-radius:8px;border-bottom:4px solid rgba(0,0,0,.35)}
+html[data-look="webtheme1"] .hmsub{border:0;border-radius:6px}
+html[data-look="webtheme2"] .hmc,html[data-look="webtheme2"] .hmsub{border-radius:6px}
+
+/* ---------- small screens ---------- */
+#mb-bar,#mb-back{display:none}
+@media (max-width:820px){
+  html,body{max-width:100vw}
+  .pbform{max-width:100%}.pbl{width:auto;min-width:70px}
+  .pbgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .wcards{grid-template-columns:1fr 1fr}
+  .acsubs{flex-wrap:wrap}.acsubs .acs{white-space:nowrap}
+  /* side-menu layouts: a slim top bar with a Menu button, the menu slides in over the page */
+  html[data-look="classic"] body,html[data-look="webtheme1"] body{flex-direction:column!important}
+  html[data-look="classic"] #w1-main,html[data-look="webtheme1"] #w1-main{width:100%}
+  html #w1-bar{display:none}   /* one header on a phone: the Menu bar (#mb-bar) shows the page title */
+  #mb-bar{display:flex;align-items:center;gap:10px;flex:none;padding:8px 10px;background:var(--panel);border-bottom:1px solid var(--line);color:var(--text);position:relative;z-index:50}
+  #mb-bar button{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;font-size:15px;padding:6px 12px;cursor:pointer}
+  #mb-bar b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #cl-side,#w1-side{position:fixed!important;top:0;left:0;bottom:0;width:min(290px,86vw)!important;z-index:1600;transform:translateX(-105%);transition:transform .18s!important;box-shadow:4px 0 18px #0008!important}
+  html.mb-open #cl-side,html.mb-open #w1-side{transform:none}
+  #mb-back{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1590}
+  html.mb-open #mb-back{display:block}
+  /* top-bar layout: let the bar wrap and keep drop-downs on screen */
+  html #w2-top{height:auto!important}
+  html #w2-top .w2-in{flex-wrap:wrap!important;height:auto!important;padding:4px 10px!important;row-gap:0}
+  html #w2-top .w2-brand{display:none!important}
+  html #w2-top .w2-menu{flex-wrap:wrap!important;height:auto!important}
+  html #w2-top .w2-m,html #w2-top .w2-b{height:40px!important}
+  html #w2-top .w2-b{padding:0 10px!important}
+  html #w2-top .w2-dd{top:40px!important;max-width:92vw}
+  html #w2-top .w2-sp{display:none!important}
+  html #w2-top .w2-tools{margin-left:auto;display:flex;gap:6px;align-items:center}
+  #ms-menu .ib{padding:6px 10px}
+}
+@media (max-width:520px){
+  .wcards{grid-template-columns:1fr}
+  .hmc{padding:12px}
+  .pbseg span{padding:7px 12px}
+  .pbrow{gap:6px}
+}
+
+/* My games */
+.mgw{width:100%;max-width:1000px}
+.mgbar{gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}.mgbar input[type=text]{flex:1;min-width:180px}
+.mglist{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.mgr{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}.mgr:last-child{border-bottom:0}
+.mgd{width:84px;color:var(--mute);font-size:13px;flex:none}.mgt{flex:1;min-width:160px;overflow:hidden;text-overflow:ellipsis}.mgres{width:34px;text-align:center;font-weight:600;flex:none}
+html[data-look="classic"] .mglist{border-radius:2px}
+
+/* Get books window (Library) */
+.gbw{padding:14px;max-height:90vh;overflow:auto;box-sizing:border-box}
+.gbw .gbtop{flex-wrap:wrap}.gbw #gbs{min-width:150px}
+.gbw .gbb{background:var(--acc)!important;color:var(--onacc,#fff)!important;border-color:var(--acc)!important;white-space:nowrap;flex:none}
+.gbw .card{overflow-wrap:anywhere}
+@media(max-width:520px){.gbw{padding:12px 10px}.gbw #gbs{flex-basis:100%}.gbw #gbl{max-height:44vh!important}#p-library .bk .cv{height:110px}}
+
+/* interactive book reader: book on the left, board on the right; on phones the board sits above the book */
+.bkr{display:flex;flex:1;min-height:0;width:100%}
+.bkr iframe{min-width:0}
+.bkp{width:clamp(280px,32vw,460px);flex:none;border-left:1px solid var(--line);padding:8px;overflow:auto;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;background:var(--panel)}
+.bkp .bkp-bd{display:flex;justify-content:center;container-type:inline-size;width:100%}
+/* board squares never wider than the panel: the app's own square size (--csz, from the window) is only the upper limit */
+.bkp .bkp-bd .acb{--sz:min(var(--csz,56px),calc((100cqw - 8px)/8))}.bkp .bkp-cap{text-align:center;min-height:18px}.bkp .bkp-note{color:var(--warn,#e0a030);text-align:center}
+.bkp.bkp-closed .bkp-bd,.bkp.bkp-closed .bkp-cap,.bkp.bkp-closed .bkp-nav,.bkp.bkp-closed .bkp-note,.bkp.bkp-closed .bkp-hide{display:none}
+@media(max-width:820px){.bkr{flex-direction:column}.bkp{width:auto;border-left:0;border-bottom:1px solid var(--line);order:-1;max-height:62vh}.bkp.bkp-closed{max-height:none}}
+/* HTML books: the panel is a board dock floating over the page (book-reader.js puts it on the diagram); the tools sit in the top bar (#cbtools) */
+.bkw{position:relative;flex:1;min-width:0;min-height:0;display:flex;overflow:hidden}.bkw iframe{flex:1;min-width:0}
+.bkp.bkdock{position:absolute;z-index:40;flex:none;width:auto;max-height:none;order:0;padding:4px;gap:4px;border:1px solid var(--line);border-radius:10px;overflow:visible;box-shadow:0 1px 5px rgba(0,0,0,.14)}
+.bkp.bkdock.bkp-closed{display:none}.bkdock .bkp-scan{order:9}
+.bkdock .bkp-ctl{position:absolute;top:8px;right:8px;z-index:5;display:flex;gap:4px}.bkdock .bkp-ctl .ib{padding:0 7px;line-height:1.4;opacity:.75}.bkdock .bkp-ctl .ib:hover{opacity:1}
+.bkdock .bkp-nav{margin:0}.bkdock .bkp-nav .ib{padding:1px 8px}.bkdock .bkp-confirm:empty{display:none}
+.bkp.bkdock.bkdock-big{position:fixed;left:50%!important;top:50%!important;transform:translate(-50%,-50%);z-index:200;max-height:96vh;max-width:100vw;overflow:auto;box-shadow:0 0 0 100vmax rgba(0,0,0,.6)}
+.bkp-tb{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.bkp-tb .ib{padding:2px 8px;font-size:13px;white-space:nowrap}.bkp-bmw,.bkp-mw{position:relative;display:inline-flex;gap:2px}
+.bkp-pop{position:absolute;right:0;top:calc(100% + 4px);z-index:300;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,.35);min-width:220px;max-width:min(420px,90vw)}
+.bkp-menu{flex-direction:column;gap:2px}.bkp-menu .ib{display:block;width:100%;text-align:left}
+.pbmodes{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}.pbmodes .ib.on{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
+/* Analysis (Nov 3, Leif): board and analysis side by side from 900px; the board shrinks to the room left of the 380px panel (cqw = #anw width) and the window height */
+@media (min-width:900px){#anw{container-type:inline-size}#anw>#anside{flex:1 1 200px;min-width:200px;max-width:560px}#anw>#anleft{flex:0 0 auto;min-width:0;max-width:calc(var(--csz)*8 + 40px)}#anw #anleft{--csz:clamp(44px,min(calc((100cqw - 440px)/8),calc((100vh - 240px)/8)),80px)}}
+/* reader top bar on a phone (Nov 3): tools wrap to full-width rows (a sideways scroll would clip the Tools menu), compact buttons, small status, no "Open in new tab" */
+@media (max-width:700px){#cbstat{flex:1 1 100%!important;font-size:11px}#cbtools{flex:1 1 100%!important;min-width:0}#cbtools .bkp-tb{gap:3px}#cbtools .bkp-tb .ib{padding:2px 6px;font-size:12px}#cbtools .bkp-pop{position:fixed;left:8px;right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:none;max-height:70vh;overflow:auto}a.ib[target="_blank"][href*="/books/"]{display:none}}
+/* library covers (Nov 9): room for the corner buttons, long titles cut at 3 lines */
+#p-library .bk:not(.fdt) .cv{padding:30px 12px 10px;color:#fff}/* book covers are fixed dark in every theme, so the title is fixed white; folder tiles follow the theme panel */#p-library .fdt .cv{padding:30px 12px 10px}#p-library .cv .cvt{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.25}
+/* Bots tab (Nov 9): board in the middle, bot list beside it (under it on a phone), the setup under the board */
+.pbacw{margin-top:10px;gap:20px}.pbleft{width:min(100%,calc(var(--csz,56px)*8 + 44px))}
+.pbside2 .pbform{margin-top:0;padding:12px;max-width:none}.pbside2 .pbhead{margin-bottom:8px}.pbside2 .pbplay{margin-top:10px;padding:10px}
+.pbside2{width:360px}.pblist{display:flex;flex-direction:column;gap:6px;max-height:min(420px,50vh);overflow-y:auto;overflow-x:hidden;padding-right:2px}
+.pbgh{font-size:12px;font-weight:700;color:var(--mute);letter-spacing:.05em;text-transform:uppercase;margin:8px 0 0}.pbgh:first-child{margin-top:0}
+html .pblist .pbcard{flex-direction:row;text-align:left;padding:8px 10px;gap:10px;border:2px solid var(--line);border-radius:10px;background:var(--panel);min-height:52px;width:100%;box-shadow:none}
+html .pblist .pbcard:hover{background:var(--panel2);border-color:var(--acc)}html .pblist .pbcard.on{border-color:var(--acc);box-shadow:inset 4px 0 0 var(--acc)}
+.pbtile{border-radius:10px!important;width:40px;height:40px;font-size:15px}.pbav.big.pbtile{width:64px;height:64px;font-size:22px}
+.pbtx{flex:1;min-width:0}.pbnm{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.pbbio{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbboss{font-size:11px;font-weight:700;color:var(--acc2);border:1px solid var(--acc2);border-radius:6px;padding:0 5px}.pbck{flex:none;width:18px;color:var(--acc);font-weight:700}
+.pbcats{margin-bottom:6px}
+@media(max-width:700px){.pbside2{width:100%}.pblist{max-height:60vh}html .pblist .pbcard{min-height:56px}}
+@media(prefers-reduced-motion:no-preference){html .pblist .pbcard:active{transform:scale(.97)}}
+/* bot pictures (tile): icon = tinted mask, portrait = cropped img, dragons = leaf-shaped double-border tile (shape, not colour) */
+.pbtile{position:relative;overflow:hidden}.pbpic{position:absolute;inset:0;width:100%;height:100%}.pbmask{background:currentColor;-webkit-mask:center/68% no-repeat;mask:center/68% no-repeat}img.pbpic{object-fit:cover;object-position:50% 15%}.pbprobe{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.pbmask~.pbmk,img.pbpic~.pbmk{visibility:hidden}
+.pbtile.pbdrag{border:3px double var(--acc)!important;border-radius:50% 6px 50% 6px!important}
+/* Bot labs (Nov 9): one column, big targets on a phone, the match board the same size as the game board */
+.blw{width:100%;max-width:980px}.blcard{margin:0 0 12px}.blh{display:block;font-size:16px;margin:10px 0 4px}.blcard>.blh:first-child{margin-top:0}
+.blrow{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:8px 0}.blrow .bllab{min-width:150px}.blrow select,.blrow input[type=text],.blrow input[type=number]{min-height:34px;max-width:100%}.blrow input[type=text]{flex:1;min-width:160px;max-width:320px}
+.blrow input[type=range]{flex:1 1 140px;min-width:100px;max-width:320px}.blout{flex:1 1 220px;min-width:0}.blact{margin-top:14px}.blopts{margin:6px 0 0;padding-left:18px}.blopts li{margin:4px 0}
+.blwatch{gap:20px;align-items:flex-start;margin-top:8px}.blside{flex:1 1 260px;min-width:0}.bltab{border-collapse:collapse;margin-top:8px;width:100%}.bltab th,.bltab td{text-align:left;padding:3px 8px 3px 0;border-top:1px solid var(--line)}
+.bsp[aria-pressed=true]{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
+.blgauge .tzw,.blgauge .tzh{opacity:.5}.blgauge .tzw{background:repeating-linear-gradient(45deg,currentColor 0 1px,transparent 1px 5px)}.blgauge .tzh{background:repeating-linear-gradient(45deg,currentColor 0 1px,transparent 1px 4px),repeating-linear-gradient(-45deg,currentColor 0 1px,transparent 1px 4px)}.blz{font-weight:600;border-width:2px}.blz:not([hidden]){border-style:solid}.blzh{margin:2px 0 8px;padding:6px 8px;border-left:3px solid currentColor}.bltr input[type=number]{min-width:64px}
+@media(max-width:700px){.blrow .bllab{min-width:100%}.blrow select,.blrow input,.blrow .ib,.blrow .pri{min-height:44px}.bltr .ib{min-width:44px}.blrow input[type=text]{max-width:none}.blrow input[type=range]{max-width:none}}
+/* Bot labs > Technical > Engine tools (Nov 15): the old Engine Lab sits 5 boxes deep, so its boards follow their box, not the window (they made the screen 410px wide on a 380px phone), and the global "details div" indent stays off the boards (it pushed every square 11px). 32px = margin and frame, up to 16px a side; coordinates outside add the rank column (0.4 of a square + 21px) */
+#bl-old .acw{container-type:inline-size}#bl-old .acw :is(.acbw,.acb){--sz:min(var(--csz,56px),var(--fit,9999px),calc((100cqw - 32px)/8))}#bl-old .acw :is(.acbw[data-co=out],[data-co=out] .acb){--sz:min(var(--csz,56px),var(--fit,9999px),calc((100cqw - 54px)/8.4))}#bl-old div:has(>.acbw),#bl-old .acbw,#bl-old .acbw div{border-left:0;padding-left:0;margin-top:0}#bl-old .row{flex-wrap:wrap}
+/* the Watch a match board stays game-board size (it may use the card's padding), but with coordinates outside its rank column pushed it 8px off a 380px screen */
+.blwatch :is(.acbw[data-co=out],[data-co=out] .acb){--sz:min(var(--csz,56px),var(--fit,9999px),calc((100vw - 48px)/8.4))}
+/* Home on laptop widths (Leif, Nov 9): no scrolling for the main things. Left: journey, then daily goals. Right: the daily puzzle. The quote and the news sit below. The puzzle card is unwrapped (display:contents) so its parts can sit in the page grid. */
+@media (min-width:1200px) and (max-width:1499px){
+  .hmw{max-width:1900px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;column-gap:20px;align-items:start}
+  .hmw>.hmhead,.hmw>#hmn{grid-column:1/-1}
+  .hmw>.hmc,.hmw>.hmc>.hmgrid,.hmw>.hmc>.hmgrid>.hmcol:not(.hmpc){display:contents}
+  .hmw>.hmjw{grid-column:1;grid-row:2}.hmw>.hmgo{grid-column:1;grid-row:3}.hmw #hmg{grid-column:1;grid-row:4;margin-top:12px}.hmw>#hmsk{grid-column:1;grid-row:5}
+  .hmw .hmpc{grid-column:2;grid-row:2/span 5;display:flex;flex-direction:column;gap:14px;min-width:0}.hmw #hmp{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .hmw #hmq{grid-column:1/-1;grid-row:7;margin-top:18px}.hmw>#hmn{grid-row:8}
+  div:has(> #acbody > .hmw){max-width:1900px!important}}
+.blchks{display:flex;flex-wrap:wrap;gap:6px 14px;flex:1 1 220px}.blchks .pbchk{min-height:28px}.blchks input:disabled+*,.blchks label:has(input:disabled){opacity:.5;cursor:default}
+/* bot cards keep their full height in the scrolling list; the bio wraps instead of being cut */
+html .pblist .pbcard{flex:none;height:auto}.pblist .pbbio{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.35}.pblist .pbtx{gap:2px}
+/* Army reward (Leif, Nov 9): the special board and capture effect for finishing the Original army. html.rwd is set by chess-settings.js. Gold in every look, fire in Dragon. The long diagonal (a1-h8, the fianchetto diagonal) is every 7th square from the 8th. */
+html.rwd .acb{--sqL:#f3ead8;--sqD:#7a6642;--coL:#000;--coD:#fff}
+html.rwd .acb .chs{box-shadow:inset 0 0 0 1px rgba(212,160,23,.4)}
+html.rwd .acb .chs:nth-child(7n+1):not(:first-child):not(:nth-child(64)){background-image:linear-gradient(to top right,transparent 30%,rgba(242,210,122,.55) 50%,transparent 70%);background-size:240% 240%;background-position:50% 50%}
+@keyframes rw-sheen{0%,55%{background-position:0 100%}100%{background-position:100% 0}}
+html.mo.rwd .acb .chs:nth-child(7n+1):not(:first-child):not(:nth-child(64)){animation:rw-sheen 6s ease-in-out infinite}
+html.rwd[data-look="dragon"] .acb{--sqL:#d9cde0;--sqD:#5a4470;--coL:#000;--coD:#fff}
+html.rwd[data-look="dragon"] .acb .chs{box-shadow:inset 0 0 0 1px rgba(255,106,61,.32)}
+html.rwd[data-look="dragon"] .acb .chs.d{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke='%23ff6a3d' stroke-width='1' stroke-linecap='round' stroke-linejoin='round' opacity='.5'%3E%3Cpath d='M3 31L13 23L11 15L21 8M13 23L26 27L35 20M26 27L29 36'/%3E%3C/svg%3E");background-size:100% 100%}
+html.rwd[data-look="dragon"] .acb .chs:nth-child(7n+1):not(:first-child):not(:nth-child(64)){background-image:linear-gradient(to top right,transparent 30%,rgba(255,138,92,.5) 50%,transparent 70%);background-size:240% 240%;background-position:50% 50%}
+.rwfx{position:fixed;z-index:1500;pointer-events:none}
+.rwfx b{position:absolute;inset:8%}.rwfx i{position:absolute}
+.rwfx i:nth-child(1){left:16%;animation-delay:.04s}.rwfx i:nth-child(2){left:37%;animation-delay:.16s}.rwfx i:nth-child(3){left:58%;animation-delay:.08s}.rwfx i:nth-child(4){left:77%;animation-delay:.22s}
+.rwfx.gold b{border-radius:50%;border:2px solid #e2b53a;box-shadow:0 0 5px rgba(226,181,58,.55),inset 0 0 5px rgba(226,181,58,.3);animation:rw-splash .8s ease-out forwards}
+.rwfx.gold i{top:62%;width:3%;height:14%;border-radius:2px;background:linear-gradient(#f6e3a1,#d4a017);opacity:0;animation:rw-drip .8s ease-in forwards}
+@keyframes rw-splash{0%{transform:scale(.25);opacity:1}100%{transform:scale(1.05);opacity:0}}
+@keyframes rw-drip{0%{transform:translateY(-40%) scaleY(.6);opacity:0}25%{opacity:1}100%{transform:translateY(280%) scaleY(1.6);opacity:0}}
+.rwfx.fire b{inset:-18%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath stroke='%23ff7a4a' d='M20 36C8 30 12 18 18 12C18 18 24 18 22 5C32 14 34 28 20 36Z'/%3E%3Cpath stroke='%23ffc9a3' d='M20 33C15 29 17 23 20 19C23 23 25 29 20 33Z'/%3E%3C/svg%3E") center/82% no-repeat;filter:drop-shadow(0 0 4px rgba(255,106,61,.85));animation:rw-burn .9s ease-out forwards}
+.rwfx.fire i{bottom:22%;width:6%;height:6%;border-radius:50%;background:#ffb38a;box-shadow:0 0 6px #ff6a3d;opacity:0;animation:rw-rise .85s ease-out forwards}
+@keyframes rw-burn{0%{transform:scale(.5) translateY(20%);opacity:0}30%{opacity:1}100%{transform:scale(1.15) translateY(-25%);opacity:0}}
+@keyframes rw-rise{0%{transform:translate(0,0);opacity:1}100%{transform:translate(45%,-340%);opacity:0}}
+/* Layout A (Leif, Nov 9) for the Fianchetto and Dragon looks: the menu holds the 8 main items; a section's pages are tabs in the top strip; a jump box (Ctrl+K). Menu: full list from 1200px, icon rail 821-1199px, bottom bar on a phone. */
+#w1-bar .w1-tabs{display:flex;gap:4px;align-items:center;min-width:0;flex:1;overflow-x:auto;scrollbar-width:none}#w1-bar .w1-tabs::-webkit-scrollbar{display:none}
+#w1-bar .w1-t{flex:none;background:none;border:0;border-bottom:3px solid transparent;color:inherit;font:inherit;font-weight:600;font-size:15px;padding:4px 11px;cursor:pointer;white-space:nowrap;border-radius:6px 6px 0 0}
+#w1-bar .w1-t:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+#w1-bar .w1-t.on{color:var(--w1on,var(--text));border-bottom-color:var(--w1mark,var(--acc));font-weight:800}
+#w1-bar .w1-jump{flex:none;margin-left:auto;background:color-mix(in srgb,currentColor 8%,transparent);border:1px solid color-mix(in srgb,currentColor 40%,transparent);color:inherit;font:inherit;font-size:13px;border-radius:999px;padding:4px 12px;cursor:pointer;white-space:nowrap}
+#w1-bar .w1-jump:hover{border-color:currentColor}#w1-bar kbd{font:inherit;font-size:11px;opacity:1;margin-left:6px;background:none;border:0;color:inherit;padding:0}
+html[data-look="dragon"] #w1-bar :is(.w1-jump,.w1-t:not(.on)){color:var(--text)}html[data-look="fianchetto"] #w1-bar{--w1on:var(--fi-k);--w1mark:var(--fi-g)}html[data-look="dragon"] #w1-bar{--w1mark:var(--dr-f)}
+#lkjump{position:fixed;inset:0;z-index:2100;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:flex-start;padding:12vh 12px 0}
+.lkj{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.lkj input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+.lkjl{max-height:50vh;overflow:auto;margin-top:8px;display:flex;flex-direction:column}
+.lkjl button{display:flex;justify-content:space-between;gap:10px;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer}
+.lkjl button:hover,.lkjl button.on{background:var(--panel2)}.lkjl button.on{box-shadow:inset 3px 0 0 var(--acc)}
+.lkjl span{font-size:12px;color:var(--mute)}.lkjn{padding:8px 10px;color:var(--mute)}
+@media (min-width:821px) and (max-width:1199px){
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-side{width:68px}html[data-look="dragon"] #w1-side{background-size:50px auto,auto,32px 32px}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-side .w1-logo{padding:14px 0;justify-content:center}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-side :is(.w1-logo span,.w1-g span,.w1-foot select){display:none}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-side .w1-g{justify-content:center;padding:12px 0}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-side .w1-foot{padding:8px 6px}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-side .w1-look{font-size:0!important;padding:9px 0!important}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-side .w1-look::before{content:"\2699";font-size:19px}}
+/* Phone (Leif, Nov 10): our two looks use the same top Menu bar and slide-in menu as every other look. The bottom tab bar is gone: it sat in the strip a phone keeps for its own gestures and covered the page. */
+/* Phone tap targets (Leif, Nov 10; tools/layout-scan.js): every control is at least a finger wide and tall. Board squares and pieces are let off. The round Settings button stays clear of the gesture strip. */
+@media (max-width:820px){
+  :is(button,select,summary,[role=button],[role=tab],input:not([type=checkbox],[type=radio],[type=range],[type=color])):not(.acb *,.chs,.sq){min-height:44px!important;min-width:44px!important}
+  html{--fab-b:calc(40px + env(safe-area-inset-bottom,0px));--fab-s:44px}
+  #pnew,#ores,#odr{flex:none;white-space:nowrap}
+  input[type=range]{min-height:44px}input[type=color]{min-width:44px;min-height:44px}label:has(>input:is([type=checkbox],[type=radio])){min-height:44px;display:inline-flex;align-items:center;gap:8px}   /* sliders, colour pickers and checkbox rows are finger-sized too */   /* game buttons keep their words (layout-scan: New game was cut beside the clock) */
+  /* our two looks keep their tab row under the Menu bar, scrolling sideways; Jump to (a keyboard tool) is hidden: it covered the tabs */
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-bar:has(.w1-t){display:flex;padding:4px 10px;overflow-x:auto;flex-wrap:nowrap}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-bar :is(.w1-jump,.w1-title,h1,h2){display:none}
+  html:is([data-look="fianchetto"],[data-look="dragon"]) #w1-bar .w1-t{flex:none}}
+/* Play > Bots on very wide screens (Leif, Nov 9): three zones instead of empty sides. The bot list left (tall, full text), the board in the middle, the chosen bot and Play button right. CSS only: the side column is unwrapped (display:contents). */
+@media (min-width:1700px){
+  div:has(> #acbody > .pbw){max-width:1900px!important}
+  .pbw{max-width:none!important;width:100%}
+  .pbw .pbacw{display:grid!important;grid-template-columns:minmax(300px,440px) auto minmax(300px,440px);justify-content:center;align-items:start;gap:24px;max-width:none!important;width:100%}
+  .pbw .pbside2{display:contents}
+  .pbw #pblist{grid-column:1;grid-row:1;max-height:calc(100vh - 230px)!important;overflow:auto;overflow-x:hidden;min-width:0}   /* its cards stayed wider than the column and covered the clock pick (layout-scan) */
+  .pbw .pbleft{grid-column:2;grid-row:1}
+  .pbw #pbside{grid-column:3;grid-row:1}}
+/* Home trends block: Improving beside Current weakness; the range buttons small */
+.hmtw2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}@container (max-width:420px){.hmtw2{grid-template-columns:1fr}}
+#hmtwr .ib{padding:2px 9px;font-size:12px;min-height:0}#hmtw{cursor:pointer}
+/* Entrance (Leif, Nov 9): when the Fianchetto or Dragon look opens, the menu items slide in one after another and the page rises in. html.lk-in is set for the first 1.5 s by the layout script; only with motion on (html.mo). */
+@keyframes lk-slide{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
+@keyframes lk-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes lk-pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.08)}100%{opacity:1;transform:none}}
+html.mo.lk-in #w1-side .w1-logo{animation:lk-pop .5s ease-out both}
+html.mo.lk-in #w1-side .w1-g{animation:lk-slide .4s ease-out both}
+html.mo.lk-in #w1-side .w1-g:nth-of-type(1){animation-delay:.10s}html.mo.lk-in #w1-side .w1-g:nth-of-type(2){animation-delay:.16s}html.mo.lk-in #w1-side .w1-g:nth-of-type(3){animation-delay:.22s}html.mo.lk-in #w1-side .w1-g:nth-of-type(4){animation-delay:.28s}
+html.mo.lk-in #w1-side .w1-g:nth-of-type(5){animation-delay:.34s}html.mo.lk-in #w1-side .w1-g:nth-of-type(6){animation-delay:.40s}html.mo.lk-in #w1-side .w1-g:nth-of-type(7){animation-delay:.46s}html.mo.lk-in #w1-side .w1-g:nth-of-type(8){animation-delay:.52s}
+html.mo.lk-in #w1-bar .w1-tabs>*{animation:lk-rise .35s ease-out .3s both}
+html.mo.lk-in #acbody :is(.card,.hmc,.acmsg,.wcard,.hmjw,.acbw){animation:lk-rise .45s ease-out both;animation-delay:.35s}
+html.mo.lk-in #acbody :is(.card,.hmc,.wcard):nth-child(2){animation-delay:.43s}html.mo.lk-in #acbody :is(.card,.hmc,.wcard):nth-child(3){animation-delay:.51s}html.mo.lk-in #acbody :is(.card,.hmc,.wcard):nth-child(n+4){animation-delay:.59s}
+#hmtwr .ib.on{color:var(--onacc)}html[data-look="fianchetto"] #hmtwr .ib.on{color:var(--fi-c)}html[data-look="dragon"] #hmtwr .ib.on{color:var(--bg)}
+/* dialogs: back top left, submit top right (core.js A.dlgTop) */
+.dlg .hd{display:flex;align-items:center;gap:8px;flex:none}.dlg .hd .dlg-l,.dlg .hd .dlg-r{display:flex;gap:6px;flex:none}.dlg .hd .dlg-r{margin-left:auto}.dlg .hd .ib,.dlg .hd .pri{padding:5px 12px;font-size:14px;min-height:0}
+/* Home footer: credits, report an issue */
+.hmfoot{grid-column:1/-1;grid-row:9;display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:22px;padding-top:12px;border-top:1px solid var(--line)}.hmfl{background:none;border:0;padding:0;color:var(--mute);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}.hmfl:hover{color:var(--text)}.hmfoot>span{margin-left:auto}
+/* A bot game on very wide screens (Leif, Nov 9): three zones. Left: whose move, the move list, the game buttons. Middle: the board. Right: the opponent and chat. CSS only: the side column is unwrapped (display:contents); the last row takes the spare height so the left items stay together. */
+@media (min-width:1700px){
+  div:has(> #acbody > .acw #pbd){max-width:1900px!important}   /* the game screen only: the bot setup screen (.pbacw) has the same board id and was pulled into this grid (layout-scan, Nov 10) */
+  .acw:not(.pbacw):has(#pbd){display:grid!important;grid-template-columns:minmax(280px,380px) auto minmax(300px,440px);grid-template-rows:repeat(7,auto) 1fr;grid-auto-flow:row dense;justify-content:center;align-items:start;column-gap:24px;row-gap:10px}
+  .acw:not(.pbacw):has(#pbd)>.acside{display:contents}
+  .acw:not(.pbacw):has(#pbd)>.ckw{grid-column:2;grid-row:1/-1}
+  .acw:not(.pbacw):has(#pbd)>.acside>*{grid-column:1;min-width:0}
+  .acw:not(.pbacw):has(#pbd)>.acside>:is(#pbc,#plive,.card){grid-column:3}
+  .acw:not(.pbacw):has(#pbd)>.acside>#pbc{grid-row:1/-1}
+  .acw:not(.pbacw):has(#pbd)>.acside>#pst{order:-2}.acw:not(.pbacw):has(#pbd)>.acside>#pml{order:-1;max-height:calc(100vh - 420px)}}
+/* the opponent above the board (chess-bots.js mount): picture, name, title and the last thing they said, as wide as the board */
+.bstrip{max-width:calc(var(--csz,56px)*8);margin:0 0 6px}.ostrip{width:100%}.ostav{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:20%;overflow:hidden;background:var(--panel2);border:1px solid var(--line);font-weight:700;font-size:18px}.ostrip .ostnm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.ostrip .ostclk{margin-left:auto;font-variant-numeric:tabular-nums}.ostrip .osay{font-style:italic;min-height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bstrip .row{flex-wrap:nowrap!important}.bstrip #bsay{font-style:italic;min-height:1.35em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bstrip #bti{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:has(#lookpick) #ov{z-index:2200}   /* a question asked from inside the Settings window shows above it */
+/* Phone boards (Nov 16): the app's --csz counts only the window, not the 24px side padding of the screen, the board's own 12px margin, the Analysis eval bar (22px + 8px gap) or the rank column of "coordinates outside" (.4 of a square + up to 16px). Lobby board, Analysis board and Board Sense boards were 8-30px too wide, so the page scrolled sideways. These shrink only the squares on those screens, below 768px. */
+@media(max-width:767px){
+ :is(#pbd,.bs-body) :is(.acbw,.acb){--sz:min(var(--csz,56px),var(--fit,9999px),calc((100vw - 72px)/8))}
+ :is(#pbd,.bs-body) :is(.acbw[data-co=out],[data-co=out] .acb){--sz:min(var(--csz,56px),var(--fit,9999px),calc((100vw - 88px)/8.4))}
+ .bs-top{flex-wrap:wrap}
+}
+@media(max-width:599px){   /* Analysis: from 600px the board column sizes from the room beside the side column (rule below), only a phone uses the window width */
+ #anw #anleft{--csz:clamp(26px,min(calc((100vw - 102px)/8),calc((100vh - 280px)/8)),80px)}
+ #anw #anleft:has([data-co=out]){--csz:clamp(26px,min(calc((100vw - 118px)/8.4),calc((100vh - 280px)/8)),80px)}
+}
+/* style.css "details div" (2px bar, 9px indent, 4px gap) made every square of a board inside a fold 11px wider; boards inside any fold keep their squares clean (Nov 16) */
+details :is(.acbw,.acb),details :is(.acbw,.acb) div{border-left:0;padding-left:0;margin-top:0}
+/* Phone, 320px (Nov 16): Settings > Board slider rows (label 140px + slider + value 70px = 359px) wrap, and the look picker's preview frame (fixed 460px) shrinks to the window */
+@media(max-width:767px){details.sbc .row:has(>input[type=range]){flex-wrap:wrap}details.sbc .row>input[type=range]{flex:1 1 120px!important;min-width:0}#lookpick .pvf{width:100%;max-width:460px}}
+/* Courses > "Also in your Library" and "Course puzzle sets" buttons carry whole course titles: they wrap instead of running off a 320px screen */
+button.ib:is([data-cp],[data-crs]){white-space:normal;max-width:100%;text-align:left}
+/* Side panels stay beside the board from 600px (Leif, Nov 17): the board scales down first (squares from the room left of a 200px side column, never above the app's own size --csz0), the side column shrinks to 200px; only a phone stacks them. --csz0 keeps the root size, because --csz cannot refer to itself. */
+:root{--csz0:var(--csz)}
+@media(min-width:600px) and (max-width:1699px){
+  .acw:has(>.acside,>.pbside2){container-type:inline-size}   /* only rows that really have a side column; the row may still wrap when even the smallest board plus a 200px column do not fit (about 430px), so nothing runs off sideways */
+  .acw:has(>.acside,>.pbside2)>:not(.acside):not(.pbside2){--csz:clamp(44px,min(var(--csz0),calc((100cqw - 270px)/8)),200px);min-width:0}
+  .acw:has(>.acside,>.pbside2)>:is(.acside,.pbside2){flex:1 1 200px;width:auto;min-width:200px;max-width:360px}
+  .acw:has(>#sbcol){container-type:inline-size;flex-wrap:nowrap}   /* Settings: board column beside the cards; the cards column may shrink (its text wraps) instead of dropping under the board */
+  .acw:has(>#sbcol)>:not(#sbcol){min-width:0!important}
+}
+/* Analysis 600-899px (Nov 17): the board column sized to its widest line (the one-row button strip), so the side column dropped under it; give it the board width and let its lines wrap */
+@media(min-width:600px) and (max-width:899px){#anw>#anleft{flex:0 1 calc(var(--csz)*8 + 50px);min-width:0;--csz:clamp(44px,min(var(--csz0),calc((100cqw - 270px)/8),calc((100vh - 280px)/8)),80px)}}
+#pra{white-space:normal}   /* Profile: the long button label wraps in a narrow column */
+/* Board never below 44px squares (Leif, Nov 17): when board (352px) + a 200px side column do not fit the row, the side column folds into an in-place Board | panel switch (.bptabs, made by chess-board-ui.js); one view at a time, the board first. Same container as the rule above. */
+.bptabs{display:none}
+@media(min-width:600px) and (max-width:1699px){@container (max-width:621px){
+  .acw>.bptabs{display:flex;gap:6px;flex:1 0 100%;order:-1}.bptabs button{flex:1 1 0;min-height:44px}
+  .acw:has(>.bptabs):not([data-bpv=p])>:is(.acside,.pbside2){display:none}
+  .acw:has(>.bptabs)[data-bpv=p]>:not(.bptabs):not(.acside):not(.pbside2){display:none}
+  .acw>:is(.acside,.pbside2){flex:1 1 100%;max-width:none;min-width:0}
+  .acw:has(>.bptabs)>:not(.acside):not(.pbside2):not(.bptabs){--csz:min(max(44px,min(var(--csz0),calc((100cqw - 40px)/8))),calc((100cqw - 8px)/8.4))}
+  #anw>#anleft{flex:1 1 100%;--csz:min(max(44px,min(var(--csz0),calc((100cqw - 90px)/8))),calc((100cqw - 8px)/8.4))}
+}}
+/* the six older layouts follow a style the user picked in Settings > Look (data-stylepick is set only then, so each look keeps its own shape until a style is chosen) */
+html[data-stylepick]:is([data-look="classic"],[data-look="dragon"],[data-look="fianchetto"],[data-look="moundshroud"],[data-look="webtheme1"],[data-look="webtheme2"]) :is(.card,.acmsg,.hmc,.stc-tile,.ib,.chip,select,input[type="text"],input[type="number"],input[type="search"],textarea,button.pri,.pri){border-radius:var(--st-r)}
+html[data-stylepick]:is([data-look="classic"],[data-look="dragon"],[data-look="fianchetto"],[data-look="moundshroud"],[data-look="webtheme1"],[data-look="webtheme2"]) :is(.card,.acmsg,.hmc,.stc-tile){border-width:var(--st-bw);border-style:solid}
+html[data-stylepick]:is([data-look="classic"],[data-look="dragon"],[data-look="fianchetto"],[data-look="moundshroud"],[data-look="webtheme1"],[data-look="webtheme2"]) :is(h1,h2,h3){text-transform:var(--st-up)}
+/* Me stats cards: foldable (details.mfold), fixed-layout number tables, tidy rows (Leif, Nov 18) */
+.mfs{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-height:44px;cursor:pointer;list-style:none;position:relative;padding-right:28px}
+.mfs::-webkit-details-marker{display:none}
+.mfs::after{content:"";position:absolute;right:6px;top:50%;width:8px;height:8px;border:solid var(--mute);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);transition:transform .15s}
+.mfold[open]>.mfs::after{transform:translateY(-30%) rotate(-135deg)}
+.mfold[open]>.mfs{margin-bottom:4px}
+.mtb{width:100%;table-layout:fixed;border-collapse:collapse}
+.mtb td,.mtb th{padding:2px 4px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mtb th:nth-child(2){width:54px}.mtb th:nth-child(n+3){width:40px}.mtb th:last-child{width:58px}
+.mtb td:first-child,.mtb th:first-child{text-align:left;overflow:hidden;text-overflow:ellipsis}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 18px}
+.mgrid>div{min-width:0}
+.mq-l,.mp-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mq-n,.mp-n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Openings: the explorer column must be wide enough for a board of 44px squares (8 x 44 + the 40px of the board's frame) or its board shrinks to 37px (layout-scan, Nov 18) */
+@media(min-width:900px){.opw>details#opx{flex:0 0 424px}}
+.pbrow select{max-width:100%;min-width:0;text-overflow:ellipsis}   /* a long option ("Stockfish (not found, built-in)") made the bot setup 398px wide on a 390px phone */
+/* Piece maker (piece-maker-ui.js): the preview stays on top, the controls scroll under it (12 pieces in a row, 6 x 2 under 700px) */
+.dlg:has(>#pmk){width:min(980px,96vw);max-height:calc(100vh - 76px)}
+.pmk-pv{flex:0 1 auto;max-height:45vh;overflow:auto;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:flex-start;padding:10px 14px;border-bottom:1px solid var(--line)}
+.pmk-row{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));flex:1 1 420px;max-width:660px;min-width:0;border-radius:8px;overflow:hidden}
+.pmk-row i,.pmk-b4 i{display:block;aspect-ratio:1;background:var(--sqL)}.pmk-row i:nth-child(even){background:var(--sqD)}
+.pmk-row img,.pmk-b4 img,.pmk-ph img{display:block;width:100%;height:100%;object-fit:contain}
+.pmk-strip{display:flex;flex-wrap:wrap;gap:8px}.pmk-b{display:flex;flex-direction:column;align-items:center;gap:2px;width:60px}.pmk-b .small{text-align:center;line-height:1.2;overflow-wrap:anywhere}
+.pmk-b4{display:grid;grid-template-columns:repeat(2,26px);border-radius:4px;overflow:hidden}
+.pmk-chk,.pmk-msg{flex:1 1 100%;min-width:0}.pmk-chk ul{margin:2px 0 0;padding-left:18px}.pmk-msg{font-weight:600;color:var(--text)}.pmk-msg:empty{display:none}
+.pmk-sec{margin:0 0 12px}.pmk-l{font-weight:700;margin:4px 0 6px}
+.pmk-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}.pmk-kn{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}.pmk-slots{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.pmk-t{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:2px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-size:12px;min-width:0;cursor:pointer}
+.pmk-t span{max-width:100%;overflow-wrap:anywhere;line-height:1.2}.pmk-t[aria-pressed=true]{border-color:var(--acc);font-weight:700}
+.pmk-ph{display:block;width:40px;height:40px;color:var(--mute)}.pmk-slots .pmk-ph{background:var(--sqL);border-radius:4px}
+.pmk-chips{display:flex;flex-wrap:wrap;gap:6px}.pmk-chips .chip{display:inline-flex;align-items:center;gap:4px;border-width:2px;min-height:32px}.pmk-chips .chip[aria-pressed=true]{border-color:var(--acc);font-weight:700}
+.pmk-sw{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid var(--line)}
+.pmk-cols{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px}.pmk-cols label{display:flex;align-items:center;gap:6px}
+.pmk-knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:4px 18px;margin-top:8px}
+.pmk-k{display:flex;align-items:center;gap:8px;min-width:0}.pmk-k span{flex:0 0 112px}.pmk-k input,.pmk-k select{flex:1 1 80px;min-width:0}.pmk-k b{flex:0 0 36px;text-align:right;font-variant-numeric:tabular-nums}
+.pmk-e{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}.pmk-ph2{display:flex;border-radius:6px;overflow:hidden}.pmk-ph2 i{display:block;width:44px;height:44px;background:var(--sqL)}.pmk-ph2 i+i{background:var(--sqD)}.pmk-ph2 img{display:block;width:100%;height:100%;object-fit:contain}
+.pmk-more{flex-wrap:wrap}.pmk-chk .ib{margin-top:4px}
+.pmk-save{display:flex;flex-wrap:wrap;gap:8px 16px}.pmk-save label{display:flex;flex-direction:column;gap:2px;flex:1 1 200px;min-width:0}.pmk-save input{width:100%;box-sizing:border-box}
+@media(max-width:700px){.pmk-pv{padding:8px 10px}.pmk-g:not(.pmk-slots):not(.pmk-e){grid-template-columns:repeat(auto-fill,minmax(62px,1fr))}.pmk-row{grid-template-columns:repeat(6,minmax(0,1fr));flex-basis:100%;max-width:330px}.pmk-row i:nth-child(n+7):nth-child(odd){background:var(--sqD)}.pmk-row i:nth-child(n+7):nth-child(even){background:var(--sqL)}}
+/* Settings > Board > Pieces: your own sets (no notes-style bar from style.css "details div") */
+.pmy div{border-left:0;padding-left:0;margin-top:0;white-space:normal}
+.pmy{margin-bottom:10px}.pmy-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pmy-new{display:flex;align-items:center;gap:10px;padding:8px 14px 8px 8px;border:2px dashed var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font-weight:700;text-align:left;cursor:pointer}.pmy-new svg{color:var(--acc);flex:none}.pmy-new .small{display:block;font-weight:400}
+.pmy-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:6px 0;border-bottom:1px solid var(--line)}.pmy-p{display:flex;flex:none}.pmy-n{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}.pmy-b{display:flex;flex-wrap:wrap;gap:6px}
+
+/* ===== MovePanel (web/js/move-panel.js): the one move viewer. Colour tokens only. ===== */
+.mvp{display:flex;flex-direction:column;gap:6px;min-width:0;color:var(--text)}
+.mvp-bar{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.mvp-b{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:40px;min-height:40px;padding:0 10px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.mvp-b:hover:not(:disabled){border-color:var(--acc)}
+.mvp-b:disabled{opacity:.4;cursor:not-allowed}
+.mvp-b[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 30%,transparent)}
+.mvp-eng{margin-left:auto}
+.mvp-b[hidden],.mvp-book[hidden],.mvp-hint[hidden]{display:none}
+.mvp-w{font-size:12px}
+.mvp-cap{font-weight:600;min-height:20px;overflow-wrap:anywhere}
+.mvp-hint{color:var(--mute);font-size:13px}
+.mvp-book{align-self:flex-start;min-height:40px;padding:0 12px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--acc2);border-radius:8px;cursor:pointer}
+.mvp-list{display:flex;flex-direction:column;max-height:min(40vh,320px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.mvp-m{display:block;text-align:left;min-height:32px;padding:4px 8px;font:inherit;color:var(--text);background:none;border:0;border-left:3px solid transparent;cursor:pointer}
+.mvp-m:hover{background:var(--panel2)}
+.mvp-m.mine{border-left-color:var(--acc2)}
+.mvp-m.on{background:color-mix(in srgb,var(--acc) 30%,transparent);font-weight:700}
+.mvp-tag{margin-left:8px;padding:0 6px;font-size:11px;color:var(--text);border:1px solid var(--acc2);border-radius:6px}
+.mvp-mk{margin-left:8px;color:var(--mute);font-size:12px}
+.mvp-fold>summary{min-height:32px;display:flex;align-items:center;cursor:pointer;color:var(--mute)}
+.mvp-c .mvp-bar{flex-wrap:nowrap}.mvp-c .mvp-w{display:none}.mvp-c .mvp-b{min-width:36px;padding:0 6px}
+.mvp-c .mvp-eng{font-size:12px}
+.mvp-c .mvp-cap{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+@media(pointer:coarse){.mvp-b,.mvp-book{min-height:44px;min-width:44px}.mvp-m{min-height:44px}.mvp-fold>summary{min-height:44px}}
+@media(max-width:600px){.mvp .mvp-w{display:none}.mvp-list{max-height:30vh}}
+/* book lines side window */
+.bkl{display:flex;flex-direction:column;gap:8px;min-width:0;color:var(--text)}
+.bkl-head{display:flex;flex-direction:column;gap:6px}
+.bkl-sum{font-weight:600;overflow-wrap:anywhere}
+.bkl-flt{display:flex;flex-wrap:wrap;gap:4px}
+.bkl-f{min-height:36px;padding:0 10px;font:inherit;font-size:13px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.bkl-f:hover{border-color:var(--acc)}
+.bkl-f[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 30%,transparent);font-weight:700}
+.bkl-list{display:flex;flex-direction:column;max-height:min(45vh,420px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-width:0}
+.bkl-empty{padding:12px;color:var(--mute)}
+.bkl-grp{border-bottom:1px solid var(--line)}.bkl-grp:last-child{border-bottom:0}
+.bkl-grp.on>.bkl-gh{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.bkl-gh{display:flex;align-items:center;gap:6px;min-width:0;padding-right:4px}
+.bkl-g{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:6px;min-height:36px;padding:4px 8px;font:inherit;font-weight:600;text-align:left;color:var(--text);background:none;border:0;cursor:pointer}
+.bkl-car{flex:none;width:1em;text-align:center;color:var(--mute)}
+.bkl-lb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bkl-cn{flex:none;font-size:12px;color:var(--mute);white-space:nowrap}
+.bkl-o{flex:none;min-height:32px;padding:0 8px;font:inherit;font-size:12px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.bkl-o:hover{border-color:var(--acc)}
+.bkl-l{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;width:100%;min-height:32px;padding:4px 8px 4px 22px;font:inherit;font-size:13px;text-align:left;color:var(--text);background:none;border:0;border-left:3px solid transparent;cursor:pointer;overflow-wrap:anywhere}
+.bkl-l:hover{background:var(--panel2)}
+.bkl-l.on{background:color-mix(in srgb,var(--acc) 30%,transparent);font-weight:700}
+.bkl-l[data-state=unsure]{border-left-color:var(--warn)}
+.bkl-l[data-state=failed]{border-left-color:var(--bad)}
+.bkl-tx{min-width:0;overflow-wrap:anywhere}
+.bkl-st{flex:none;padding:0 6px;font-size:11px;font-weight:700;border-radius:6px;border:1px solid var(--line)}
+.bkl-l[data-state=unsure] .bkl-st{border-color:var(--warn);color:var(--warn)}
+.bkl-l[data-state=failed] .bkl-st{border-color:var(--bad);color:var(--bad)}
+.bkl-why{flex-basis:100%;font-size:12px;font-weight:400;color:var(--mute)}
+.bkl-view[hidden]{display:none}
+.bkl button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.bkl-c .bkl-list{max-height:min(30vh,240px)}.bkl-c .bkl-l{padding-left:14px}
+@media(pointer:coarse){.bkl-f,.bkl-g,.bkl-l{min-height:44px}.bkl-o{min-height:40px}}
+
+/* the lines window inside the book dock: a second column beside the board (.bkp-2col, over 560px), under the board on a phone (.bkp-lstack) */
+.bkl-host{min-width:0;overflow:hidden;display:flex;flex-direction:column}
+.bkl-host .bkl{flex:1 1 auto;min-height:0}
+.bkl-host .bkl-list,.bkl-host .bkl.bkl-c .bkl-list{flex:1 1 auto;min-height:0;max-height:none}
+.bkl-host .bkl-view{display:none}
+.bkl-host .bkl-flt{flex-wrap:nowrap}.bkl-host .bkl-f{min-height:28px;padding:0 6px;font-size:12px;min-width:0;white-space:nowrap}
+.bkl-host .bkl-head{gap:2px}.bkl-host .bkl{gap:2px}.bkl-c .bkl-list>.bkl-sum{padding:4px 8px;color:var(--mute);font-weight:600}
+.bkl-host .bkl-g{min-height:28px;padding:2px 6px}.bkl-host .bkl-o{min-height:24px;padding:0 6px}.bkl-host .bkl-l{min-height:24px;padding:2px 6px 2px 12px}.bkl-host .bkl-sum{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bkl-host .bkl-l{flex-wrap:nowrap;align-items:center}.bkl-host .bkl-tx{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bkl-host .bkl-why{flex:0 1 auto;flex-basis:auto;margin-left:auto;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
+.bkp.bkdock.bkp-2col{padding-right:calc(var(--lw) + 12px)}
+.bkp-2col .bkl-host{position:absolute;top:4px;bottom:4px;right:4px;width:var(--lw);padding-left:6px;border-left:1px solid var(--line)}
+.bkp-2col .bkp-ctl{right:calc(var(--lw) + 16px)}
+.bkp-lstack .bkp-cap,.bkp-lstack .bkp-note,.bkp-lstack .bkp-scan{display:none!important}
+.bkp-lstack .bkl-host{height:var(--lh,200px);margin-top:4px;border-top:1px solid var(--line);padding-top:4px}

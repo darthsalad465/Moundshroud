@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fianchetto layout examples</title>
+<style>
+  :root { --bg:#1f1f23; --panel:#2b2b30; --panel2:#35353b; --line:#45454c; --cream:#e9dfc8; --ink:#2b2b30; --mute:#b3ab9a; --gold:#d4a017; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: #f3ead8; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; padding: 24px 16px 60px; }
+  main { max-width: 1500px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 44px 0 4px; }
+  h2 small { font-size: 13px; font-weight: 600; background: var(--gold); color: var(--ink); border-radius: 999px; padding: 2px 10px; margin-left: 8px; vertical-align: 3px; }
+  p { margin: 4px 0 10px; color: var(--mute); max-width: 75ch; }
+  .row { display: flex; gap: 22px; flex-wrap: wrap; align-items: flex-end; margin-top: 14px; }
+  figure { margin: 0; }
+  figcaption { font-size: 12.5px; color: var(--mute); margin-top: 6px; }
+  ul { margin: 6px 0 0; padding-left: 20px; color: var(--mute); max-width: 75ch; }
+  ul b { color: #f3ead8; }
+  /* a mock screen */
+  .scr { background: #17171a; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: grid; font-size: 9px; line-height: 1.2; color: var(--mute); }
+  .scr > * { min-width: 0; min-height: 0; }
+  .nav { background: var(--panel); display: flex; gap: 3px; padding: 5px; }
+  .nav i { display: block; background: var(--panel2); border-radius: 3px; font-style: normal; padding: 3px 5px; white-space: nowrap; overflow: hidden; }
+  .nav i.on { background: var(--cream); color: var(--ink); font-weight: 700; box-shadow: inset 2px 0 0 var(--gold); }
+  .nav.side { flex-direction: column; } .nav.rail { flex-direction: column; align-items: center; } .nav.rail i { width: 16px; height: 16px; padding: 0; border-radius: 4px; }
+  .nav.bot, .nav.top { justify-content: space-around; align-items: center; } .nav.bot i { width: 18px; height: 14px; padding: 0; }
+  .nav .logo { background: var(--cream); color: var(--ink); font-weight: 800; }
+  .nav .sp { flex: 1; background: none; }
+  .tabs { background: var(--cream); color: var(--ink); display: flex; gap: 8px; align-items: center; padding: 4px 8px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  .tabs u { text-decoration: none; border-bottom: 2px solid var(--gold); }
+  .tabs .jump { margin-left: auto; background: #fff8; border: 1px solid #8d8266; border-radius: 999px; padding: 1px 8px; font-weight: 400; }
+  .body { display: flex; gap: 6px; padding: 6px; align-items: stretch; justify-content: center; }
+  .board { aspect-ratio: 1; height: 100%; max-width: 100%; flex: none; border: 3px solid var(--ink); border-radius: 2px; background: conic-gradient(#b9a67c 25%, #f3ead8 0 50%, #b9a67c 0 75%, #f3ead8 0) 0 0 / 25% 25%; }
+  .pan { flex: 1; background: var(--cream); color: var(--ink); border-radius: 4px; padding: 5px; display: flex; flex-direction: column; gap: 3px; max-width: 190px; }
+  .pan b { font-size: 9.5px; } .pan s { display: block; height: 7px; border-radius: 2px; background: #cbbd9c; text-decoration: none; } .pan .go { background: var(--gold); height: 12px; }
+  .hub { background: var(--panel2); padding: 5px; display: flex; flex-direction: column; gap: 3px; border-right: 1px solid var(--line); } .hub b { color: #f3ead8; } .hub s { display: block; height: 7px; border-radius: 2px; background: #45454c; text-decoration: none; }
+  .col { flex-direction: column; align-items: center; } .col .board { height: auto; width: 100%; } .col .pan { max-width: none; width: 100%; flex: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>Fianchetto: three example layouts</h1>
+<p>Each layout is shown at three sizes: phone, laptop and ultrawide. The Play screen is the example, because it has the most parts. All three keep the same eight main items, so nobody gets lost; they differ in where the menu lives and what fills a wide screen.</p>
+<p>What well-built apps do (Android, SAP and GitLab guidance agree): a bottom bar on phones, a narrow icon rail on medium screens, a full side menu on wide ones, and content that is capped or split into panes on very wide screens instead of stretching.</p>
+
+<h2>A. Rail and top tabs <small>recommended</small></h2>
+<p>The side menu holds only the eight main items. Sub-pages (Online, Bots, Puzzle rush...) become tabs in the cream strip. The menu is a full list on wide screens, icons on laptops, a bottom bar on phones.</p>
+<div class="row" id="A"></div>
+<ul>
+  <li><b>Different from chess.com:</b> no fly-out sub-menus; the sub-pages are always visible as tabs.</li>
+  <li><b>Wide screens:</b> the bot list sits left of the board, the chosen bot and Play button right. In a game: moves and clocks left, chat and coach right.</li>
+  <li><b>Cost:</b> about 8% of a day. Lowest risk: it reuses today's menu and strip.</li>
+</ul>
+
+<h2>B. Top bar</h2>
+<p>No side menu at all. The eight items sit in one bar across the top, tabs under it. The whole width is content.</p>
+<div class="row" id="B"></div>
+<ul>
+  <li><b>Good:</b> the widest boards and panels; very calm.</li>
+  <li><b>Bad:</b> two bars cost height, and the board needs height more than width. Eight items are tight on a laptop bar; on phones it needs a menu button.</li>
+  <li><b>Cost:</b> about 10%.</li>
+</ul>
+
+<h2>C. Rail with a hub panel</h2>
+<p>An icon rail at every size above phone. Pressing an item opens a panel beside it with that section's pages, a jump box and your recent places. The panel can stay pinned on wide screens.</p>
+<div class="row" id="C"></div>
+<ul>
+  <li><b>Good:</b> this is where search and recent places fit naturally: inside the panel, not as extra buttons.</li>
+  <li><b>Bad:</b> the most new code and one more click to reach a sub-page when the panel is closed.</li>
+  <li><b>Cost:</b> about 14%.</li>
+</ul>
+
+<h2>Search and recent places</h2>
+<p>You were unsure whether they fit. My view: a jump box fits this app (over 30 pages, 100 books, 72 famous games), as one small field in the cream strip with Ctrl+K. Recent places fit less well as a permanent strip; they work better inside the jump box, shown before you type. That adds one control, not two. It is drawn in layout A's strip.</p>
+</main>
+<script>
+  // one mock screen: kind A/B/C at size phone/laptop/wide
+  const NAV = ['Home', 'Play', 'Ways', 'Puzzles', 'Learn', 'Analysis', 'Library', 'Me'];
+  const items = on => NAV.map(n => '<i' + (n === on ? ' class="on"' : '') + '>' + n + '</i>').join('');
+  const dots = (n, on) => Array.from({ length: n }, (_, i) => '<i' + (i === on ? ' class="on"' : '') + '></i>').join('');
+  const lines = n => '<s></s>'.repeat(n);
+  const tabs = jump => '<div class="tabs"><u>Bots</u><span>Online</span><span>Daily</span>' + (jump ? '<span class="jump">Jump to... Ctrl+K</span>' : '') + '</div>';
+  const pan = (t, n, go) => '<div class="pan"><b>' + t + '</b>' + lines(n) + (go ? '<s class="go"></s>' : '') + '</div>';
+  const body = sz => sz === 'phone' ? '<div class="body col"><div class="board"></div>' + pan('Bubbles', 2, 1) + pan('Bots', 4) + '</div>'
+    : sz === 'laptop' ? '<div class="body"><div class="board"></div>' + pan('Bubbles', 3, 1) + '</div>'
+    : '<div class="body">' + pan('Bots', 12) + '<div class="board"></div>' + pan('Bubbles', 4, 1) + '</div>';
+  const hub = '<div class="hub"><b>Play</b>' + lines(3) + '<b>Recent</b>' + lines(3) + '</div>';
+  const W = { phone: [150, 300], laptop: [430, 250], wide: [760, 250] }, CAP = { phone: 'Phone', laptop: 'Laptop', wide: 'Ultrawide' };
+  const scr = (k, sz) => { let css = '', h = '';
+    if (k === 'A') { if (sz === 'phone') { css = 'grid-template-rows:auto 1fr auto'; h = tabs(0) + body(sz) + '<div class="nav bot">' + dots(5, 1) + '</div>'; }
+      else { css = 'grid-template-columns:' + (sz === 'wide' ? '74px' : '28px') + ' 1fr;grid-template-rows:auto 1fr'; h = '<div class="nav ' + (sz === 'wide' ? 'side' : 'rail') + '" style="grid-row:1/3">' + (sz === 'wide' ? '<i class="logo">Fianchetto</i>' + items('Play') : dots(8, 1)) + '</div>' + tabs(1) + body(sz); } }
+    if (k === 'B') { css = 'grid-template-rows:auto auto 1fr'; h = '<div class="nav top">' + (sz === 'phone' ? '<i class="logo">F</i><i class="sp"></i><i>Menu</i>' : '<i class="logo">Fianchetto</i>' + items('Play') + '<i class="sp"></i>') + '</div>' + tabs(0) + body(sz); }
+    if (k === 'C') { if (sz === 'phone') { css = 'grid-template-rows:auto 1fr auto'; h = tabs(0) + body(sz) + '<div class="nav bot">' + dots(5, 1) + '</div>'; }
+      else { css = 'grid-template-columns:28px ' + (sz === 'wide' ? '80px ' : '') + '1fr'; h = '<div class="nav rail">' + dots(8, 1) + '</div>' + (sz === 'wide' ? hub : '') + body(sz); } }
+    return '<figure><div class="scr" style="width:' + W[sz][0] + 'px;height:' + W[sz][1] + 'px;' + css + '">' + h + '</div><figcaption>' + CAP[sz] + (k === 'C' && sz === 'laptop' ? ' (panel closed)' : k === 'C' && sz === 'wide' ? ' (panel pinned)' : '') + '</figcaption></figure>'; };
+  for (const k of ['A', 'B', 'C']) document.getElementById(k).innerHTML = ['phone', 'laptop', 'wide'].map(sz => scr(k, sz)).join('');
+</script>
+</body>
+</html>

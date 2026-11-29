@@ -1,0 +1,22 @@
+{
+ "id": "3d-test-wood",
+ "name": "Test wood",
+ "family": "classic",
+ "style": "wood",
+ "kind": "generated",
+ "author": "Fianchetto (rendered with Blender by tools/blender-pieces.py)",
+ "licence": "own",
+ "licenceUrl": "https://github.com/Sneak3/Fianchetto/blob/master/tools/blender-pieces.py",
+ "source": "https://github.com/Sneak3/Fianchetto/blob/master/tools/blender-pieces.py",
+ "taken": "2026-11-22",
+ "changes": "none",
+ "noChanges": true,
+ "shareAlike": false,
+ "derivedFrom": "knight: Poly Haven \"Chess Set\" by Riley Queen, CC0 (https://polyhaven.com/a/chess_set)",
+ "tags": [
+  "3d",
+  "wood"
+ ],
+ "ext": "png",
+ "shape": "staunton"
+}

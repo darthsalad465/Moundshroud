@@ -1,0 +1,29 @@
+/* Top rail: compact bar + page strip. Theme tokens only (colours, --st-r radius, --st-bw border width). */
+html[data-look="toprail"] body { font: 14.5px/1.5 "Segoe UI", system-ui, sans-serif; color: var(--text); }
+html[data-look="toprail"] header, html[data-look="toprail"] #nav, html[data-look="toprail"] #actabs { display: none !important; }
+html[data-look="toprail"] main { flex: 1; min-height: 0; }
+
+#tr-top { flex: none; background: color-mix(in srgb, var(--panel) 55%, var(--bg)); border-bottom: var(--st-bw, 1px) solid var(--line); position: relative; z-index: 40; }
+#tr-top .tr-bar { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
+#tr-top .tr-brand { display: flex; flex: none; padding-right: 8px; }
+#tr-top button { flex: none; font: inherit; cursor: pointer; background: none; border: 0; color: var(--mute); }
+#tr-top .tr-g { height: 44px; padding: 0 12px; font-weight: 600; border-bottom: 3px solid transparent; border-radius: 0; }
+#tr-top .tr-g:hover { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+#tr-top .tr-g.on { color: var(--text); border-bottom-color: var(--acc); }
+#tr-top .tr-sp { flex: 1; min-width: 8px; }
+#tr-top .tr-tools { display: flex; flex: none; gap: 8px; align-items: center; }
+#tr-top .tr-tools select { background: var(--panel2); border: var(--st-bw, 1px) solid var(--line); border-radius: var(--st-r, 4px); color: var(--text); padding: 4px 6px; max-width: 150px; }
+#tr-top .tr-look { border: var(--st-bw, 1px) solid var(--line); border-radius: var(--st-r, 4px); padding: 6px 12px; color: var(--text); }
+#tr-top .tr-look:hover { border-color: var(--acc); }
+#tr-top .tr-strip { display: flex; gap: 4px; padding: 4px 10px; background: var(--bg); border-top: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+#tr-top .tr-t { padding: 6px 12px; min-height: 32px; border-radius: var(--st-r, 4px); font-weight: 600; }
+@media (max-width: 599px), (pointer: coarse) { #tr-top .tr-t { min-height: 44px; } }
+#tr-top .tr-t:hover { color: var(--text); background: var(--panel2); }
+#tr-top .tr-t.on { color: var(--onacc); background: var(--acc); }
+
+html[data-look="toprail"] .card, html[data-look="toprail"] .acmsg { background: var(--panel); border: var(--st-bw, 1px) solid var(--line); border-radius: var(--st-r, 4px); }
+html[data-look="toprail"] .ib, html[data-look="toprail"] select, html[data-look="toprail"] input[type="text"], html[data-look="toprail"] input[type="number"] { background: var(--panel2); border: var(--st-bw, 1px) solid var(--line); border-radius: var(--st-r, 4px); color: var(--text); background-image: none; }
+html[data-look="toprail"] .ib:hover { border-color: var(--acc); }
+html[data-look="toprail"] .ib.on, html[data-look="toprail"] button.pri { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+html[data-look="toprail"] button.pri { border-radius: var(--st-r, 4px); font-weight: 700; background-image: none; }
+html[data-look="toprail"] h1, html[data-look="toprail"] h2, html[data-look="toprail"] h3 { font-family: inherit; letter-spacing: 0; text-transform: var(--st-up, none); background: none; -webkit-text-fill-color: currentColor; }

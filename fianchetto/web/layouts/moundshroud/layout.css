@@ -1,0 +1,20 @@
+/* Moundshroud layout: the original look. Only small fixes so the theme colours work here too. */
+html[data-look="moundshroud"] .ib.on { background: var(--acc); border-color: var(--acc); color: var(--onacc); }
+html[data-look="moundshroud"] #actabs .ib.on { background: var(--acc); color: var(--onacc); }
+
+/* grouped menu (same groups as the other layouts) */
+html.ms-grouped #actabs, html.ms-grouped nav#nav { display: none !important; }
+#ms-menu { width: 100%; max-width: 1240px; margin: 0 auto 10px; }
+#ms-menu .ms-g, #ms-menu .ms-t { display: flex; gap: 6px; flex-wrap: wrap; }
+#ms-menu .ms-t { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+#ms-menu .ms-t .ib { font-size: 13px; }
+html[data-look="moundshroud"] header { background: var(--panel); }
+html[data-look="moundshroud"] header b { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text); }
+html.ms-grouped main { display: flex; flex-direction: column; }
+html.ms-grouped main > #ms-menu { flex: none; padding: 10px 14px 0; }
+html.ms-grouped main > .panel { position: relative; inset: auto; flex: 1; min-height: 0; }
+
+html[data-look="moundshroud"] header .brand { min-height: 44px; }
+html[data-look=moundshroud] #ms-menu .ib:not(.on):not(:disabled) { color: var(--text); }
+/* the white label of the shared .pri sits on a gradient that ends in teal (1.8:1 contrast): theme's own on-accent colour instead */
+html[data-look="moundshroud"] .pri { color: var(--onacc); background: var(--acc); }   /* the shared gradient ends in a fixed blue that the on-accent colour does not suit (Got it: 3.2:1 on plain, paper, frost) */

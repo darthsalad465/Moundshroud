@@ -1,0 +1,614 @@
+{
+ "castellan": {
+  "id": "castellan",
+  "name": "Castellan Oswin",
+  "glyph": "♖",
+  "look": "castellan",
+  "lines": [
+   "The keep has fallen under the Black Bishop's shadow.",
+   "He only moves on dark squares now. Strange times."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Goodbye"
+  }
+ },
+ "guard": {
+  "id": "guard",
+  "name": "Guard Brann",
+  "glyph": "♖",
+  "look": "guard",
+  "bot": {
+   "elo": 1350,
+   "type": "structureblind"
+  },
+  "lines": [
+   "Halt. Nobody passes without a game."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  }
+ },
+ "librarian": {
+  "id": "librarian",
+  "name": "Librarian Tove",
+  "glyph": "♙",
+  "look": "librarian",
+  "lines": [
+   "Shh. The books here are older than the walls."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Goodbye"
+  },
+  "quest": {
+   "id": "q-keep-books",
+   "tool": "books",
+   "n": 2,
+   "text": "Read in 2 library books",
+   "reward": "A true reader. The keep remembers you.",
+   "gold": 35,
+   "ask": "Nobody reads here since the Black Bishop came. The shelves miss the sound of pages."
+  }
+ },
+ "darkbishop": {
+  "id": "darkbishop",
+  "name": "The Black Bishop",
+  "glyph": "♝",
+  "look": "darkbishop",
+  "boss": 1,
+  "bot": {
+   "elo": 1450,
+   "type": "bishoppair"
+  },
+  "lines": [
+   "You walk on light squares. How quaint.",
+   "Come, let me show you the long diagonal."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Later"
+  }
+ },
+ "harbour": {
+  "id": "harbour",
+  "name": "Harbourmaster Nell",
+  "glyph": "♕",
+  "look": "harbour",
+  "lines": [
+   "Ships have not sailed in weeks.",
+   "Captain Brine blocks the harbour with his ghost ship."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Goodbye"
+  }
+ },
+ "sailor": {
+  "id": "sailor",
+  "name": "Sailor Sam",
+  "glyph": "♘",
+  "look": "sailor",
+  "bot": {
+   "elo": 1150,
+   "type": "gambit"
+  },
+  "lines": [
+   "Nothing to do but play chess while we wait for the wind."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  }
+ },
+ "merchant": {
+  "id": "merchant",
+  "name": "Merchant Pim",
+  "glyph": "♙",
+  "look": "merchant",
+  "shop": 1,
+  "lines": [
+   "Hats, cloaks, staffs and boards. Gold only, no IOUs."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Just looking"
+  }
+ },
+ "fisher": {
+  "id": "fisher",
+  "name": "Fisher Gil",
+  "glyph": "♙",
+  "look": "fisher",
+  "lines": [
+   "A good endgame is like fishing. Slow, then sudden."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Goodbye"
+  },
+  "quest": {
+   "id": "q-port-end",
+   "tool": "endgames",
+   "n": 3,
+   "text": "Practise 3 endgames",
+   "reward": "You have the patience of a fisher now.",
+   "gold": 30,
+   "ask": "Endgames are like fishing: they take patience, and I am tired of fishing alone."
+  }
+ },
+ "captain": {
+  "id": "captain",
+  "name": "Captain Brine",
+  "glyph": "♛",
+  "look": "captain",
+  "boss": 1,
+  "bot": {
+   "elo": 1250,
+   "type": "ruygrinder"
+  },
+  "lines": [
+   "Har! No ship leaves my harbour.",
+   "Unless someone beats me at the board. Nobody has."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Later"
+  }
+ },
+ "monk": {
+  "id": "monk",
+  "name": "Brother Ansel",
+  "glyph": "♗",
+  "look": "monk",
+  "lines": [
+   "At the top waits the Grey King.",
+   "He has not lost a game in a hundred winters. Every move he makes leaves you worse off."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Goodbye"
+  }
+ },
+ "warden": {
+  "id": "warden",
+  "name": "Frost Warden",
+  "glyph": "♖",
+  "look": "warden",
+  "bot": {
+   "elo": 1550,
+   "type": "cantconvert"
+  },
+  "lines": [
+   "The cold makes the mind slow. Not mine."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  }
+ },
+ "hermit": {
+  "id": "hermit",
+  "name": "Hermit Oda",
+  "glyph": "♙",
+  "look": "hermit",
+  "lines": [
+   "I spend my days looking back at old games."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Goodbye"
+  },
+  "quest": {
+   "id": "q-summit-review",
+   "tool": "review",
+   "n": 2,
+   "text": "Review 2 games",
+   "reward": "You see your old mistakes clearly now. That is the first step.",
+   "gold": 40,
+   "ask": "Old games teach more than new ones. Looking back is how you see your own mistakes."
+  }
+ },
+ "greyking": {
+  "id": "greyking",
+  "name": "The Grey King",
+  "glyph": "♚",
+  "look": "greyking",
+  "boss": 1,
+  "bot": {
+   "elo": 1750,
+   "type": "grinder"
+  },
+  "lines": [
+   "So. Someone climbed all the way up.",
+   "Every move you make will make your position worse. That is zugzwang. Shall we?"
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Later"
+  }
+ },
+ "elder": {
+  "id": "elder",
+  "name": "Elder Rook",
+  "glyph": "♜",
+  "intro": 1,
+  "lines": [
+   "Four shadows hold the realm: Grimble in Greenfile Woods (east), Captain Brine in Port Castling (south), the Black Bishop in Bishop's Keep (north) and the Grey King on Mount Zugzwang.",
+   "Every street here trains a chess skill. Press Q to see your next step: the gold arrow points the way.",
+    "My sketch map is in the Map tab (M): it marks where each shadow hides with a red ? until you find the place."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Thanks"
+  },
+  "look": "elder"
+ },
+ "knight": {
+  "id": "knight",
+  "name": "Sir Knight",
+  "glyph": "♞",
+  "lines": [
+   "Care for a game? I will not go easy.",
+   "Win against me and the road east will open to you."
+  ],
+  "offer": {
+   "type": "fight",
+   "label": "Fight a bot",
+   "tool": "bots"
+  },
+  "quest": {
+   "id": "q-bots",
+   "tool": "bots",
+   "n": 2,
+   "text": "Play 2 bot games",
+   "reward": "Well fought. A knight remembers a good opponent.",
+   "ask": "Real games make you stronger than puzzles alone, and I need sparring partners."
+  },
+  "look": "knight",
+  "bot": {
+   "elo": 800,
+   "type": "plain"
+  }
+ },
+ "bishop": {
+  "id": "bishop",
+  "name": "Sister Bishop",
+  "glyph": "♝",
+  "lines": [
+   "I have a riddle on the board for you."
+  ],
+  "offer": {
+   "type": "puzzle",
+   "label": "Try a puzzle",
+   "tool": "puzzles"
+  },
+  "quest": {
+   "id": "q-puzzles",
+   "tool": "puzzles",
+   "n": 5,
+   "text": "Solve 5 puzzles",
+   "reward": "Sharp eyes! The riddles bow to you.",
+   "ask": "Nobody solves my riddles any more. It breaks my old heart."
+  },
+  "look": "nun"
+ },
+ "pawn": {
+  "id": "pawn",
+  "name": "Little Pawn",
+  "glyph": "♟",
+  "lines": [
+   "One day I will be a queen!"
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Good luck"
+  },
+  "quest": {
+   "id": "q-rush",
+   "tool": "rush",
+   "n": 2,
+   "text": "Run 2 puzzle rushes",
+   "reward": "Fast hands! You will be a queen before me.",
+   "ask": "I want to be fast like the big players. Show me how it is done!"
+  },
+  "look": "kid"
+ },
+ "scholar": {
+  "id": "scholar",
+  "name": "Scholar Queen",
+  "glyph": "♛",
+  "lines": [
+   "The Library holds every opening worth knowing."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Thanks"
+  },
+  "quest": {
+   "id": "q-openings",
+   "tool": "openings",
+   "n": 3,
+   "text": "Study openings 3 times",
+   "reward": "Knowledge is power. Well studied.",
+   "ask": "A fighter who knows no openings is lost by move five."
+  },
+  "look": "queen"
+ },
+ "king": {
+  "id": "king",
+  "name": "Old King",
+  "glyph": "♚",
+  "lines": [
+   "The Games Hall sharpens the mind."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Thanks"
+  },
+  "quest": {
+   "id": "q-bs",
+   "tool": "boardsense",
+   "n": 3,
+   "text": "Play 3 Board Sense games",
+   "reward": "A sharp mind rules the board.",
+   "ask": "My old head forgets everything. Board Sense games keep the mind young."
+  },
+  "look": "king"
+ },
+ "guide": {
+  "id": "guide",
+  "name": "Signpost Sal",
+  "glyph": "♙",
+  "look": "guide",
+  "lines": [
+   "East: Greenfile Woods. South: Port Castling. North: Bishop's Keep.",
+   "The guards let you through when you are strong enough, or when the story sends you."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Thanks"
+  }
+ },
+ "trainer-vision": {
+  "id": "trainer-vision",
+  "name": "Orla Farsight",
+  "glyph": "♙",
+  "trainer": "vision",
+  "lines": [
+   "I teach vision. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-memory": {
+  "id": "trainer-memory",
+  "name": "Mnemo Vance",
+  "glyph": "♙",
+  "trainer": "memory",
+  "lines": [
+   "I teach memory. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-calculation": {
+  "id": "trainer-calculation",
+  "name": "Tally Brisk",
+  "glyph": "♙",
+  "trainer": "calculation",
+  "lines": [
+   "I teach calculation. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-tactics": {
+  "id": "trainer-tactics",
+  "name": "Dagger Finn",
+  "glyph": "♙",
+  "trainer": "tactics",
+  "lines": [
+   "I teach tactics. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-defence": {
+  "id": "trainer-defence",
+  "name": "Wren Bulwark",
+  "glyph": "♙",
+  "trainer": "defence",
+  "lines": [
+   "I teach defence. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-candidates": {
+  "id": "trainer-candidates",
+  "name": "Fork Marlow",
+  "glyph": "♙",
+  "trainer": "candidates",
+  "lines": [
+   "I teach candidates. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-evaluation": {
+  "id": "trainer-evaluation",
+  "name": "Judge Alder",
+  "glyph": "♙",
+  "trainer": "evaluation",
+  "lines": [
+   "I teach evaluation. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-structure": {
+  "id": "trainer-structure",
+  "name": "Mason Pell",
+  "glyph": "♙",
+  "trainer": "structure",
+  "lines": [
+   "I teach structure. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-conversion": {
+  "id": "trainer-conversion",
+  "name": "Cleo Finish",
+  "glyph": "♙",
+  "trainer": "conversion",
+  "lines": [
+   "I teach conversion. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-clock": {
+  "id": "trainer-clock",
+  "name": "Tick Harrow",
+  "glyph": "♙",
+  "trainer": "clock",
+  "lines": [
+   "I teach clock. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-openings": {
+  "id": "trainer-openings",
+  "name": "Gambit Ines",
+  "glyph": "♙",
+  "trainer": "openings",
+  "lines": [
+   "I teach openings. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "trainer-study": {
+  "id": "trainer-study",
+  "name": "Prof. Quill",
+  "glyph": "♙",
+  "trainer": "study",
+  "lines": [
+   "I teach study. Ask me how to train."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  },
+  "look": "trainer"
+ },
+ "ranger": {
+  "id": "ranger",
+  "name": "Ranger Mabel",
+  "glyph": "♗",
+  "look": "ranger",
+  "lines": [
+   "The woods are quiet. Too quiet.",
+   "Bandits have been stealing chess sets from travellers."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "I will help"
+  }
+ },
+ "hunter": {
+  "id": "hunter",
+  "name": "Hunter Hal",
+  "glyph": "♘",
+  "look": "hunter",
+  "bot": {
+   "elo": 950,
+   "type": "legaltrap"
+  },
+  "lines": [
+   "I hunt with patience. Let us see yours."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Not now"
+  }
+ },
+ "herbalist": {
+  "id": "herbalist",
+  "name": "Herbalist Rue",
+  "glyph": "♙",
+  "look": "herbalist",
+  "lines": [
+   "These flowers only bloom for sharp minds."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Goodbye"
+  },
+  "quest": {
+   "id": "q-woods-smart",
+   "tool": "smart",
+   "n": 3,
+   "text": "Do 3 Smart Tactics rounds",
+   "reward": "The flowers bloom. Take a few for the road.",
+   "gold": 25,
+   "ask": "My flowers only bloom for sharp minds. Show me a mind that can solve things fast."
+  }
+ },
+ "bandit": {
+  "id": "bandit",
+  "name": "Grimble the Glade Rook",
+  "glyph": "♜",
+  "look": "bandit",
+  "boss": 1,
+  "bot": {
+   "elo": 1050,
+   "type": "friedliver"
+  },
+  "lines": [
+   "These woods are mine. Every chess set that passes pays a toll.",
+   "Beat me and you can have them all back."
+  ],
+  "offer": {
+   "type": "talk",
+   "label": "Later"
+  }
+ }
+}

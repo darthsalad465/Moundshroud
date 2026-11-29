@@ -1,0 +1,3 @@
+fxtranslate 0.5.0 (npm), unchanged. Mozilla Public License 2.0 (see LICENSE). Source: https://github.com/gregtatum/translations
+Used by lib/translate-offline.js to run Firefox Translations models (also MPL-2.0) on this computer.
+The models are not shipped with Fianchetto: each language pack is downloaded when you ask for it, into data/translate-models/.

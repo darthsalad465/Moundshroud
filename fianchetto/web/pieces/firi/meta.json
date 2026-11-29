@@ -1,0 +1,20 @@
+{
+  "id": "firi",
+  "name": "Firi",
+  "family": "firi",
+  "style": "original",
+  "kind": "found",
+  "author": "James Faure",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/jfaure/Firi-pieceset",
+  "taken": "2026-10-31",
+  "changes": "none",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": null,
+  "tags": [
+    "modern",
+    "minimal"
+  ]
+}

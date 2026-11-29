@@ -1,0 +1,6 @@
+Fianchetto, the standalone chess app by Leif (GitHub: Sneak3), used in Moundshroud with his permission.
+Repository: https://github.com/Sneak3/Fianchetto
+Commit: 3e955ca1eda28541362c6d1995f6149dc6ccf8d6 (2026-11-28)
+Copied: 2026-11-28
+Left out: tools, docs, .git, .claude, books, data, engines, node_modules, START-Fianchetto.bat, CLAUDE.md, TODO.md
+Moundshroud changes: see PATCHES.md. Re-sync: node scripts/sync-fianchetto.js <clone-dir>

@@ -1,0 +1,21 @@
+{
+  "id": "celtic-boxwood",
+  "name": "Celtic Boxwood",
+  "family": "celtic",
+  "style": "boxwood",
+  "kind": "restyle",
+  "author": "Maurizio Monge",
+  "licence": "MIT",
+  "licenceUrl": "https://opensource.org/license/mit",
+  "source": "https://github.com/maurimo/chess-art",
+  "taken": "2026-10-31",
+  "changes": "restyled by tools/make-piece-sets.js (boxwood)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "celtic",
+  "tags": [
+    "ornate",
+    "classic",
+    "colour"
+  ]
+}

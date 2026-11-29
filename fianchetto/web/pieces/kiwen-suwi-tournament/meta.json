@@ -1,0 +1,22 @@
+{
+  "id": "kiwen-suwi-tournament",
+  "name": "Kiwen-suwi Tournament",
+  "family": "kiwen-suwi",
+  "style": "tournament",
+  "kind": "restyle",
+  "author": "neverRare",
+  "licence": "CC-BY-4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "source": "https://github.com/neverRare",
+  "taken": "2026-11-09",
+  "changes": "restyled by tools/make-piece-sets.js (tournament)",
+  "noChanges": false,
+  "shareAlike": false,
+  "derivedFrom": "kiwen-suwi",
+  "tags": [
+    "fun",
+    "minimal",
+    "classic",
+    "colour"
+  ]
+}

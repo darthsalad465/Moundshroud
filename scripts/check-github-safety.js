@@ -19,10 +19,10 @@ const ROOT_FILES = new Set([
 const SCRIPT_FILES = new Set([
   'scripts/auto-commit.ps1', 'scripts/finetune.py', 'scripts/forge_convert.py', 'scripts/forge_train.py', 'scripts/ft-setup.ps1',
   'scripts/update-readme.js', 'scripts/check-github-safety.js', 'scripts/install-git-safety.ps1', 'scripts/install-micro-repos.ps1',
-  'scripts/install-micro-repos.ps1'
+  'scripts/install-micro-repos.ps1', 'scripts/opsec-bible-mirror.js', 'scripts/chessbooks-upgrade.js', 'scripts/sync-fianchetto.js'
 ]);
 const SAFE_DATA = new Set(['data/cmudict.dict', 'data/cmudict-LICENSE.txt']);
-const SOURCE_DIRS = ['lib/', 'agent/', 'bin/', 'py/', 'web/', 'tests/', 'desktop/'];
+const SOURCE_DIRS = ['lib/', 'agent/', 'bin/', 'py/', 'web/', 'tests/', 'desktop/', 'fianchetto/'];   /* fianchetto/: Leif's chess app (Fianchetto mode), shipped with his permission */
 const PRIVATE_NAME = /(^|\/)(?:\.env(?:\..*)?|secrets?|credentials?|id_rsa[^/]*|id_ed25519[^/]*|cookies?|browser[-_ ]?profile|chat[-_ ]?history|password[-_ ]?vault|personal[-_ ]?data|user[-_ ]?data|backups?|snapshots?|mailboxes?)(\/|$)|(^|\/)(?:chat[-_ ]?history|password[-_ ]?vault|personal[-_ ]?data|user[-_ ]?data|backup|snapshot)[-_][^/]*\.(?:json|txt|zip|db|sqlite|bak|backup)$/i;
 const PRIVATE_EXTENSION = /\.(?:sqlite3?|db|log|bak|backup|pem|key|p12|pfx|jks|kdbx|gguf|safetensors|onnx|exe|dll|pdb|mp3|wav|m4a|mp4|mov|mkv|webm|flac)$/i;
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
