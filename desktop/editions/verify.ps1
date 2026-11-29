@@ -2,7 +2,7 @@ param(
   [string] $Output = 'desktop/dist/editions',
   [string[]] $Edition = @('library', 'studio', 'cyber', 'chess', 'office', 'media'),
   [string] $SevenZip = 'C:\Program Files\7-Zip\7z.exe',
-  [string] $Version = '0.1.0',
+  [string] $Version = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../VERSION') -Raw).Trim(),
   [string] $KiwixExe,
   [string] $ZimArchive
 )

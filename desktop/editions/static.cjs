@@ -8,10 +8,9 @@ const testing = process.argv.includes('--edition-smoke');
 const assets = app.isPackaged ? path.join(process.resourcesPath, 'app-core', 'web') : path.join(__dirname, 'app-core', 'web');
 const origin = 'app://moundshroud';
 const files = new Map([
-  ['/', ['index.html', 'text/html']],
-  ['/web/cyber.css', ['cyber.css', 'text/css']],
-  ['/web/cyber.js', ['cyber.js', 'text/javascript']],
-  ['/web/logo-64.png', ['logo-64.png', 'image/png']]
+  ['/', ['security-review/index.html', 'text/html']],
+  ['/web/security-review/review.css', ['security-review/review.css', 'text/css']],
+  ['/web/security-review/review.js', ['security-review/review.js', 'text/javascript']]
 ]);
 const csp = "default-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 

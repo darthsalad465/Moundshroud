@@ -10,6 +10,10 @@ on:
         description: 'Publish installer directly to GitHub Releases?'
         type: boolean
         default: false
+      skip_standalone_editions:
+        description: 'Comma-separated edition IDs to skip for this build'
+        type: string
+        default: ''
 
 permissions:
   contents: write
@@ -86,6 +90,41 @@ jobs:
             desktop/dist/Moundshroud-Portable-*.exe
             desktop/dist/SHA256SUMS.txt
 
+      - name: Build and verify standalone installers from the same commit
+        id: standalones
+        shell: pwsh
+        env:
+          SKIP_EDITIONS: ${{ inputs.skip_standalone_editions }}
+        run: |
+          $all = (node -p "Object.keys(require('./desktop/editions/catalog.cjs').editions).join(',')") -split ','
+          if ($LASTEXITCODE -or !$all[0]) { throw 'Cannot read the standalone edition list' }
+          $skip = @($env:SKIP_EDITIONS -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+          foreach ($id in $skip) {
+            if ($id -cnotin $all) { throw "Unknown standalone edition $id" }
+          }
+          $editions = @($all | Where-Object { $_ -cnotin $skip })
+          if (!$editions.Count) { return }
+          node desktop/editions/build.cjs @editions --output=release "--source=$env:GITHUB_SHA" "--version=$env:APP_VERSION"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $root = 'desktop/dist/editions/release'
+          & desktop/editions/verify.ps1 -Edition $editions -Version $env:APP_VERSION -Output $root
+          Move-Item -LiteralPath "$root/SHA256SUMS.txt" -Destination "$root/Standalone-SHA256SUMS.txt"
+          @(
+            'ready=true'
+            'files<<ASSETS'
+            "$root/*/Moundshroud-*-Setup-$env:APP_VERSION.exe"
+            "$root/Standalone-SHA256SUMS.txt"
+            'ASSETS'
+          ) >> $env:GITHUB_OUTPUT
+
+      - name: Upload standalone installer artifacts
+        if: steps.standalones.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moundshroud-Standalone-Windows-x64-${{ env.APP_VERSION }}
+          path: ${{ steps.standalones.outputs.files }}
+          if-no-files-found: error
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
         uses: softprops/action-gh-release@v2
@@ -108,3 +147,4 @@ jobs:
             desktop/dist/Moundshroud-Setup-*.exe
             desktop/dist/Moundshroud-Portable-*.exe
             desktop/dist/SHA256SUMS.txt
+            ${{ steps.standalones.outputs.files }}

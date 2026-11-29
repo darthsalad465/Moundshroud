@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, '../..');
 const buildRoot = path.join(root, 'desktop', 'dist', 'editions');
 const excluded = [
   /^(?:web\/js\/)?(?:cyber|terminal-|artex|deep-?eye|moundshell|shell-langs|access-exercise)/i,
-  /^web\/(?:cyber|terminal-|moundhub)/i,
+  /^web\/(?:cyber|terminal-|moundhub|security-review\/|js\/cb-ops\.js$)/i,
   /^lib\/(?:artex|deep-?eye|pcshell|realnet|juiceshop|cybertools|sample-lab|terminal)/i,
   /(?:^|\/)(?:\.env|node_modules|profile|runtime)(?:$|[/.])/i,
   /\.(?:exe|dll|zip|pem|key|log|db|gguf|safetensors)$/i
@@ -76,8 +76,9 @@ function stageApp(stage, baseline, id, version) {
   fs.writeFileSync(path.join(project, 'edition.json'), JSON.stringify({ id, ...profile }));
 
   if (id === 'cyber') {
-    for (const file of ['cyber.css', 'cyber.js']) copy(path.join(__dirname, file), path.join(web, file));
-    copy(path.join(__dirname, 'cyber.html'), path.join(web, 'index.html'));
+    for (const file of ['index.html', 'review.css', 'review.js']) {
+      copy(path.join(baseline, 'web', 'security-review', file), path.join(web, 'security-review', file));
+    }
     copy(path.join(__dirname, 'static.cjs'), path.join(project, 'main.js'));
   } else {
     stagedCore(baseline, core);
@@ -148,7 +149,7 @@ contextBridge.exposeInMainWorld('moundshroudLibrarySetup', action =>
   copy(path.join(__dirname, 'smoke.cjs'), path.join(project, 'smoke.cjs'));
   const stem = 'Moundshroud-' + id.charAt(0).toUpperCase() + id.slice(1);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({
-    name: 'moundshroud-' + id, productName: profile.name, version,
+    name: 'moundshroud-' + id, productName: profile.name, version: version.split('.').slice(0, 3).join('.'),
     description: profile.description, license: 'MIT', author: 'darthsalad465', main: 'main.js'
   }, null, 2) + '\n');
   return { project, stem, profile };
@@ -156,8 +157,9 @@ contextBridge.exposeInMainWorld('moundshroudLibrarySetup', action =>
 
 async function main() {
   const args = process.argv.slice(2);
-  const version = args.find(arg => arg.startsWith('--version='))?.slice(10) || '0.1.0';
-  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Use a numeric major.minor.patch version');
+  const baselineRef = git('rev-parse', args.find(arg => arg.startsWith('--source='))?.slice(9) || 'HEAD');
+  const version = args.find(arg => arg.startsWith('--version='))?.slice(10) || git('show', baselineRef + ':VERSION');
+  if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)) throw new Error('Use a numeric major.minor.patch[.build] version');
   const channel = args.find(arg => arg.startsWith('--output='))?.slice(9);
   if (channel && !/^[a-z0-9][a-z0-9-]*$/i.test(channel)) throw new Error('Invalid output directory name');
   const output = channel ? path.join(buildRoot, channel) : buildRoot;
@@ -166,7 +168,6 @@ async function main() {
   for (const id of ids) if (!Object.hasOwn(editions, id)) throw new Error('Unknown edition: ' + id);
   const stageOnly = args.includes('--stage');
   const testOnly = args.includes('--test');
-  const baselineRef = git('rev-parse', args.find(arg => arg.startsWith('--source='))?.slice(9) || 'HEAD');
   fs.mkdirSync(output, { recursive: true });
   const stage = fs.mkdtempSync(path.join(output, 'build-'));
   console.log('Staging from ' + baselineRef + ' in ' + stage);
@@ -192,6 +193,8 @@ async function main() {
       config: {
         appId: 'org.moundshroud.' + id,
         productName: profile.name,
+        buildVersion: version,
+        buildNumber: version.split('.')[3] || '0',
         npmRebuild: false,
         electronVersion: require('electron/package.json').version,
         electronDist,

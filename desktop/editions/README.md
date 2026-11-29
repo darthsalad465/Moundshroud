@@ -23,8 +23,12 @@ The setup executables include the desktop runtime and app code. Large downloads 
 
 ## Build
 
+The Windows release workflow builds the full app and all six standalone editions from the same Git commit and publishes their installers together. A manual run can omit named editions using `skip_standalone_editions`. Install a newer installer to update a standalone app.
+
+Standalone Cyber loads the same [report review and checksums workspace](../../web/security-review/index.html) as **Cyber → Report review** in the full app. Its installer contains that workspace and a small desktop shell that serves the workspace locally.
+
 On Windows, install the desktop build dependencies with `npm ci --prefix desktop`. Run `node desktop/editions/build.cjs --test` for hidden-window startup tests and `node desktop/editions/build.cjs` to produce the installers.
 
-Pass edition IDs to build or test a subset. Use `--source=<commit>` to pin the shared application source and `--version=<major.minor.patch>` to set the installer version. The builder copies the committed shared runtime so uncommitted source, models, libraries and personal files stay out of the artifacts. The builds are unsigned.
+Pass edition IDs to build or test a subset. The builder uses the checked-out commit and its `VERSION` by default. Use `--source=<commit>` to pin a different shared source commit and `--version=<major.minor.patch[.build]>` to override the installer version. The builder copies the committed shared runtime so uncommitted source, models, libraries and personal files stay out of the artifacts. The builds are unsigned.
 
 Installers are written to `desktop/dist/editions/<edition>`. Run `desktop/editions/verify.ps1` to extract the actual installer payloads, launch each app in a hidden window and write a SHA-256 list. This requires 7-Zip. For a Library reading test, pass `-KiwixExe` and `-ZimArchive` with paths to an existing executable and a small archive. Use `-Version` to match the installer version.
