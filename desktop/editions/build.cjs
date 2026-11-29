@@ -7,7 +7,6 @@ const { editions } = require('./catalog.cjs');
 
 const root = path.resolve(__dirname, '../..');
 const buildRoot = path.join(root, 'desktop', 'dist', 'editions');
-const version = '0.1.0';
 const excluded = [
   /^(?:web\/js\/)?(?:cyber|terminal-|artex|deep-?eye|moundshell|shell-langs|access-exercise)/i,
   /^web\/(?:cyber|terminal-|moundhub)/i,
@@ -64,7 +63,7 @@ function stagedCore(baseline, destination) {
   fs.writeFileSync(path.join(lib, 'juiceshop.js'), 'module.exports = { FRAME: 8789, stop() {} };\n');
 }
 
-function stageApp(stage, baseline, id) {
+function stageApp(stage, baseline, id, version) {
   const profile = editions[id];
   const project = path.join(stage, id);
   const core = path.join(project, 'app-core');
@@ -82,8 +81,11 @@ function stageApp(stage, baseline, id) {
     copy(path.join(__dirname, 'static.cjs'), path.join(project, 'main.js'));
   } else {
     stagedCore(baseline, core);
-    const editionSource = `const EDITION = ${JSON.stringify({ id, ...profile })};\n` +
+    let editionSource = `const EDITION = ${JSON.stringify({ id, ...profile })};\n` +
       fs.readFileSync(path.join(__dirname, 'renderer.js'), 'utf8');
+    if (id === 'library') {
+      editionSource += '\n' + fs.readFileSync(path.join(__dirname, 'library-renderer.js'), 'utf8');
+    }
     fs.writeFileSync(path.join(web, 'edition.js'), editionSource);
     copy(path.join(__dirname, 'renderer.css'), path.join(web, 'edition.css'));
     const html = path.join(web, 'index.html');
@@ -116,9 +118,29 @@ function stageApp(stage, baseline, id) {
     replace(main, "  if (!START_HIDDEN) createSplash();\n  buildTray();", '');
     replace(main, "    await migrateEdgeDataIfNeeded();", '');
     replace(main, "  registerHotkeys();", '');
+    replace(main, "  mainWin.on('close', ev => {\n    if (!quitting) {\n      ev.preventDefault();\n      mainWin.hide();\n    }\n  });", '');
     replace(main, "  createMainWindow(START_HIDDEN);", `  createMainWindow(START_HIDDEN || process.argv.includes('--edition-smoke'));
   if (process.argv.includes('--edition-smoke')) require('./smoke.cjs')(mainWin, edition);`);
     replace(main, "  if (quitting) app.quit();", "  app.quit();");
+    if (id === 'library') {
+      copy(path.join(__dirname, 'library-setup.cjs'), path.join(project, 'library-setup.cjs'));
+      replace(main, 'app.whenReady().then(async () => {', `let libraryEnvironment;
+app.whenReady().then(async () => {`);
+      replace(main, '    await startBackendWorker();', `    const librarySetup = require('./library-setup.cjs')(CORE_DIR, () => mainWin);
+    libraryEnvironment = await librarySetup();
+    await startBackendWorker();`);
+      replace(main, 'env: Object.assign({}, process.env, {', 'env: Object.assign({}, process.env, libraryEnvironment, {');
+      fs.appendFileSync(path.join(project, 'preload.js'), `
+contextBridge.exposeInMainWorld('moundshroudLibrarySetup', action =>
+  require('electron').ipcRenderer.invoke('edition:library-setup', action));
+`);
+      replace(path.join(core, 'lib', 'kiwix.js'),
+        "const KEXE = path.join(NOMAD, 'kiwix-tools', 'kiwix-serve.exe')",
+        "const KEXE = process.env.MOUNDSHROUD_KIWIX_EXE || path.join(NOMAD, 'kiwix-tools', 'kiwix-serve.exe')");
+      replace(path.join(core, 'lib', 'kiwix.js'),
+        "proc.on('exit', () => { proc = null; });",
+        "proc.on('exit', () => { proc = null; }); proc.on('error', () => { proc = null; });");
+    }
     const worker = path.join(project, 'backend-worker.js');
     replace(worker, "try { embedded.startBackground(); } catch (e) { console.error('startBackground error:', e); }", '');
   }
@@ -127,13 +149,15 @@ function stageApp(stage, baseline, id) {
   const stem = 'Moundshroud-' + id.charAt(0).toUpperCase() + id.slice(1);
   fs.writeFileSync(path.join(project, 'package.json'), JSON.stringify({
     name: 'moundshroud-' + id, productName: profile.name, version,
-    description: profile.description, license: 'MIT', author: 'The Moundshroud authors', main: 'main.js'
+    description: profile.description, license: 'MIT', author: 'darthsalad465', main: 'main.js'
   }, null, 2) + '\n');
   return { project, stem, profile };
 }
 
 async function main() {
   const args = process.argv.slice(2);
+  const version = args.find(arg => arg.startsWith('--version='))?.slice(10) || '0.1.0';
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Use a numeric major.minor.patch version');
   const channel = args.find(arg => arg.startsWith('--output='))?.slice(9);
   if (channel && !/^[a-z0-9][a-z0-9-]*$/i.test(channel)) throw new Error('Invalid output directory name');
   const output = channel ? path.join(buildRoot, channel) : buildRoot;
@@ -150,7 +174,7 @@ async function main() {
   const electronDist = path.join(root, 'desktop', 'node_modules', 'electron', 'dist');
   const electronExe = path.join(electronDist, 'electron.exe');
   for (const id of ids) {
-    const { project, stem, profile } = stageApp(stage, baseline, id);
+    const { project, stem, profile } = stageApp(stage, baseline, id, version);
     if (stageOnly) continue;
     if (testOnly) {
       const result = spawnSync(electronExe, [project, '--edition-smoke'], {

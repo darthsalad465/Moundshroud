@@ -56,6 +56,33 @@ module.exports = (win, edition) => {
           office: '/api/office/status', media: '/api/radio' };
         const response = await evaluate(`fetch(${JSON.stringify(routes[edition.id])}).then(async r => [r.status, !!await r.json()])`);
         assert.deepEqual(response, [200, true], 'Primary workspace backend');
+        if (edition.id === 'library') {
+          const fixture = process.env.MOUNDSHROUD_EDITION_FIXTURE || '';
+          const setup = await evaluate(`(async () => {
+            const status = await moundshroudLibrarySetup('status');
+            for (let i = 0; i < 50 && !status.engineFound && !document.querySelector('#edition-library-dialog').open; i++) {
+              await new Promise(resolve => setTimeout(resolve, 50));
+            }
+            return { count: status.archiveCount, engineFound: status.engineFound,
+              open: document.querySelector('#edition-library-dialog').open };
+          })()`);
+          assert.deepEqual(setup, fixture ? { count: 1, engineFound: true, open: false } :
+            { count: 0, engineFound: false, open: true }, 'Library setup for this profile');
+          if (fixture) {
+            const rendered = await evaluate(`(async () => {
+              const library = await fetch('/api/lib/books').then(response => response.json());
+              if (!library.available || library.books[0]?.name !== ${JSON.stringify(fixture)}) return false;
+              A.library.read('/wiki/content/' + library.books[0].name, library.books[0].title);
+              for (let i = 0; i < 300; i++) {
+                const text = A.library.pending();
+                if (text && !/offline library is not installed|internal server error|not found/i.test(text)) return true;
+                await new Promise(resolve => setTimeout(resolve, 100));
+              }
+              return false;
+            })()`);
+            assert.equal(rendered, true, 'Offline archive rendered inside Library');
+          }
+        }
         for (const unavailable of ['/api/artex/status', '/api/pcshell/shells', '/api/deepeye/status', '/api/sample-lab/analyze']) {
           assert.equal(await evaluate(`fetch(${JSON.stringify(unavailable)}).then(r => r.status)`), 404);
         }
