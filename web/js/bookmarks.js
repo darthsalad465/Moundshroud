@@ -8,17 +8,62 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const list = () => rd(KEY, []), save = l => ls.set(KEY, JSON.stringify(l.slice(0, 300)));
   const norm = s => String(s || '').replace(/\s+/g, ' ').trim();
-  /* where the reader is: fraction of the page scrolled, and the words at the top of the screen */
+  /* where the reader is: fraction of the page scrolled, and the words at the top of the screen
+     (works on both iframes and scrollable DOM elements like OPSEC Bible & Bible reader) */
   function snap(fr) {
-    if (fr && fr.lf) return fr._snap || null;            // a library page on its own address (libframe.js) keeps its spot up to date by message
+    if (!fr) return null;
+    if (fr.lf) return fr._snap || null;            // a library page on its own address (libframe.js) keeps its spot up to date by message
+    if (!fr.contentWindow && typeof fr.scrollTop === 'number') {
+      try {
+        const max = Math.max(1, (fr.scrollHeight || 0) - (fr.clientHeight || 0)), y = fr.scrollTop || 0;
+        let q = '';
+        const r0 = fr.getBoundingClientRect ? fr.getBoundingClientRect() : null;
+        if (r0 && fr.querySelectorAll) {
+          for (const el of fr.querySelectorAll('h1,h2,h3,p,li,div.pb-ref')) {
+            const r = el.getBoundingClientRect();
+            if (r.bottom > r0.top + 8 && r.top < r0.bottom) {
+              const tx = norm(el.textContent);
+              if (tx.length > 10) { q = tx.slice(0, 90); break; }
+            }
+          }
+        }
+        return { p: Math.min(1, y / max), y: Math.round(y), q };
+      } catch (e) { return null; }
+    }
     try {
       const w = fr.contentWindow, d = fr.contentDocument; if (!w || !d || !d.documentElement) return null; const de = d.documentElement, max = Math.max(1, de.scrollHeight - w.innerHeight), y = w.scrollY || de.scrollTop || 0;
       let q = ''; for (const yy of [60, 100, 160, 240]) { let el = d.elementFromPoint(Math.min(240, Math.max(20, w.innerWidth / 2)), yy); let n = 0; while (el && el !== d.body && norm(el.textContent).length > 400 && el.firstElementChild && n++ < 4) { const c = d.elementFromPoint(Math.min(240, Math.max(20, w.innerWidth / 2)), yy + 1); if (c === el) break; el = c; } const tx = norm(el && el.textContent); if (tx.length > 12) { q = tx.slice(0, 90); break; } }
       return { p: Math.min(1, y / max), y: Math.round(y), q };
     } catch (e) { return null; }
   }
-  /* scroll the frame to a saved spot: first by the words, nearest to the saved fraction, otherwise by the fraction */
+  /* scroll the frame or DOM container to a saved spot: first by the words, nearest to the saved fraction, otherwise by the fraction */
   function apply(fr, s) {
+    if (!fr || !s) return false;
+    if (!fr.contentWindow && typeof fr.scrollTop === 'number') {
+      try {
+        const max = Math.max(1, (fr.scrollHeight || 0) - (fr.clientHeight || 0));
+        let target = null;
+        const key = norm(s.q).slice(0, 40).toLowerCase();
+        if (key.length >= 12 && document.createTreeWalker) {
+          const r0 = fr.getBoundingClientRect ? fr.getBoundingClientRect() : { top: 0 };
+          const tw = document.createTreeWalker(fr, NodeFilter.SHOW_TEXT);
+          let n, seen = 0, best = null, bd = 1e9;
+          while ((n = tw.nextNode()) && seen++ < 6000) {
+            const t = norm(n.nodeValue).toLowerCase(); if (t.length < 6) continue;
+            if (t.includes(key) || (key.includes(t) && t.length > 20)) {
+              const r = document.createRange(); r.selectNodeContents(n);
+              const top = r.getBoundingClientRect().top - r0.top + (fr.scrollTop || 0);
+              const dist = Math.abs(top / max - (s.p || 0));
+              if (dist < bd) { bd = dist; best = top; }
+            }
+          }
+          if (best !== null && bd < .25) target = best - 24;
+        }
+        if (target === null) target = (s.p || 0) * max;
+        fr.scrollTop = Math.max(0, target);
+        return true;
+      } catch (e) { return false; }
+    }
     try {
       const w = fr.contentWindow, d = fr.contentDocument; if (!w || !d || !d.body) return false; const de = d.documentElement, max = Math.max(1, de.scrollHeight - w.innerHeight); let target = null;
       const key = norm(s.q).slice(0, 40).toLowerCase();
@@ -31,9 +76,16 @@
   function restore(fr, s) { if (!s) return; if (fr && fr.lf) return fr.lf.restore(s); [30, 400, 1400].forEach(ms => setTimeout(() => apply(fr, s), ms)); }
   /* remember the last place read in each page */
   function track(fr, url) {
-    if (!url) return;
+    if (!url || !fr) return;
     const keep = s => { if (!s) return; const m = rd(LAST, {}); m[url] = { p: s.p, q: s.q, at: Date.now() }; const ks = Object.keys(m); if (ks.length > 250) ks.sort((a, b) => m[a].at - m[b].at).slice(0, ks.length - 250).forEach(k => delete m[k]); ls.set(LAST, JSON.stringify(m)); };
-    if (fr && fr.lf) { let t = 0; if (fr._bmT) fr.removeEventListener('lfscroll', fr._bmT); fr._bmT = e => { clearTimeout(t); t = setTimeout(() => keep(e.detail && e.detail.s), 900); }; fr.addEventListener('lfscroll', fr._bmT); return; }
+    if (fr.lf) { let t = 0; if (fr._bmT) fr.removeEventListener('lfscroll', fr._bmT); fr._bmT = e => { clearTimeout(t); t = setTimeout(() => keep(e.detail && e.detail.s), 900); }; fr.addEventListener('lfscroll', fr._bmT); return; }
+    if (!fr.contentWindow && typeof fr.scrollTop === 'number') {
+      let t = 0;
+      if (fr._bmDomT) fr.removeEventListener('scroll', fr._bmDomT);
+      fr._bmDomT = () => { clearTimeout(t); t = setTimeout(() => keep(snap(fr)), 900); };
+      fr.addEventListener('scroll', fr._bmDomT, { passive: true });
+      return;
+    }
     try {
       const w = fr.contentWindow; let t = 0; w.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => { const s = snap(fr); if (!s) return; const m = rd(LAST, {}); m[url] = { p: s.p, q: s.q, at: Date.now() }; const ks = Object.keys(m); if (ks.length > 250) ks.sort((a, b) => m[a].at - m[b].at).slice(0, ks.length - 250).forEach(k => delete m[k]); ls.set(LAST, JSON.stringify(m)); }, 900); }, { passive: true });
     } catch (e) { }
