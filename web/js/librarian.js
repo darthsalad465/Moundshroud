@@ -184,6 +184,7 @@
   function open() {
     A.showTab('lib'); build();
     try { A.classics && A.classics.close(); A.wikibooks && A.wikibooks.close(); A.chessbooks && A.chessbooks.close(); A.opsecBible && A.opsecBible.close(); A.library && A.library.home && A.library.home(); } catch (e) {}
+    data = null; loading = null; chessIdx = null;   // refetch each time, so books installed since last open are included
     $('lylibrarian').style.display = 'flex'; render(); load(); setTimeout(() => $('lb-in') && $('lb-in').focus(), 50);
   }
   function close() { const ov = $('lylibrarian'); if (ov) ov.style.display = 'none'; }
