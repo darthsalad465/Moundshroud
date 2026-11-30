@@ -151,13 +151,74 @@ function localModelName() {
     r.on('error', () => resolve('')); r.on('timeout', () => { r.destroy(); resolve(''); });
   });
 }
-/* the local engine, straight through: the streaming shape the whole app reads */
+/* every installed local model that can chat, largest first (embedding models left out) */
+const EMBED_RE = /embed|nomic/i;
+function ollamaModelsBySize() {
+  return new Promise(resolve => {
+    const r = http.get({ ...OLLAMA, path: '/api/tags', timeout: 2500 }, x => {
+      let b = ''; x.on('data', d => b += d);
+      x.on('end', () => { try { const ms = (JSON.parse(b).models || []).filter(m => m && m.name && !EMBED_RE.test(m.name)); ms.sort((a, z) => (z.size || 0) - (a.size || 0)); resolve(ms.map(m => ({ name: m.name, size: m.size || 0 }))); } catch (e) { resolve([]); } });
+    });
+    r.on('error', () => resolve([])); r.on('timeout', () => { r.destroy(); resolve([]); });
+  });
+}
+/* Stream one model's answer to res. Resolves { started:true } once real output flows, or { started:false, error }
+   if it failed to load (out of memory, missing, crash) before producing anything, so the caller can try another model. */
+function ollamaTry(obj, model, res) {
+  return new Promise(resolve => {
+    const payload = JSON.stringify(Object.assign({}, obj, { model }));
+    const pr = http.request({ ...OLLAMA, path: '/api/chat', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, r => {
+      r.setEncoding('utf8');
+      let committed = false, buf = '', errText = '';
+      const commit = () => { if (!committed) { committed = true; if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); } };
+      if (r.statusCode >= 400) { let eb = ''; r.on('data', d => eb += d); r.on('end', () => { let j = null; try { j = JSON.parse(eb); } catch (e) {} resolve({ started: false, error: (j && j.error) || ('HTTP ' + r.statusCode) }); }); return; }
+      r.on('data', c => {
+        if (committed) { res.write(c); return; }
+        buf += c; let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const ln = buf.slice(0, i + 1), t = ln.trim(); buf = buf.slice(i + 1);
+          if (!t) continue;
+          let j = null; try { j = JSON.parse(t); } catch (e) {}
+          if (j && j.error) { errText = String(j.error); try { pr.destroy(); } catch (e) {} return resolve({ started: false, error: errText }); }
+          commit(); res.write(ln); res.write(buf); buf = ''; return resolve({ started: true });
+        }
+      });
+      r.on('end', () => {
+        if (committed) { try { res.end(); } catch (e) {} return; }
+        const t = buf.trim();   // a non-streaming answer is one JSON object with no trailing newline
+        if (t) { let j = null; try { j = JSON.parse(t); } catch (e) {} if (j && j.error) return resolve({ started: false, error: String(j.error) }); if (j) { commit(); res.write(buf); try { res.end(); } catch (e) {} return resolve({ started: true }); } }
+        resolve({ started: false, error: errText || 'The model produced no output.' });
+      });
+      r.on('error', e => { if (committed) { try { res.end(); } catch (x) {} resolve({ started: true }); } else resolve({ started: false, error: String(e.message) }); });
+    });
+    pr.on('error', e => resolve({ started: false, error: String(e.message) }));
+    res.on('close', () => { try { pr.destroy(); } catch (e) {} });
+    pr.end(payload);
+  });
+}
+/* the local engine: the chosen model first, then every other installed model largest-first, so any installed model answers
+   even when the chosen one is too big, missing, or crashes. Only errors when no installed model can run at all. */
 function ollamaChat(payload, res) {
-  return ensureOllama(up => {
+  return ensureOllama(async up => {
     if (!up) return json(res, 503, { error: 'Ollama could not be started' });
-    const pr = http.request({ ...OLLAMA, path: '/api/chat', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, r => { res.writeHead(r.statusCode, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' }); r.pipe(res); });
-    pr.on('error', e => { if (!res.headersSent) json(res, 502, { error: String(e.message) }); else res.end(); });
-    res.on('close', () => pr.destroy()); pr.end(payload);
+    let obj = {}; try { obj = JSON.parse(payload) || {}; } catch (e) {}
+    const requested = obj.model, installed = await ollamaModelsBySize();
+    /* the chosen model first; when it fails to load (too big, missing, crash), jump to the smallest capable model so
+       something answers fast, trying larger ones only after. Models under 1 GB are a last resort. */
+    const others = installed.filter(m => m.name !== requested);
+    const capable = others.filter(m => m.size >= 1e9).sort((a, z) => a.size - z.size);
+    const tiny = others.filter(m => m.size < 1e9).sort((a, z) => a.size - z.size);
+    const order = [requested].concat(capable.map(m => m.name), tiny.map(m => m.name)).filter(Boolean);
+    const endErr = msg => { if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); try { res.end(JSON.stringify({ error: msg }) + '\n'); } catch (e) {} };
+    if (!order.length) return endErr('No language model is installed on this PC.');
+    let lastErr = '';
+    for (const model of order) {
+      if (res.writableEnded || res.destroyed) return;
+      const r = await ollamaTry(obj, model, res);
+      if (r.started) return;
+      lastErr = r.error || lastErr;
+    }
+    endErr('No installed model could run (' + (lastErr || 'unknown error') + ').');
   });
 }
 
@@ -1136,6 +1197,19 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/appedit/shellwrite' && req.method === 'POST') { const b = await jbody(req, 8e6).catch(() => ({})); return json(res, 200, appedit.shellWrite(b)); }
     /* ---- Whole-PC moundshell: real OS shell discovery & command execution (lib/pcshell.js) ---- */
     if (url === '/api/pcshell/shells') return json(res, 200, pcshell.detectShells(q.get('refresh') === '1'));
+    if (url === '/api/pcshell/tools' && req.method === 'POST') return json(res, 200, pcshell.toolList(await jbody(req, 2048).catch(() => ({})) || {}));
+    if (url === '/api/pcshell/diagnostics' && req.method === 'POST') return json(res, 200, await pcshell.diagnostics(await jbody(req, 16000).catch(() => ({})) || {}));
+    if (url === '/api/pcshell/terminal' && req.method === 'POST') {
+      if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) return json(res, 415, { ok: false, error: 'Expected a JSON request.' });
+      const b = await jbody(req, 60000).catch(() => null);
+      if (!b || typeof b !== 'object') return json(res, 400, { ok: false, error: 'Expected a terminal operation.' });
+      return json(res, 200, await (b.action === 'start' ? pcshell.openTerminal(b) : pcshell.terminalControl(b)));
+    }
+    if (url.startsWith('/api/pcshell/terminal-assets/') && req.method === 'GET') {
+      const file = pcshell.terminalAsset(url.slice('/api/pcshell/terminal-assets/'.length));
+      if (file) return serveFile(res, path.dirname(file), path.basename(file), req);
+      return json(res, 404, { ok: false, error: 'Interactive terminal assets are missing.' });
+    }
     if (url === '/api/pcshell/exec' && req.method === 'POST') { const b = await jbody(req, 2e6).catch(() => ({})); return json(res, 200, await pcshell.exec(b)); }
     if (url === '/api/pcshell/kill' && req.method === 'POST') { const b = await jbody(req, 1e4).catch(() => ({})); return json(res, 200, pcshell.killSession(b.sessionId)); }
     if (url === '/api/pcshell/reset' && req.method === 'POST') { const b = await jbody(req, 1e4).catch(() => ({})); return json(res, 200, pcshell.resetSession(b.sessionId, b.cwd)); }
