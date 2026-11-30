@@ -7,7 +7,7 @@
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const enc = encodeURIComponent, PAGE = 60;
   const surname = a => { const w = String(a).replace(/\([^)]*\)/g, '').trim().split(/\s+/); return w[w.length - 1] || a; };
-  const url = it => '/wiki/content/' + it.b + '/' + enc(it.t.replace('/', '-').substring(0, 230)) + '.' + it.id;
+  const url = it => it.u ? it.u : '/wiki/content/' + it.b + '/' + enc(it.t.replace('/', '-').substring(0, 230)) + '.' + it.id;
   const cover = it => '/wiki/content/' + it.b + '/covers/' + it.id + '_cover_image.jpg';
 
   function build() {
@@ -26,9 +26,9 @@
       '#cls .cls-nav-c{font-size:11.5px;color:var(--mute);flex:none}' +
       '#cls .cls-main{flex:1;min-width:0;overflow:auto;padding:16px 20px 32px}' +
       '#cls .cls-sec{margin-bottom:22px}#cls .cls-grp{margin:0 0 10px;padding:0 2px 6px;border-bottom:1px solid var(--line);font-weight:700;color:var(--acc);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;justify-content:space-between}' +
-      '#cls .cls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}' +
+      '#cls .cls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px;align-items:start}' +
       '#cls .cc{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;position:relative;display:flex;flex-direction:column;transition:transform .12s,border-color .12s}#cls .cc:hover{transform:translateY(-3px);border-color:var(--acc)}' +
-      '#cls .cv{aspect-ratio:2/3;background:var(--panel2);display:flex;align-items:center;justify-content:center;overflow:hidden}#cls .cv img{width:100%;height:100%;object-fit:cover;display:block}' +
+      '#cls .cv{aspect-ratio:2/3;background:var(--panel2);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:4px}#cls .cv img{width:100%;height:100%;object-fit:contain;display:block;border-radius:4px}' +
       '#cls .ph{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;text-align:center;font:600 13px/1.3 Georgia,serif;color:#fff}' +
       '#cls .ct{padding:7px 9px 9px}#cls .ct b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.3}#cls .ct span{display:block;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '#cls .st{position:absolute;top:6px;right:6px;border:0;border-radius:50%;width:28px;height:28px;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:1;cursor:pointer}#cls .st.on{color:#ffd24a}' +
@@ -37,7 +37,7 @@
       '@container (max-width:760px){#cls .cls-shell{flex-direction:column}#cls .cls-side{width:100%;max-height:110px;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;border-right:0;border-bottom:1px solid var(--line);padding:8px 10px;align-items:center}#cls .cls-side-h{display:none}#cls .cls-nav{width:auto;white-space:nowrap;flex:none;padding:5px 10px}#cls .cls-main{padding:12px}}';
     ov.innerHTML = '<style>' + css + '</style>' +
       '<div class="cls-top"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><b style="font-size:16.5px">📖 Classics</b><span class="small mute" id="clsn"></span><span class="sp"></span><button class="ib" id="clsx">← Shelves</button></div>' +
-      '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="clsq" type="text" placeholder="Search by title or author... (try Dostoevsky, Odyssey, ghost stories)" style="flex:1;min-width:220px"><select id="clss"><option value="pop">Most popular</option><option value="title">Title A–Z</option><option value="title_desc">Title Z–A</option><option value="author">Author A–Z</option><option value="shelf">Group by shelf</option></select><select id="clsm"><option value="books">Books</option><option value="authors">Authors</option></select></div>' +
+      '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="clsq" type="text" placeholder="Search by title or author... (try Dostoevsky, Odyssey, ghost stories)" style="flex:1;min-width:220px"><select id="clss"><option value="pop">Most popular</option><option value="title">Title A–Z</option><option value="title_desc">Title Z–A</option><option value="author">Author A–Z</option><option value="shelf">Group by category</option></select><select id="clsm"><option value="books">Books</option><option value="authors">Authors</option></select></div>' +
       '<div class="az" id="clsaz"></div></div>' +
       '<div class="cls-shell"><aside class="cls-side" id="clsc"></aside><div class="scroll cls-main" id="clsb"></div></div>';
     root.appendChild(ov);
@@ -61,7 +61,7 @@
     body.addEventListener('scroll', () => { if (body.scrollTop + body.clientHeight > body.scrollHeight - 600) more(); });
     body.addEventListener('error', e => { const im = e.target; if (im.tagName !== 'IMG' || im.dataset.f) return; im.dataset.f = 1; const cv = im.parentNode, it = data.items[+im.closest('.cc').dataset.i]; cv.innerHTML = '<div class="ph" style="background:hsl(' + hue(it.t) + ',38%,32%)"><span style="font-size:22px">📕</span>' + esc(it.t.slice(0, 60)) + '</div>'; }, true);
     body.onclick = e => {
-      const s = e.target.closest('.st'); if (s) { e.stopPropagation(); const id = +s.dataset.id, f = favs(); f.has(id) ? f.delete(id) : f.add(id); ls.set('clsfav', JSON.stringify([...f])); s.classList.toggle('on', f.has(id)); s.textContent = f.has(id) ? '★' : '☆'; if (st.fav) refresh(); else chips(); return; }
+      const s = e.target.closest('.st'); if (s) { e.stopPropagation(); const raw = s.dataset.id, id = /^\d+$/.test(raw) ? +raw : raw, f = favs(); f.has(id) ? f.delete(id) : f.add(id); ls.set('clsfav', JSON.stringify([...f])); s.classList.toggle('on', f.has(id)); s.textContent = f.has(id) ? '★' : '☆'; if (st.fav) refresh(); else chips(); return; }
       const au = e.target.closest('[data-au]'); if (au) { st.author = au.dataset.au; mode = 'books'; $('clsm').value = 'books'; refresh(); return; }
       const c = e.target.closest('.cc, .rowitem'); if (c && c.dataset.i !== undefined) openBook(data.items[+c.dataset.i]);
     };
@@ -81,7 +81,7 @@
   }
   function filter() {
     let a = data.items; const f = favs(), rc = recents();
-    if (st.shelf) a = a.filter(x => x.s === st.shelf); if (st.author) a = a.filter(x => x.a === st.author); if (st.fav) a = a.filter(x => f.has(x.id)); if (st.recent) a = rc.map(id => data.items.find(x => x.id === id)).filter(Boolean);
+    if (st.shelf) a = a.filter(x => x.cat === st.shelf); if (st.author) a = a.filter(x => x.a === st.author); if (st.fav) a = a.filter(x => f.has(x.id)); if (st.recent) a = rc.map(id => data.items.find(x => x.id === id)).filter(Boolean);
     const words = norm(st.q).split(/\s+/).filter(Boolean);
     if (words.length) {
       const exact = a.filter(x => words.every(w => x.k.includes(w)));
@@ -91,13 +91,13 @@
       if (st.sort === 'pop') a.sort((x, y) => x.r - y.r || x.tk.localeCompare(y.tk));
       else if (st.sort === 'title') a.sort((x, y) => x.tk.localeCompare(y.tk));
       else if (st.sort === 'title_desc') a.sort((x, y) => y.tk.localeCompare(x.tk));
-      else if (st.sort === 'shelf') a.sort((x, y) => String(x.s || 'Other').localeCompare(String(y.s || 'Other')) || x.r - y.r || x.tk.localeCompare(y.tk));
+      else if (st.sort === 'shelf') a.sort((x, y) => String(x.cat || 'Other').localeCompare(String(y.cat || 'Other')) || x.r - y.r || x.tk.localeCompare(y.tk));
       else a.sort((x, y) => x.sn.localeCompare(y.sn) || x.tk.localeCompare(y.tk));
     }
     return a;
   }
   function chips() {
-    const sh = (data.shelves || []).slice().sort((a, b) => a.name.localeCompare(b.name));
+    const sh = (data.cats || data.shelves || []).slice().sort((a, b) => a.name === 'Stoicism' ? -1 : b.name === 'Stoicism' ? 1 : a.name.localeCompare(b.name));
     const f = favs().size, rc = recents().length, tot = (data.items || []).length;
     const isAll = mode === 'books' && !st.shelf && !st.fav && !st.recent && !st.author && !st.q;
     const btn = (k, v, label, count, on) => '<button type="button" class="cls-nav' + (on ? ' on' : '') + '" data-k="' + k + '"' + (v ? ' data-v="' + esc(v) + '"' : '') + '><span>' + label + '</span>' + (count != null ? '<span class="cls-nav-c">' + count + '</span>' : '') + '</button>';
@@ -108,7 +108,7 @@
       btn('recent', '', '🕘 Recently opened', rc, st.recent) +
       btn('authors', '', '✍️ Authors', null, mode === 'authors') +
       (st.author ? btn('author', '', '✕ ' + esc(st.author), null, true) : '') +
-      (sh.length ? '<div class="cls-side-h">Shelves (' + sh.length + ')</div>' + sh.map(s => btn('shelf', s.name, esc(s.name), s.n, st.shelf === s.name)).join('') : '');
+      (sh.length ? '<div class="cls-side-h">Categories (' + sh.length + ')</div>' + sh.map(s => btn('shelf', s.name, esc(s.name), s.n, st.shelf === s.name)).join('') : '');
   }
   function azbar() {
     const sorted = mode === 'authors' || (st.sort !== 'pop' && st.sort !== 'shelf'), show = sorted && !st.q && !st.recent;
@@ -117,7 +117,10 @@
   const keyOf = it => mode === 'authors' ? it.sn : st.sort === 'author' ? it.sn : it.tk;
   function card(it) {
     const f = favs().has(it.id);
-    return '<div class="cc" data-i="' + it._i + '" title="' + esc(it.t + ' - ' + it.a) + '"><div class="cv"><img loading="lazy" src="' + cover(it) + '" alt=""></div><button class="st' + (f ? ' on' : '') + '" data-id="' + it.id + '" title="Add to My shelf">' + (f ? '★' : '☆') + '</button><div class="ct"><b>' + esc(it.t) + '</b><span>' + esc(it.a) + '</span></div></div>';
+    const cv = it.local
+      ? '<div class="ph" style="background:hsl(' + hue(it.t) + ',40%,30%)"><span style="font-size:22px">📜</span>' + esc(it.t.slice(0, 60)) + '</div>'
+      : '<img loading="lazy" src="' + cover(it) + '" alt="">';
+    return '<div class="cc" data-i="' + it._i + '" title="' + esc(it.t + ' - ' + it.a) + '"><div class="cv">' + cv + '</div><button class="st' + (f ? ' on' : '') + '" data-id="' + it.id + '" title="Add to My shelf">' + (f ? '★' : '☆') + '</button><div class="ct"><b>' + esc(it.t) + '</b><span>' + esc(it.a) + '</span></div></div>';
   }
   function row(a) { return '<div class="rowitem" data-au="' + esc(a[0]) + '"><b style="flex:1">' + esc(a[0]) + '</b><span class="small mute">' + a[1] + ' book' + (a[1] > 1 ? 's' : '') + '</span></div>'; }
   let authors = [];
@@ -127,17 +130,16 @@ function refresh() {
     if (mode === 'authors') {
       const m = {}; data.items.forEach(x => { if (!st.shelf || x.s === st.shelf) m[x.a] = (m[x.a] || 0) + 1; }); const w = norm(st.q);
       authors = Object.entries(m).filter(x => !w || norm(x[0]).includes(w)).sort((p, q) => norm(surname(p[0])).localeCompare(norm(surname(q[0]))));
-      list = authors; $('clsn').textContent = authors.length.toLocaleString() + ' authors';
+      list = authors; shown = 0; $('clsn').textContent = authors.length.toLocaleString() + ' authors';
       b.innerHTML = '<div id="clsg"></div>';
-      /* Virtual scrolling for authors list */
-      A.virtualList(b, list, ([name, count]) => '<div class="rowitem" data-au="' + A.esc(name) + '"><b style="flex:1">' + A.esc(name) + '</b><span class="small mute">' + count + ' book' + (count > 1 ? 's' : '') + '</span></div>', { itemHeight: 48 });
+      more(PAGE);
       return;
     }
-    list = filter(); $('clsn').textContent = list.length.toLocaleString() + ' of ' + data.items.length.toLocaleString() + ' books';
+    list = filter(); shown = 0; $('clsn').textContent = list.length.toLocaleString() + ' of ' + data.items.length.toLocaleString() + ' books';
     if (!list.length) { b.innerHTML = '<p class="mute" style="text-align:center;margin-top:40px">Nothing matches' + (st.q ? ' "' + A.esc(st.q) + '"' : '') + '. Try fewer words, or just an author\'s surname.</p>'; return; }
     if (st.sort === 'shelf' && !st.shelf && !st.q && !st.recent && !st.fav && !st.author) {
       const grp = new Map();
-      list.forEach(it => { const k = it.s || 'Other'; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(it); });
+      list.forEach(it => { const k = it.cat || 'Other'; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(it); });
       const keys = [...grp.keys()].sort((a, c) => a === 'Other' ? 1 : c === 'Other' ? -1 : a.localeCompare(c));
       b.innerHTML = keys.map(k => {
         const arr = grp.get(k), preview = arr.slice(0, 18);
@@ -145,9 +147,8 @@ function refresh() {
       }).join('');
       return;
     }
-    b.innerHTML = '<div id="clsg" class="virtual-list cls-grid"></div>';
-    /* Virtual list with grid rendering */
-    A.virtualList(b, list, card, { itemHeight: 280 });
+    b.innerHTML = '<div id="clsg" class="cls-grid"></div>';
+    more(PAGE);
   }
   function more(upto) {
     const g = $('clsg'); if (!g) return; const end = Math.min(list.length, upto || shown + PAGE); if (end <= shown) return;

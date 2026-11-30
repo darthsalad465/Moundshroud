@@ -10,7 +10,7 @@
     chat: ['/web/js/anymodel.js', '/web/js/chat.js', '/web/js/voicemode.js', '/web/js/agent.js', '/web/js/swarm.js', '/web/js/olympics.js', '/web/js/debate.js'],
     brain: ['/web/js/brain.js', '/web/js/appmap.js', '/web/js/whatsnew.js'],
     web: ['/web/js/net.js', '/web/js/websearch.js', '/web/js/search.js'],
-    lib: ['/web/js/lib.js', '/web/js/libframe.js', '/web/js/classics.js', '/web/js/wikibooks.js', '/web/js/chessbooks.js', '/web/js/bookmarks.js', '/web/js/library.js', '/web/js/thesaurus.js', '/web/js/rhyme.js', '/web/js/viewer.js', '/web/js/pc.js'],
+    lib: ['/web/js/lib.js', '/web/js/libframe.js', '/web/js/classics.js', '/web/js/librarian.js', '/web/js/wikibooks.js', '/web/js/chessbooks.js', '/web/js/bookmarks.js', '/web/js/library.js', '/web/js/thesaurus.js', '/web/js/rhyme.js', '/web/js/viewer.js', '/web/js/pc.js'],
     files: ['/web/js/files.js', '/web/js/appedit.js'],
     notes: ['/web/js/notes.js'],
     study: ['/web/js/study.js', '/web/js/quiz.js', '/web/js/play-chess-study.js'],
