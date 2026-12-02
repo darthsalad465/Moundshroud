@@ -200,6 +200,20 @@ That launcher starts the local server if needed and opens the app window. To sta
 5. Press **Ctrl+K** to search chats, notes, files, library content, app pages, and commands.
 6. Press **F1** to open the Guide or use the walkthroughs in Settings.
 
+## Open Moundshroud Code from a GitHub download
+
+Install [Node.js 22 or later](https://nodejs.org/), extract the GitHub ZIP, and open a terminal in the extracted folder. The terminal CLI starts without the full Moundshroud setup.
+
+| Terminal | First launch from the extracted folder |
+| --- | --- |
+| Windows Command Prompt | `mcode` |
+| Windows PowerShell | `.\mcode.cmd` |
+| Git Bash or another POSIX shell | `sh ./bin/mcode` |
+
+To make the bare `mcode` command available from any folder on Windows, run `.\mcode.cmd --install` in PowerShell or `mcode --install` in Command Prompt. This registers the extracted folder on your user PATH. Keep the folder in place and reopen your terminal.
+
+For an npm-managed installation, run `npm install --global --install-links .` from the extracted folder, then run `mcode`. On Windows, use `npm.cmd` and `mcode.cmd` if PowerShell blocks npm's script shims. The npm-installed CLI keeps its settings in your user data directory.
+
 ## Moundshroud Code swarm
 
 Launch `mcode --dir C:\work\your-project` from a terminal. A swarm can mix installed local models with hosted models that support tool calling.

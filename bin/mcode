@@ -6,7 +6,11 @@ if [ ! -f "$here/../lib/moundshroud-code.js" ]; then
   echo "mcode: Moundshroud is not where this launcher expects it - looked in $here/../lib" >&2
   exit 1
 fi
-export MS_FORCE_TTY=1
+if ! command -v node >/dev/null 2>&1; then
+  echo 'mcode requires Node.js 22 or later. Install an LTS release from https://nodejs.org/.' >&2
+  exit 1
+fi
 # Uncomment the next line to debug input issues:
 # export MS_DEBUG_INPUT=1
-exec node "$here/../lib/moundshroud-code.js" "$@"
+export MOUNDSHROUD_CODE_DATA_DIR="${MOUNDSHROUD_CODE_DATA_DIR:-$here/../data}"
+exec node "$here/mcode.js" "$@"

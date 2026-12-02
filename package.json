@@ -1,0 +1,26 @@
+{
+  "name": "@darthsalad465/moundshroud-code",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Moundshroud terminal coding agent",
+  "author": "darthsalad465",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/darthsalad465/Moundshroud.git"
+  },
+  "bin": {
+    "mcode": "./bin/mcode.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "bin/mcode.js",
+    "lib/*.js",
+    "lib/agent-guard*.json",
+    "agent/playbooks/core/",
+    "web/js/mcode-custom.js",
+    "web/js/mcode-swarm.js"
+  ]
+}

@@ -35,6 +35,7 @@ function Set-UserPath($text, $kind) {
 }
 
 $cur = Get-UserPath
+if ($cur.Key) { $cur.Key.Close() }
 $parts = @($cur.Text -split ';' | Where-Object { $_ -and $_.Trim() })
 $same = { param($a, $b) ($a.TrimEnd('\') -ieq $b.TrimEnd('\')) }
 
@@ -48,25 +49,17 @@ if ($Remove) {
   return
 }
 
-if ($parts | Where-Object { & $same $_ $bin }) {
-  Write-Host "$bin is already on your PATH." -ForegroundColor Green
-} else {
-  $next = (@($parts) + $bin) -join ';'
-  Set-UserPath $next $cur.Kind
-  Write-Host "Added $bin to your PATH." -ForegroundColor Green
-  Write-Host 'Open a new terminal window (or a new tab), then type:  mcode'
-}
-
-# prove the launcher hands over to the agent: 'mcode --help' prints the usage and exits 0
-# (without Node.js there is nothing to hand over to yet; setup.ps1 installs it, then this can be checked)
-if (-not (Get-Command node -ErrorAction SilentlyContinue) -and -not (Test-Path 'C:\Program Files\nodejs\node.exe')) {
-  Write-Host 'Node.js is not installed yet, so the launcher cannot be tested. Install Node.js, open a new terminal, then type:  mcode' -ForegroundColor Yellow
-  return
-}
 $cmd = Join-Path $bin 'mcode.cmd'
-if (Test-Path $cmd) {
-  $env:Path = "$env:Path;$bin"
-  $out = & cmd.exe /c "`"$cmd`" --help" 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "The launcher ran but exited with code $LASTEXITCODE." }
-  Write-Host ("Launcher works: " + (($out -split "`n" | Where-Object { $_ -match 'Usage|Moundshroud Code' } | Select-Object -First 2 | ForEach-Object { $_.Trim() }) -join ' | ')) -ForegroundColor Green
-} else { throw "bin\mcode.cmd is missing." }
+if (-not (Test-Path -LiteralPath $cmd)) { throw "bin\mcode.cmd is missing." }
+& $cmd --help | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "The mcode launcher could not start (exit $LASTEXITCODE)." }
+
+$next = (@($bin) + @($parts | Where-Object { -not (& $same $_ $bin) })) -join ';'
+if ($next -cne $cur.Text) {
+  Set-UserPath $next $cur.Kind
+  Write-Host "Registered $bin on your user PATH." -ForegroundColor Green
+}
+# A directly invoked PowerShell script can also update the calling PowerShell process.
+$sessionParts = @($env:Path -split ';' | Where-Object { $_ -and -not (& $same $_ $bin) })
+$env:Path = (@($bin) + $sessionParts) -join ';'
+Write-Host 'Launcher verified. Close and reopen any other terminals, then type: mcode' -ForegroundColor Green

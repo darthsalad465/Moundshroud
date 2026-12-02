@@ -3,7 +3,10 @@
 # browser profile, snapshots and releases) is ignored, so it can never be uploaded by accident.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
+!/package.json
+!/mcode.cmd
 !/START-HERE.txt
 !/SNAPSHOTS.txt
 !/VERSION

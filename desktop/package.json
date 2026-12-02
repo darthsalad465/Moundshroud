@@ -49,6 +49,7 @@
           "!fianchetto/.upstream/**",
           "bin/mcode",
           "bin/mcode.cmd",
+          "bin/mcode.js",
           "py/**/*",
           "data/cmudict.dict",
           "data/cmudict-LICENSE.txt",
