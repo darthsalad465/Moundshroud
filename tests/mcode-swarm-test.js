@@ -8,8 +8,20 @@ const { createAsk, modelRef } = require('../lib/mcode-providers');
 // Loaded in a separate mcode process. Only the provider transport and installed model list are faked.
 function session(project) {
   const models = [{ name: 'mock-local', tools: true }];
+  const assert = require('node:assert/strict');
+  const started = new Set();
+  let release;
+  const overlap = new Promise(resolve => { release = resolve; });
+  async function begin(role) {
+    started.add(role);
+    if (started.size === 12) release();
+    await overlap;
+  }
   require('./lib/agent').list = cb => cb(true, models);
   require('./lib/model-finder').findAsync = async () => ({ models: [] });
+  require('./lib/mcode-pc').create = () => ({ sample: async () => ({
+    at: new Date(), ramGB: 32, vramGB: 8, rows: [['CPU', 'Test processor'], ['Memory', '32 GiB'], ['GPU', 'Test graphics']],
+  }) });
   const native = require('./lib/harness-native');
   const create = native.create;
   native.create = options => create({
@@ -17,39 +29,50 @@ function session(project) {
     ...(options.persistHandoffs === false && !options.ask ? {
       prepare: async () => ({ ok: true }),
       ask: async messages => {
-        assert.match(JSON.stringify(messages), /Give the coder the fixture/);
-        return { ok: true, text: 'Local reviewer report' };
+        const prompt = messages.at(-1).content;
+        if (prompt.includes('Direction from orchestrator')) {
+          assert.match(prompt, /Direction from orchestrator planner/);
+          assert.match(prompt, /planner coordinates the fixture work/);
+          return { ok: true, text: 'Local reviewer applied planner direction' };
+        }
+        await begin('reviewer');
+        return { ok: true, text: 'Local reviewer initial report' };
       },
     } : {}),
   });
-  const assert = require('node:assert/strict');
-  let workers = 0;
-  let release;
-  const overlap = new Promise(resolve => { release = resolve; });
   const stream = frames => new Response(frames.map(frame => 'data: ' + JSON.stringify(frame) + '\r\n\r\n').join(''));
   const chat = text => stream([{ choices: [{ delta: { content: text }, finish_reason: 'stop' }] }]);
   global.fetch = async (url, request) => {
     const body = JSON.parse(request.body);
     if (url.includes('api.openai.com')) {
       assert.equal(request.headers.Authorization, 'Bearer fake-openai');
-      if (!body.tools) return chat('Give the coder the fixture and the tester the regression.');
-      assert.match(JSON.stringify(body.messages), /Coder report/);
-      assert.match(JSON.stringify(body.messages), /Tester report/);
-      assert.match(JSON.stringify(body.messages), /Local reviewer report/);
-      return chat('Integrated team report');
-    }
-    const continuation = JSON.stringify(body).includes(url.includes('anthropic') ? 'tool_result' : 'functionResponse');
-    if (!continuation) {
-      assert.match(JSON.stringify(body), /Give the coder the fixture/);
-      if (++workers === 2) release();
-      await overlap;
+      const prompt = body.messages.at(-1).content;
+      assert.doesNotMatch(prompt, /Check the exact spelling/);
+      if (!body.tools) {
+        await begin(body.model);
+        return chat(body.model + ' coordinates the fixture work');
+      }
+      if (prompt.startsWith('Integrate and verify')) {
+        assert.match(prompt, /Coder report/);
+        assert.match(prompt, /Tester report/);
+        assert.match(prompt, /Local reviewer applied planner direction/);
+        return chat('Integrated team report from ' + body.model);
+      }
+      if (!prompt.includes('Direction from orchestrator')) await begin(body.model);
+      return chat(body.model + ' report');
     }
     if (url.includes('anthropic.com')) {
       assert.equal(request.headers['x-api-key'], 'fake-anthropic');
+      const prompt = body.messages.at(-1).content;
+      if (JSON.stringify(prompt).includes('Check the exact spelling')) {
+        return stream([{ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Private coder reply' } }, { type: 'message_stop' }]);
+      }
+      const continuation = JSON.stringify(prompt).includes('tool_result') || JSON.stringify(prompt).includes('Direction from orchestrator');
       if (continuation) {
         assert.match(JSON.stringify(body.messages), /fixture value/);
         return stream([{ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Coder report' } }, { type: 'message_stop' }]);
       }
+      await begin('coder');
       return stream([
         { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'read-1', name: 'read_file', input: {} } },
         { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: '{"path":' } },
@@ -59,6 +82,9 @@ function session(project) {
     }
     assert.match(url, /generativelanguage\.googleapis\.com/);
     assert.equal(request.headers['x-goog-api-key'], 'fake-google');
+    const prompt = JSON.stringify(body.contents.at(-1).parts);
+    assert.doesNotMatch(prompt, /Check the exact spelling/);
+    const continuation = /functionResponse|Direction from orchestrator/.test(prompt);
     if (continuation) {
       const parts = body.contents.flatMap(message => message.parts);
       assert.equal(parts.find(part => part.functionCall).thoughtSignature, 'opaque-signature');
@@ -67,6 +93,7 @@ function session(project) {
       assert.match(result.response.output, /did not allow/);
       return stream([{ candidates: [{ content: { parts: [{ text: 'Tester report' }] }, finishReason: 'STOP' }] }]);
     }
+    await begin('tester');
     return stream([{ candidates: [{ content: { parts: [
       { functionCall: { name: 'write_file', id: 'write-1', args: { path: 'should-not-exist.txt', content: 'no' } }, thoughtSignature: 'opaque-signature' },
     ] }, finishReason: 'STOP' }] }]);
@@ -104,7 +131,7 @@ module.exports = async ok => {
     cwd: root, windowsHide: true, env: { ...process.env, NO_COLOR: '1', MS_SWARM_FILE: config, OPENAI_API_KEY: 'fake-openai',
       ANTHROPIC_API_KEY: 'fake-anthropic', GEMINI_API_KEY: 'fake-google', OPENROUTER_API_KEY: 'fake-openrouter' },
   });
-  let output = '', denied = false;
+  let output = '', denied = false, messaged = false;
   try {
     const completed = new Promise((resolve, reject) => {
       child.once('error', reject);
@@ -116,18 +143,27 @@ module.exports = async ok => {
     child.stdout.on('data', chunk => {
       output += chunk;
       if (!denied && output.includes('/swarm no 1')) { denied = true; child.stdin.write('/swarm no 1\n'); }
-      if (output.includes('swarm · Complete')) child.stdin.end();
+      if (!messaged && output.includes('swarm · Complete')) {
+        messaged = true;
+        child.stdin.write('/swarm view coder\nCheck the exact spelling\n');
+      }
+      if (output.includes('Private coder reply')) child.stdin.end();
     });
     child.stdin.on('error', () => {});
-    child.stdin.write('/swarm providers\n/swarm set planner openai/test\n/swarm set coder anthropic/test\n' +
+    const extra = ['design', 'quality', 'coder2', 'coder3', 'coder4', 'coder5', 'coder6', 'reviewer3'];
+    child.stdin.write('/swarm providers\n/pc full\n/swarm set planner openai/planner\n/swarm set coder anthropic/test\n' +
       '/swarm set tester google/test\n/swarm add reviewer Audits formatting\n/swarm set reviewer mock-local\n' +
-      '/swarm lead planner\n/swarm board\nCoordinate the workflow\n');
-    const timer = setTimeout(() => child.kill(), 12000);
+      extra.map(name => '/swarm add ' + name + '\n/swarm set ' + name + ' openai/' + name).join('\n') + '\n' +
+      '/swarm lead planner design quality\n/swarm route reviewer planner\n/swarm route coder design\n/swarm route tester quality\n' +
+      '/swarm board\nCoordinate the workflow\n');
+    const timer = setTimeout(() => child.kill(), 18000);
     try { await completed; } finally { clearTimeout(timer); }
     const saved = JSON.parse(fs.readFileSync(config, 'utf8'));
-    ok('mcode swarm: the CLI plans, overlaps hosted workers alongside a local role, handles approval and synthesizes their reports',
-      ['key configured', 'Integrated team report', 'swarm · Complete'].every(text => output.includes(text)) &&
-        denied && saved.leader === 'planner' && !fs.existsSync(path.join(project, 'should-not-exist.txt')) &&
+    ok('mcode swarm: twelve roles start together, three orchestrators synthesize, and one role accepts a private follow-up',
+      ['key configured', 'Test processor', 'Integrated team report from planner', 'Integrated team report from design',
+        'Integrated team report from quality', 'Local reviewer applied planner direction', 'swarm · Complete', 'Private coder reply'].every(text => output.includes(text)) &&
+        denied && saved.leads.join() === 'planner,design,quality' && saved.roles.length === 12 &&
+        saved.routes.reviewer === 'planner' && !fs.existsSync(path.join(project, 'should-not-exist.txt')) &&
         !output.includes('fake-openai') && !JSON.stringify(saved).includes('fake-openai'), output);
   } finally {
     child.kill();

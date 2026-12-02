@@ -238,9 +238,15 @@ The terminal can also use Anthropic, Google, and OpenRouter keys already saved i
 /swarm board
 ```
 
-Replace each `<model-id>` with a model available to your API account. Type the task into the board, or use `/swarm run <task>` from the regular prompt. The orchestrator drafts a plan, the other roles work in parallel, and the orchestrator integrates and verifies their reports. With `/swarm lead off`, the roles start together and review one another’s reports.
+Replace each `<model-id>` with a model available to your API account. Add roles with `/swarm add <role> <job>`. For a larger team, choose several existing roles together with `/swarm lead architecture implementation quality`. Start a task by typing it into the board or using `/swarm run <task>`.
 
-Each card shows the role, model, status, and latest activity. Click a card or use `/swarm view <role>` to inspect one role. Click it again or use `/swarm view all` to return to the overview. Use `/swarm approvals` to review pending tool actions before responding with `/swarm yes <id>` or `/swarm no <id>`. Ctrl+C stops the run. `mcode --demo-swarm` previews the board without calling an API.
+Planners, coders, and reviewers can all start together. Each orchestrator sends its plan when ready. Workers apply that direction on their next turn. Use `/swarm route <worker> <orchestrator>` to assign a worker to one lead, or `/swarm route <worker> all` to receive direction from all leads. The orchestrators verify the resulting reports in parallel. With `/swarm lead off`, workers review one another’s reports. The terminal has no fixed role limit. Ollama may queue local requests based on available memory and model parallelism, and hosted requests depend on provider quota.
+
+Each card shows the role, model, status, and activity. Click a card or use `/swarm view <role>` to inspect and message that role by typing into the prompt. Use `/swarm tell <role> <message>` from any view, including after the workflow completes. A message sent during an agent turn waits for that turn to finish. Click the card again or use `/swarm view all` to return to the overview. Use `/swarm page next` or `/swarm page 2` when the board spans multiple pages.
+
+`/pc` toggles the live PC monitor while the team works. It shows CPU, memory, project disk, OS, and available GPU telemetry. `/pc next` pages through hardware inventory, and `/pc full` prints the current readings and hardware inventory in the transcript.
+
+Use `/swarm approvals` to review pending tool actions before responding with `/swarm yes <id>` or `/swarm no <id>`. Ctrl+C stops the run. `mcode --demo-swarm` previews the board without calling an API.
 
 ## Useful keyboard shortcuts
 
