@@ -80,6 +80,7 @@ function cleanup() {
   try { bibleLib.close(); } catch (e) {}     // and the Bible Expert's index builder, if it is running
   try { require('./lib/opsec-bible').stop(); } catch (e) {}   // and the OPSEC Bible's hidden Tor, if a download is running
   try { longvideo.shutdown(); } catch (e) {} // and a long video's shot (its finished shots are kept; Resume carries on)
+  try { codeTeam?.close(); } catch (e) {}
   try { artexmod.stopAll(); } catch (e) {}   // and ARTEX with its database, if they were started
   try { juiceshop.stopAll(); } catch (e) {}  // and the Juice Shop practice target, if it was started
   try { finetune.stopAll(); } catch (e) {}   // and any fine-tune setup or training run
@@ -208,12 +209,17 @@ function cmdNote(text) {
   return CMDNOTE.seq;
 }
 const cmdNotes = since => { const n = +since || 0; return { seq: CMDNOTE.seq, notes: CMDNOTE.list.filter(x => x.seq > n) }; };
-/* three agent harnesses: Claude Code (default), jcode, and Moundshroud Code, the one built into this app;
+/* three agent harnesses: Claude Code, jcode, and Moundshroud Code, the default built into this app;
    Settings picks one and every /api/harness route uses it */
 const harnesses = { claude: harnessLib.create({ save: rec => harnessStore.save(rec) }), jcode: jcodeLib.create({ save: rec => harnessStore.save(rec) }), native: nativeLib.create({ save: rec => harnessStore.save(rec), dataDir: DATA }) };
 const HKIND_FILE = path.join(DATA, 'harness-kind.json');
-let harnessKind = (() => { try { const k = JSON.parse(fs.readFileSync(HKIND_FILE, 'utf8')).kind; return harnesses[k] ? k : 'claude'; } catch (e) { return 'claude'; } })();
+let harnessKind = (() => { try { const k = JSON.parse(fs.readFileSync(HKIND_FILE, 'utf8')).kind; return harnesses[k] ? k : 'native'; } catch (e) { return 'native'; } })();
 const harness = ['start', 'send', 'answer', 'stop', 'state', 'show', 'clear'].reduce((o, k) => { o[k] = (...a) => { const r = harnesses[harnessKind][k](...a); if (k === 'state' && r && !r.harness) r.harness = 'claude'; return r; }; return o; }, {});
+let codeTeam;
+const appCodeTeam = () => codeTeam ||= require('./lib/mcode-app').create({
+  dataDir: DATA, isOffline: () => offline.isAppOffline(),
+  busy: () => { const state = harness.state(1e12); return !!(state.busy || state.preparing); },
+});
 function setHarnessKind(k) {
   if (!harnesses[k]) return { ok: false, error: 'Unknown harness.' };
   if (k === 'jcode' && !jcodeLib.installed()) return { ok: false, error: 'jcode is not installed in runtime\\jcode.' };
@@ -1298,6 +1304,20 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/docs/open' && req.method === 'POST') { const b = await jbody(req, 1e5); if (!allowedPath(b.path)) return json(res, 403, { error: 'not allowed' }); cp.spawn('explorer.exe', [b.path], { detached: true, stdio: 'ignore' }).unref(); return json(res, 200, { ok: true }); }
     /* ---- the local coding agent (Gemma in Ollama): report whether it is set up, open it in its own window ---- */
     /* ---- the in-app agent: Claude Code runs hidden and the Agent tab shows the conversation (lib/harness.js) ---- */
+    if (url.startsWith('/api/mcode-team/')) {
+      const team = appCodeTeam();
+      const action = url.slice('/api/mcode-team/'.length);
+      if (req.method === 'GET') {
+        if (action === 'settings') return json(res, 200, await team.settings());
+        if (action === 'state') return json(res, 200, team.state(q.get('since')));
+        if (action === 'pc') return json(res, 200, await team.pc());
+      }
+      if (req.method === 'POST' && ['start', 'save', 'tell', 'answer', 'stop', 'provider'].includes(action)) {
+        const body = (await jbody(req, action === 'start' || action === 'save' ? 1e6 : 5e4)) || {};
+        return json(res, 200, action === 'stop' ? team.stop() : await team[action](body));
+      }
+      return json(res, 404, { ok: false, error: 'No such team operation.' });
+    }
     if (url === '/api/harness/kind' && req.method === 'POST') { const b = await jbody(req, 1e3); return json(res, 200, setHarnessKind(String((b || {}).kind || ''))); }
     if (url === '/api/harness/kind') return json(res, 200, { kind: harnessKind, jcode: jcodeLib.installed(), native: true, name: nativeLib.NAME });
     if (url === '/api/harness/state') return json(res, 200, harness.state(q.get('since')));
@@ -2098,6 +2118,7 @@ if (!EMBEDDED) {
   setInterval(() => {
     const now = Date.now();
     if (routines.busy()) return;                 // a routine is running: stay up until it ends, then idle out as usual
+    if (codeTeam?.busy()) return;
     if (longvideo.busy()) return;                // a long video is being made: stay up until it is done
     if (remote.on() && !outdated()) return;      // phone access is on: stay up for the phone (Quit in the tray still stops everything), unless this copy is out of date and no window is using it
     if (closingAt && now > closingAt) shutdown();

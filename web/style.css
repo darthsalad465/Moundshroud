@@ -468,6 +468,53 @@ body:has(#p-chat.on:not(.mode-swarm)) #nts{--nts-lift:var(--composer-h,84px)}
 .agsidefoot{border-top:1px solid var(--line);padding:8px 0}
 @media (min-width:701px){body:has(#cmp:not([style*="none"])) .agsidefoot{padding-bottom:70px}}
 .agmain{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.agteam{flex:1;min-height:0;overflow:hidden}
+.teamwork{height:100%;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:clamp(10px,1.7vw,22px);max-width:1560px;margin-inline:auto}
+.teamsurface{display:grid;align-content:start;gap:12px;overflow:auto;min-height:0;padding:2px 3px 3px 2px}
+.teamhead,.teamactions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.teamhead{justify-content:space-between}
+.teamhead h2,.teamwork h3{margin:0}
+.teamhead h2{font-size:1.25rem}
+.teamwork h3{font-size:1rem}
+.teamstatus{color:var(--acc);font-size:.85rem}
+.teamsetup,.teammonitor,.teamapproval,.teamconsole{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:var(--radius,12px);background:var(--panel)}
+.teamwork [hidden]{display:none!important}
+.teamfolder,.teamrole{display:grid;gap:8px;align-items:end}
+.teamfolder{grid-template-columns:minmax(0,1fr) auto}
+.teamfield{display:grid;gap:4px;min-width:0;font-size:.82rem}
+.teamfield input,.teamfield select{width:100%;min-width:0}
+.teamkey{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:8px 0 12px}
+.teamrole{grid-template-columns:minmax(90px,.75fr) minmax(120px,1.25fr) minmax(130px,1.5fr) auto minmax(110px,.9fr) auto;padding:8px 0;border-bottom:1px solid var(--line)}
+.teamrole .chk{align-self:center}
+.teamcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:9px}
+.teamcard{display:grid;gap:5px;text-align:left;min-width:0;min-height:124px;padding:11px;border:1px solid var(--line);border-top:2px solid var(--acc);border-radius:10px;background:var(--panel);color:inherit;cursor:pointer}
+.teamcard:nth-child(even){border-top-color:var(--acc2,var(--acc))}
+.teamcard[aria-pressed=true]{outline:2px solid var(--acc);outline-offset:1px}
+.teamcard strong,.teamcard span{min-width:0;overflow-wrap:anywhere}
+.teamcardhead{display:flex;justify-content:space-between;gap:8px}
+.teammodel,.teamactivity{font-size:.79rem;color:var(--muted,var(--mute))}
+.teamcardtext{white-space:pre-wrap;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-size:.82rem}
+.teamcard[data-state=working] .teamstatus::before{content:"";display:inline-block;width:.48em;height:.48em;margin-right:5px;border-radius:100%;background:currentColor;animation:team-pulse 1.65s ease-in-out infinite}
+@keyframes team-pulse{50%{opacity:.28}}
+@media(prefers-reduced-motion:reduce){.teamcard[data-state=working] .teamstatus::before{animation:none}}
+.teamapproval{border-color:color-mix(in srgb,var(--acc) 60%,var(--line))}
+.teamapprovalitem{display:grid;gap:6px;padding:8px 0}
+.teamapprovalitem pre,.teamlog pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:inherit}
+.teamlog{overflow:auto;max-height:25rem;min-height:5rem;padding:0 10px;border:1px solid var(--line);border-radius:8px}
+.teamlog article{padding:8px 0;border-bottom:1px solid var(--line)}
+.teamlog article:last-child{border-bottom:0}
+.teamlog article[data-kind=error]{color:var(--bad,var(--acc))}
+.teamlogtime{font-size:.72rem;color:var(--muted,var(--mute))}
+.teamconsole form{display:grid;gap:8px}
+.teamconsole textarea{resize:vertical;min-width:0}
+.teamcompose textarea{max-height:25vh}
+.teamconsole .teamactions{justify-content:space-between}
+.teamspecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:9px;margin:0}
+.teamspecs div{min-width:0}
+.teamspecs dt{color:var(--acc);font-size:.76rem}
+.teamspecs dd{margin:0;overflow-wrap:anywhere;font-size:.84rem}
+.teamerror:empty{display:none}
+@media(max-width:800px){.teamrole{grid-template-columns:repeat(2,minmax(0,1fr))}.teamfolder{grid-template-columns:minmax(0,1fr) auto}}
 .aghead{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);flex:none}
 .agtog{padding:4px 9px}
 .aghtitle{flex:1;min-width:0;display:flex;flex-direction:column}

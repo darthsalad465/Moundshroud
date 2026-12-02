@@ -40,6 +40,20 @@ module.exports = async ok => {
   const pingJson = await rPing.json();
   ok('standalone: GET /api/ping returns ok:true JSON', rPing.status === 200 && pingJson.ok === true, JSON.stringify(pingJson));
 
+  const teamScript = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/web/js/agent-team.js'));
+  const teamSource = await teamScript.text();
+  ok('standalone: Agent team workspace is bundled and registered in the app', teamScript.status === 200 &&
+    /agent-team\.js/.test(html) && /A\.agentTeam/.test(teamSource));
+  const teamState = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/api/mcode-team/state'));
+  const teamJson = await teamState.json();
+  ok('standalone: team state is available through the in-process Agent route', teamState.status === 200 && teamJson.run === null && Array.isArray(teamJson.events));
+  const invalidTeam = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/api/mcode-team/start', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'app://moundshroud' },
+    body: JSON.stringify({ roles: [{ name: 'duplicate' }, { name: 'duplicate' }], task: 'Draft recommendations' }),
+  }));
+  const invalidTeamJson = await invalidTeam.json();
+  ok('standalone: duplicate role names are refused before a team starts', invalidTeamJson.ok === false && /unique/.test(invalidTeamJson.error));
+
   // 5. POST JSON API with streaming body (/api/micro/jq)
   const rPost = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/api/micro/jq', {
     method: 'POST',

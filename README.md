@@ -216,6 +216,8 @@ For an npm-managed installation, run `npm install --global --install-links .` fr
 
 ## Moundshroud Code swarm
 
+In the Moundshroud app, open **Chat → Agent → Team workspace**. It uses the terminal's team runner. Set roles and models, choose one or more orchestrators, and enter a workflow. Click an agent card to inspect its messages and tool activity or send it a follow-up. Use the approval buttons to answer a specific request and **PC monitor** to see live hardware readings. Hosted provider keys can be saved under **Provider connections**, encrypted for the current Windows user.
+
 Launch `mcode --dir C:\work\your-project` from a terminal. A swarm can mix installed local models with hosted models that support tool calling.
 
 Set your provider API keys in the terminal environment before launching `mcode`. Run `/swarm providers` to check which keys are configured.
