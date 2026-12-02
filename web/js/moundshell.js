@@ -294,6 +294,8 @@
     const fam = shellFamily();
     const isPc = scopeMode === 'pc';
     const isSb = scopeMode === 'sandbox';
+    const interactiveButton = wrap.querySelector('#aeshellinteractive');
+    if (interactiveButton) interactiveButton.hidden = !isPc;
     const st = sandboxStore();
     renderShellSelect();
     applyShellTheme();
@@ -855,6 +857,114 @@
     const d = await r.json().catch(() => ({ ok: false, output: 'shell: no reply from the PC shell server.' }));
     if (d && d.cwd) pcCwd = d.cwd;
     return d || { ok: false, output: '' };
+  }
+
+  async function pcRequest(endpoint, body, keepalive = false) {
+    const response = await fetch('/api/pcshell/' + endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive
+    });
+    return response.json();
+  }
+
+  async function pcTools() {
+    const shell = shellType === 'all' ? 'powershell' : shellType;
+    const result = await pcRequest('tools', { shell, sessionId: pcSessionId });
+    const rows = result.wsl
+      ? ['WSL uses tools installed in the current Linux distribution. Run command -v NAME to locate one.']
+      : (result.tools || []).map(({ name, path, source }) => name.padEnd(8) + source + (path ? ' · ' + path : ''));
+    if ((result.tools || []).some(tool => tool.name === 'sqlite3' && !tool.path)) rows.push('SQLite is optional. Type help sqlite3 for setup.');
+    return rows.concat(['', 'pcdiag help    Windows diagnostics', 'interactive    open the interactive Windows terminal',
+      'toolkit        list Cyber Toolkit commands']).join('\n');
+  }
+
+  let interactiveDialog = null;
+  let terminalAssets = null;
+  function loadTerminalAssets() {
+    if (!terminalAssets) {
+      const load = (tag, file) => new Promise((resolve, reject) => {
+        const node = document.createElement(tag);
+        const url = '/api/pcshell/terminal-assets/' + file;
+        if (tag === 'link') { node.rel = 'stylesheet'; node.href = url; }
+        else node.src = url;
+        node.onload = resolve;
+        node.onerror = () => { node.remove(); reject(new Error('Interactive terminal assets are missing. Run npm ci --omit=dev --prefix desktop from the app folder.')); };
+        document.head.append(node);
+      });
+      terminalAssets = Promise.all([
+        load('link', 'xterm.css'),
+        (window.Terminal ? Promise.resolve() : load('script', 'xterm.js')).then(() => window.FitAddon ? null : load('script', 'fit.js'))
+      ]).catch(error => { terminalAssets = null; throw error; });
+    }
+    return terminalAssets;
+  }
+
+  async function openInteractive() {
+    if (interactiveDialog) return '';
+    const opener = document.activeElement;
+    await loadTerminalAssets();
+    if (scopeMode !== 'pc' || !wrap) return '';
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-label', 'MoundShell interactive terminal');
+    dialog.style.cssText = 'width:min(960px,92vw);max-width:92vw;padding:12px;color:#e4eef8;background:#0d1520;border:1px solid #42566d;border-radius:8px';
+    dialog.innerHTML = '<div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">' +
+      '<strong>Interactive terminal · Whole-PC</strong><button type="button">Close</button></div>' +
+      '<div style="height:min(62vh,620px);overflow:hidden"></div>';
+    const host = dialog.lastElementChild;
+    dialog.querySelector('button').onclick = () => dialog.close();
+    document.body.append(dialog);
+    interactiveDialog = dialog;
+    const terminal = new window.Terminal({ cursorBlink: true, scrollback: 2000, theme: { background: '#0d1520', foreground: '#e4eef8' } });
+    const fit = new window.FitAddon.FitAddon();
+    terminal.loadAddon(fit);
+    let id, closed = false, sendQueue = Promise.resolve();
+    const send = (action, fields) => pcRequest('terminal', { id, action, ...fields });
+    const observer = new ResizeObserver(() => fit.fit());
+    const finish = () => {
+      if (closed) return;
+      closed = true;
+      if (id) pcRequest('terminal', { id, action: 'close' }, true).catch(() => {});
+      observer.disconnect();
+      terminal.dispose();
+      dialog.remove();
+      interactiveDialog = null;
+      if (opener && opener.isConnected) opener.focus();
+      window.removeEventListener('pagehide', finish);
+    };
+    dialog.addEventListener('close', finish, { once: true });
+    dialog.addEventListener('cancel', event => event.preventDefault());
+    window.addEventListener('pagehide', finish, { once: true });
+    try {
+      dialog.showModal();
+      terminal.open(host);
+      fit.fit();
+      const started = await pcRequest('terminal', { action: 'start', shell: shellType, sessionId: pcSessionId, cwd: pcCwd, cols: terminal.cols, rows: terminal.rows });
+      if (!started.ok) throw new Error(started.error);
+      id = started.id;
+      if (closed) { await send('close'); return ''; }
+      observer.observe(host);
+      terminal.onResize(({ cols, rows }) => send('resize', { cols, rows }).catch(() => {}));
+      terminal.onData(data => {
+        for (let offset = 0; offset < data.length; offset += 8192) {
+          const chunk = data.slice(offset, offset + 8192);
+          sendQueue = sendQueue.then(() => closed || !id ? null : send('input', { data: chunk })).catch(() => {});
+        }
+      });
+      terminal.focus();
+    } catch (error) {
+      finish();
+      throw error;
+    }
+    (async () => {
+      while (!closed) {
+        const result = await send('poll');
+        if (closed) break;
+        if (!result.ok) throw new Error(result.error);
+        if (result.truncated) terminal.writeln('\r\n[Earlier output was truncated]');
+        if (result.output) await new Promise(resolve => terminal.write(result.output, resolve));
+        if (result.exit) { id = null; terminal.writeln('\r\n[Shell exited with code ' + result.exit.exitCode + ']'); break; }
+      }
+    })().catch(error => { if (!closed) terminal.writeln('\r\n[Interactive terminal disconnected: ' + String(error.message).replace(/[\x00-\x1f\x7f]/g, '') + ']'); });
+    return '';
   }
   /* a shell's own way of saying "that is not a command here" */
   const NOT_A_COMMAND = {
@@ -5076,7 +5186,7 @@ ${state('')}`);
     }
     /* the app itself, Juice Shop, anti-malware and the Toolkit's tools are answered here, so they never fall through */
     const extRe = scopeMode === 'pc'
-      ? /^(app|moundshroud|shroud|targets|juice|juiceshop|tool|tools|toolkit|secrets|hashdir|checksums|virus|antivirus|av|malware)(?:\s+([\s\S]*))?$/i
+      ? /^(app|moundshroud|shroud|targets|juice|juiceshop|tool|tools|toolkit|pcdiag|interactive|secrets|hashdir|checksums|virus|antivirus|av|malware)(?:\s+([\s\S]*))?$/i
       : /^(app|moundshroud|shroud|targets|juice|juiceshop|tool|tools|toolkit|secrets|strings|hashdir|checksums|rg|fd|jq|sd|virus|antivirus|av|malware)(?:\s+([\s\S]*))?$/i;
     const extCall = extRe.exec(line.trim());
     if (extCall) {
@@ -5089,6 +5199,12 @@ ${state('')}`);
         else if (name === 'targets') text = inBreachSandbox() ? await targetsCommand(arg) : breachMovedMsg('targets');
         else if (name === 'juice' || name === 'juiceshop') text = inBreachSandbox() ? await juiceCommand(arg) : breachMovedMsg(name);
         else if (name === 'virus' || name === 'antivirus' || name === 'av' || name === 'malware') text = virusCommand(arg);
+        else if (name === 'tools' && scopeMode === 'pc' && /^(?:list|help|\?)?$/i.test(arg)) text = await pcTools();
+        else if (name === 'pcdiag') {
+          if (shellType === 'wsl') text = 'pcdiag uses Windows paths. Select a Windows shell to run it.';
+          else text = (await pcRequest('diagnostics', { sessionId: pcSessionId, cwd: pcCwd, args: argvOf(arg) })).output;
+        }
+        else if (name === 'interactive') text = arg ? 'Usage: interactive' : await openInteractive();
         else if (name === 'tool' || name === 'tools' || name === 'toolkit') text = await toolsCommand(arg);
         else if (name === 'rg' || name === 'fd' || name === 'jq' || name === 'sd') text = await microCommand(name, arg);
         else text = await toolsCommand(name === 'checksums' ? 'hashdir ' + arg : name + ' ' + arg);
@@ -5190,6 +5306,7 @@ ${state('')}`);
 
   function close() {
     if (!wrap) return;
+    if (interactiveDialog) interactiveDialog.close();
     if (pcBusy) killPcCommand();
     if (timer) clearInterval(timer);
     if (userTimer) clearInterval(userTimer);
@@ -5467,7 +5584,7 @@ ${state('')}`);
   }
 
   function onDocKey(e) {
-    if (!wrap || minimized) return;
+    if (!wrap || minimized || interactiveDialog) return;
     /* Ctrl+C interrupts a running Whole-PC command or mcode turn (unless text is selected to copy) */
     if (e.ctrlKey && !e.altKey && !e.metaKey && String(e.key).toLowerCase() === 'c') {
       const sel = window.getSelection ? String(window.getSelection()) : '';
@@ -6362,7 +6479,7 @@ ${state('')}`);
       ], [['help', 'the combined manual: every command from every shell']], ['all shells', 'combined shell', 'moundshell mode'], 'MoundShell modes & shortcuts'),
       own('app only vs whole pc', 'Toolbar toggle: 📦 App only  ⇄  🖥 Whole PC', [
         'Toggle whether MoundShell operates strictly on the Moundshroud app source tree (App only) or directly on your real computer (Whole PC).',
-        'In App-only mode, commands see only ~/app (or C:\\app in PowerShell/CMD) and edits are backed up automatically. In Whole-PC mode, commands run directly on your PC with full filesystem access, live OS processes, real clipboard (pbcopy/pbpaste), and built-in cross-platform shims (tree, free, lscpu, ip, ss, dig, jq, rev, shasum, md5, mdfind, sw_vers, etc.) whenever a tool is missing from Windows.'
+        'In App-only mode, commands see only ~/app (or C:\\app in PowerShell/CMD) and edits are backed up automatically. In Whole-PC mode, commands run with the permissions of your Windows account. Type tools to see tool paths, pcdiag help for Windows diagnostics, or interactive to open a terminal for programs that need keyboard input.'
       ], [
         ['📦 App only', 'Safe sandbox mounted on Moundshroud’s source files only; nothing outside the app can be touched'],
         ['🖥 Whole PC', 'Runs real commands on your computer in the selected shell; preserves cwd and variables across turns'],
@@ -6432,7 +6549,7 @@ ${state('')}`);
       lang('langs', 'langs', 'Lists every programming language and database engine MoundShell runs directly from the prompt (Python 3, Node.js, SQLite3, Scheme, Prolog, Forth, BASIC, Brainfuck).', [], [['langs', 'list every supported language and example']], ['languages']),
       lang('python3', 'python3 [script.py | -c "code"]', 'Runs Python 3 scripts, one-liners (-c), or an interactive >>> REPL. In App-only mode it runs inside a sealed in-page interpreter over ~/app; in Whole-PC mode it runs your PC’s real Python.', [['-c "code"', 'run a one-line Python snippet'], ['script.py', 'run a Python file'], ['(no args)', 'start an interactive >>> Python REPL (exit() leaves it)']], [['python3 -c "print(sum(range(10)))"', 'run a Python one-liner'], ['python3', 'open interactive Python REPL']], ['python', 'py']),
       lang('node', 'node [script.js | -e "code"]', 'Runs JavaScript with Node.js. Supports script files, -e one-liners, and pipes/redirections.', [['-e "code"', 'evaluate JavaScript inline'], ['-p "expr"', 'evaluate and print expression'], ['script.js', 'run a JS file']], [['node -e "console.log(6*7)"', 'run JavaScript inline'], ['node server.js', 'inspect or run a script']], ['nodejs']),
-      lang('sqlite3', 'sqlite3 [db] "SELECT ..."', 'Runs SQLite SQL queries directly from MoundShell (in-page SQL sandbox in App-only mode, real sqlite3 in Whole-PC mode).', [['"SQL"', 'execute a SQL query string']], [['sqlite3 "SELECT 1+1;"', 'run a quick SQL query']], ['sqlite']),
+      lang('sqlite3', 'sqlite3 [options] [database [SQL]]', 'App-only accepts SQL in the in-page sandbox. Whole-PC runs the native SQLite CLI when it is on PATH or sqlite3.exe has been placed in engines/micro. In Whole-PC use :memory: for temporary queries or open interactive for the SQLite prompt.', [['-readonly', 'open a local database read-only in Whole-PC mode'], ['-csv', 'emit CSV in Whole-PC mode']], [['sqlite3 "SELECT 1+1;"', 'run a query in App-only mode'], ['sqlite3 :memory: "SELECT 1+1;"', 'run a query in Whole-PC mode']], ['sqlite']),
 
       /* ---- Browser, Tor/VPN & Breach Range ---- */
       own('browser', 'browser [list|tabs|sites [q]|dark|virus]', 'Lists every offline library and every website in the Cyber Desktop browser — MoundHub, Moundshroud Search, the Fake Dark Web, and all generated fake-internet websites.', [
@@ -6549,14 +6666,21 @@ ${state('')}`);
         ['pentest', 'run the guided security audit against local Juice Shop'],
         ['guide [n]', 'read the Juice Shop vulnerability walkthrough']
       ], [['juice start', 'boot the shop'], ['juice pentest', 'audit it from here'], ['juice guide', 'open the walkthrough'], ['juice open', 'show it in the Browser']], ['juiceshop'], 'App control & Toolkit'),
-      own('tools', 'tools [<name> <args…>]', 'Lists and runs every tool from Cyber › Toolkit directly from MoundShell (dns, whois, portscan, headers, hashcrack, mynetwork, connections, etc.).', [
-        ['(no args)', 'list every Toolkit tool and its syntax'],
+      own('tools', 'tools [<name> <args…>]', 'In Whole-PC mode, tools lists rg, fd, jq, sd, and sqlite3 with their executable paths when available. Type toolkit for the Cyber Toolkit index. In other scopes, tools opens the Toolkit index.', [
+        ['list', 'show the tool index for the current scope'],
         ['dns <domain>', 'DNS record lookup'],
         ['whois <domain>', 'domain registration lookup'],
         ['portscan <host>', 'TCP port check (only systems you own/have permission to test)'],
         ['headers <url>', 'inspect HTTP security headers'],
         ['mynetwork / connections', 'inspect local interfaces and active sockets']
       ], [['tools', 'every tool and its arguments'], ['tools dns example.com', 'run DNS lookup'], ['tools portscan localhost', 'check local ports']], ['tool', 'toolkit'], 'App control & Toolkit'),
+      { name: 'interactive', chapter: 'Whole-PC tools', syntax: 'interactive', runnable: false, pcOnly: true,
+        description: ['Open a real Windows terminal in the selected shell and current folder. The combined shell opens PowerShell. Use the terminal prompt to run full-screen editors, interactive Git commands, and other installed programs, then select Close to return to MoundShell.'],
+        examples: [['interactive', 'open the terminal']] },
+      { name: 'pcdiag', chapter: 'Whole-PC tools', syntax: 'pcdiag events [LOG [COUNT]] | hash FILE | signature FILE | copy-preview SOURCE DESTINATION', runnable: false, pcOnly: true,
+        description: ['Inspect the Windows PC using its built-in tools. File and folder paths are relative to the current Windows folder. Quote paths with spaces. Events, hashes, and signatures return JSON.'],
+        options: [['events', 'recent Windows events (System and 15 by default, up to 100)'], ['hash', 'compute SHA-256'], ['signature', 'show an Authenticode signature and signer'], ['copy-preview', 'list what a folder copy would do without copying files']],
+        examples: [['pcdiag events Application 5', 'show five recent Application events'], ['pcdiag hash "my file.txt"', 'hash a file'], ['pcdiag copy-preview "Source Folder" "Backup Folder"', 'preview a copy']] },
       own('secrets', 'secrets [path]', 'Scans a folder or file inside Moundshroud for leaked API keys, tokens, private keys, and high-entropy secrets (values are masked).', [
         ['[path]', 'optional folder or file to scan (default: whole project)']
       ], [['secrets web/js', 'scan the app’s own scripts'], ['secrets', 'scan the whole project']], ['scan-secrets'], 'App control & Toolkit'),
@@ -6580,11 +6704,11 @@ ${state('')}`);
         ['-c', 'compact single-line JSON output'],
         ['<filter>', 'jq filter such as ., .name, .items[].id, keys, length']
       ], [['jq .name web/phone-manifest.json', 'extract one field'], ['echo \'{"a":1}\' | jq .a', 'filter piped JSON']], [], 'App control & Toolkit'),
-      own('sd', 'sd <find> <replace> <file>', 'Fast search-and-replace preview over a file (writes to stdout without modifying the file unless redirected).', [
+      own('sd', 'sd <find> <replace> <file>', 'Fast text replacement. App-only previews changes. Whole-PC runs native sd, which edits named files in place by default. Pipe text into sd to write the result to stdout.', [
         ['<find>', 'pattern to find'],
         ['<replace>', 'replacement text'],
         ['<file>', 'target file']
-      ], [['sd colour color web/js/themes.js', 'preview a rename']], [], 'App control & Toolkit')
+      ], [['sd colour color web/js/themes.js', 'preview a replacement in App-only mode'], ['Get-Content web/js/themes.js | sd colour color', 'preview a replacement in Whole-PC PowerShell']], [], 'App control & Toolkit')
     ];
   }
 
@@ -7136,7 +7260,7 @@ ${state('')}`);
   function moundshellTabProvider() {
     const sh = roomShellId();
     const isPc = scopeMode === 'pc';
-    const extraCmds = typeof moundshellCommands === 'function' ? moundshellCommands() : [];
+    const extraCmds = moundshellCommands().filter(command => isPc || !command.pcOnly);
     const mcodeCmds = ['/chat', '/code', '/swarm', '/model', '/tool', '/rule', '/autonomy', '/think', '/whip', '/find', '/scan', '/theme', '/color', '/stats', '/new', '/stop', '/submit', '/plan', '/dir', '/reach', '/net', '/help', '/exit'];
     const baseExtra = ['clear', 'cls', 'Clear-Host', 'exit', 'logout', 'langs', 'python3', 'node', 'sqlite3', 'help', 'man', 'shell', 'scope', 'sandbox', 'shop', 'store', 'theme', 'badge'];
     const sbExtra = scopeMode === 'sandbox'
@@ -7144,7 +7268,7 @@ ${state('')}`);
         ...(sandboxWorld === 'mystery' ? ['case', 'suspects', 'clues', 'board', 'accuse', 'timeline', 'contradictions'] : [])]
       : [];
     const pcNative = isPc
-      ? ['git', 'npm', 'npx', 'node', 'python', 'python3', 'pip', 'docker', 'code', 'curl', 'ssh', 'scp', 'tar', 'zip', 'unzip', 'tree', 'winget', 'choco', 'brew', 'open', 'pbcopy', 'pbpaste', 'mdfind', 'sw_vers', 'sysctl', 'jq', 'rg', 'fd', 'free', 'lscpu', 'ip', 'ss', 'dig']
+      ? ['git', 'npm', 'npx', 'node', 'python', 'python3', 'pip', 'docker', 'code', 'curl', 'ssh', 'scp', 'tar', 'zip', 'unzip', 'tree', 'winget', 'choco', 'brew', 'open', 'pbcopy', 'pbpaste', 'mdfind', 'sw_vers', 'sysctl', 'jq', 'rg', 'fd', 'sd', 'free', 'lscpu', 'ip', 'ss', 'dig', 'tools', 'pcdiag', 'interactive']
       : [];
     const commands = () => {
       const set = new Set(baseExtra);
@@ -7160,6 +7284,7 @@ ${state('')}`);
       return Array.from(set);
     };
     const subcommands = (cmd, prior) => {
+      if (isPc && cmd === 'pcdiag' && prior.length <= 1) return ['events', 'hash', 'signature', 'copy-preview'];
       if (cmd === 'shell') return availableShells().map(s => s.id);
       if (cmd === 'scope') return ['app', 'sandbox', 'pc'];
       if (cmd === 'sandbox') return ['drama', 'mystery', 'breach', 'scramble', 'seed', 'shop', 'off'];
@@ -7252,6 +7377,7 @@ ${state('')}`);
       '<button type="button" class="ib aeshell-scope" id="aeshellscope-pc" aria-pressed="false" title="Whole PC mode — commands run directly on your computer">🖥 Whole PC</button>' +
       '</div>' +
       '<button type="button" class="ib on" id="aeshellwatch" aria-pressed="true" title="Toggle live app/PC change notices in App only and Whole PC modes">🔔 App changes: ON</button>' +
+      '<button type="button" class="ib" id="aeshellinteractive" hidden title="Open a real interactive terminal in the selected Windows shell">Interactive</button>' +
       '<span class="small mute" id="aeshelldesc" style="flex:1;min-width:160px">bash, with this app as the only disk · your repositories live at <b>https://moundhub.com</b> — open the Browser and type that address, or run git here</span>' +
       '<label class="small mute" style="display:inline-flex;align-items:center;gap:3px" title="Colour of your own typing and the prompt in this shell"><input type="color" id="aeshellusercol" aria-label="Colour for your own commands in this shell" style="width:26px;height:22px;padding:0;border:1px solid var(--line);border-radius:5px;background:transparent;cursor:pointer"></label>' +
       '<button class="ib" id="aeshellhelp" title="Open the help window: every command, in the simplest words, with a playground inside it">❓ Help</button>' +
@@ -7318,6 +7444,8 @@ ${state('')}`);
     const sbScopeBtn = wrap.querySelector('#aeshellscope-sandbox');
     if (sbScopeBtn) sbScopeBtn.onclick = () => setScope('sandbox');
     const pcScopeBtn = wrap.querySelector('#aeshellscope-pc');
+    const interactiveBtn = wrap.querySelector('#aeshellinteractive');
+    if (interactiveBtn) interactiveBtn.onclick = () => { if (scopeMode === 'pc') exec('interactive'); };
     if (pcScopeBtn) pcScopeBtn.onclick = () => setScope('pc');
     const watchBtn = wrap.querySelector('#aeshellwatch');
     if (watchBtn) watchBtn.onclick = () => {

@@ -27,21 +27,27 @@ case "$1" in
   java)       cp "$src" Main.java; exec java -Xmx256m Main.java < "$input" ;;
   csharp)
     cp "$src" Program.cs
-    cat > Playground.csproj <<'EOF'
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <NuGetAudit>false</NuGetAudit>
-    <UseSharedCompilation>false</UseSharedCompilation>
-  </PropertyGroup>
-</Project>
+    # Use the SDK compiler directly. The first-run .NET CLI setup needs a NuGet
+    # migration mutex, which is unavailable on the read-only container root.
+    dotnet_root=$(dirname "$(readlink -f "$(command -v dotnet)")")
+    compilers=("$dotnet_root"/sdk/8.*/Roslyn/bincore/csc.dll)
+    packs=("$dotnet_root"/packs/Microsoft.NETCore.App.Ref/8.*/ref/net8.0)
+    references=()
+    for dll in "${packs[-1]}"/*.dll; do references+=("-reference:$dll"); done
+    cat > GlobalUsings.cs <<'EOF'
+global using System;
+global using System.Collections.Generic;
+global using System.IO;
+global using System.Linq;
+global using System.Net.Http;
+global using System.Threading;
+global using System.Threading.Tasks;
 EOF
-    printf '%s\n' '<configuration><packageSources><clear /></packageSources></configuration>' > NuGet.Config
-    exec dotnet run --project Playground.csproj < "$input"
+    printf '%s\n' '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"}}}' > Program.runtimeconfig.json
+    dotnet "${compilers[-1]}" -nologo -noconfig -nostdlib -out:Program.dll "${references[@]}" GlobalUsings.cs Program.cs
+    exec dotnet Program.dll < "$input"
     ;;
-  go)         cp "$src" main.go; exec go run main.go < "$input" ;;
+  go)         cp "$src" main.go; go build -o program main.go; exec ./program < "$input" ;;
   rust)       cp "$src" main.rs; rustc --edition=2021 main.rs -o program; exec ./program < "$input" ;;
   typescript)
     cp "$src" main.ts

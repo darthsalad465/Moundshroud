@@ -1,21 +1,19 @@
 // Coding › Playground: the language list. Every language has an example program and says how it runs: in the app
-// (Python with Pyodide, JavaScript, HTML, SQLite) or in the Playground's own interpreters (web/js/esolangs.js,
-// esolangs-words.js, minilangs.js). This build is browser-only: native host execution is disabled outright, so no
-// program typed here can reach the PC. Used by web/js/code-lessons.js and the tests.
+// (Python with Pyodide, JavaScript, TypeScript, WAT, HTML, SQLite) or in the Playground's own interpreters (web/js/esolangs.js,
+// esolangs-words.js, minilangs.js). The optional Docker image adds native toolchains in isolated containers.
 (function (root) {
   'use strict';
   const R = String.raw;
   const GROUPS = [
     ['app', 'Runs in the app'],
     ['mini', 'Classic languages (built-in interpreters)'],
-    ['pc', 'Runs in a sandbox on this PC'],
     ['eso', 'Esoteric languages (built-in interpreters)'],
     ['docker', 'Runs in the Docker sandbox'],
-    ['none', 'Cannot run here (browser-only)'],
+    ['none', 'Runtime unavailable'],
   ];
   /* the languages the optional Docker image (lib/code-playground/run.sh) can run */
-  const DOCKER = ['bash', 'powershell', 'c', 'cpp', 'holyc', 'java', 'csharp', 'go', 'rust', 'typescript', 'kotlin', 'swift', 'php', 'ruby', 'lua', 'asm'];
-  const NOTOOL = 'This build runs code only inside the browser sandbox; native code is disabled.';
+  const DOCKER = ['bash', 'powershell', 'c', 'cpp', 'holyc', 'java', 'csharp', 'go', 'rust', 'kotlin', 'swift', 'php', 'ruby', 'lua', 'asm'];
+  const NOTOOL = 'The Playground has no runtime for this language.';
   const L = [
     /* ---------- in the app ---------- */
     { id: 'python', n: 'Python', ic: '🐍', run: 'py', ce: 'py', cm: '#', how: 'Python 3 with Pyodide, inside the app. numpy, pandas, matplotlib and scipy load on first use, and pygame, turtle and tkinter are built in: a drawing, an animation or a window shows the frames it made under the output.',
@@ -187,7 +185,7 @@ printfn "Sum of squares: %d" ([1..5] |> List.sumBy square)
     End Sub
 End Module
 ` },
-    { id: 'typescript', n: 'TypeScript', ic: '🔷', run: 'local', cm: '//', how: 'Compiled with tsc and run by Node.js in the Docker sandbox.',
+    { id: 'typescript', n: 'TypeScript', ic: '🔷', run: 'typescript', cm: '//', how: 'Runs single-file TypeScript in the browser sandbox. Use console.log for output. Package imports and full type-checking are unavailable.',
       ex: R`interface Planet { name: string; moons: number }
 
 const planets: Planet[] = [
@@ -205,13 +203,13 @@ planets.forEach(p => console.log(describe(p)));
 console.log('Hello from Node.js ' + process.version + '!');
 console.log('This PC has ' + os.cpus().length + ' processor threads.');
 ` },
-    { id: 'powershell', n: 'PowerShell', ic: '💠', run: 'local', cm: '#', term: 'powershell', how: 'Opens the PowerShell terminal from the Terminal playground, a fully simulated Windows PC: nothing runs on this PC. The same shell also runs in Windows Sandbox or Docker when they are set up (see the Terminal playground).',
+    { id: 'powershell', n: 'PowerShell', ic: '💠', run: 'local', cm: '#', term: 'powershell', how: 'Scripts use PowerShell 7 on Linux in the Docker sandbox. The simulated PowerShell terminal is also available.',
       ex: R`Write-Output "Hello from PowerShell!"
 1..5 | ForEach-Object { "{0} squared is {1}" -f $_, ($_ * $_) }
 $today = Get-Date
 Write-Output ("Today is " + $today.DayOfWeek)
 ` },
-    { id: 'batch', n: 'Batch (cmd.exe)', ic: '🪟', run: 'local', cm: 'REM', term: 'cmd', how: 'Opens the Command Prompt terminal from the Terminal playground, a fully simulated Windows PC: nothing runs on this PC. Batch files also run in Windows Sandbox when it is set up (see the Terminal playground).',
+    { id: 'batch', n: 'Batch (cmd.exe)', ic: '🪟', run: 'local', cm: 'REM', term: 'cmd', how: 'Opens the simulated Command Prompt from the Terminal playground.',
       ex: R`@echo off
 echo Hello from a Windows batch file!
 for /L %%i in (1,1,5) do echo Count %%i
@@ -231,7 +229,7 @@ for (var i = 1; i <= 5; i++) {
     WScript.Echo(i + " doubled is " + (i * 2));
 }
 ` },
-    { id: 'bash', n: 'Bash', ic: '🐚', run: 'local', ce: 'sh', cm: '#', term: 'bash', how: 'Opens the Bash terminal from the Terminal playground, a fully simulated Linux PC: nothing runs on this PC. Bash scripts also run in the Docker sandbox when it is set up (see the Terminal playground).',
+    { id: 'bash', n: 'Bash', ic: '🐚', run: 'local', ce: 'sh', cm: '#', term: 'bash', how: 'Scripts use GNU Bash in the Docker sandbox. The simulated Bash terminal is also available.',
       ex: R`#!/bin/bash
 echo "Hello from Bash!"
 for i in 1 2 3 4 5; do
@@ -454,7 +452,7 @@ end
   }
 }
 ` },
-    { id: 'wat', n: 'WebAssembly text (WAT)', ic: '🧩', run: 'none', cm: ';;', why: 'The app runs WebAssembly, but it has no WAT-to-binary assembler (such as wabt) to turn this text into a module.', ex: R`(module
+    { id: 'wat', n: 'WebAssembly text (WAT)', ic: '🧩', run: 'wat', cm: ';;', how: 'Assembles and runs a module in the browser. Export main with no parameters to call it and display its return value, or import env.print to print numbers.', ex: R`(module
   (import "env" "print" (func $print (param i32)))
   (func $square (param $n i32) (result i32)
     local.get $n
@@ -647,14 +645,15 @@ start 72
     { id: 'hexagony', n: 'Hexagony', ic: '⬡', run: 'none', why: 'Hexagony\'s hexagonal grid and memory have no interpreter here yet, so this example is not checked.',
       ex: R`H;i;@
 ` },
-    { id: 'velato', n: 'Velato', ic: '🎼', run: 'none', why: 'Velato programs are MIDI files: the intervals between notes are the instructions. The Playground edits text, so it cannot run them.',
-      ex: R`Velato programs are music, saved as MIDI files.
-Each note's interval from the current root note picks a command,
-so a program is written in a music editor, not as text.
+    { id: 'velato', n: 'Velato', ic: '🎼', run: 'eso', how: 'A program is a tune. The first note is the command root; every later note is read by its interval above that root (a sixth then a fifth prints, a third followed by a second uses a variable...). Write the tune as note names, one after another.',
+      ex: R`// Velato: the tune is the program. This melody prints "Hello, World!".
+// The first note is the command root note; each later note is read by its
+// interval above it. Octaves and rhythm carry nothing: only pitch classes do.
+// A sixth + a fifth = print. A third + a seventh is a bracket, and inside it
+// a third + a sixth + a second is a character, one note per digit.
+F4 D3 C3 A3 A#3 D3 G#3 C3 D3 C3 A3 A#3 G3 F#3 G3 C3 F5 F3 G3 C3 A3 G3 E3 F3 D3 C#3 A#3 G3 A3 G3 E3 F3 D3 C#3 A#3 G3 C3 D3 F3 D3 C3 A3 A#3 G3 G3 G3 C3 D3 C3 A3 A#3 A#3 A#3 C3 D3 C3 A3 A#3 A3 G#3 C3 D3 C3 A3 A#3 D#3 D3 C3 F3 G3 D3 D3 D4 B3 A3 F#3 G3 E3 E3 E3 A3 B3 A3 F#3 G3 E3 E3 G3 A3 B3 A3 F#3 G3 E3 D#3 C3 A3 E3 F3 D3 C3 A3 A#3 G3 F#3 F#3 C3 D3 C3 A3 A#3 A3 A3 C3
 ` },
   ];
-  /* Windows-native scripts run in Windows Sandbox (lib/code-sandbox-windows.js), never on the host. */
-  const SANDBOX = ['powershell', 'batch', 'vbscript', 'jscript'];
   /* The HTML preview runs in a sandboxed frame. This CSP also blocks every network request, so a page cannot
      load a remote image or call back out. Scripts are off in the lessons preview; the terminal's runner can turn
      them on, still with no network. */
@@ -672,40 +671,22 @@ so a program is written in a music editor, not as text.
     return tag + text;
   }
   const byId = id => L.find(x => x.id === id);
-  /* Where a language runs right now, and, when it cannot run, a sentence a learner can act on. Every language always
-     gets an answer: app, mini, eso, pc, docker, or none with a reason. `checking` is only true until the status call
-     answers. code-lessons.js and the tests both use this, so a language can never end up with a blank explanation. */
+  /* Where a language runs right now, with a setup hint when its runtime is unavailable. */
   const MINI = ['scheme', 'prolog', 'forth', 'basic'];
-  /* SAFETY INVARIANT: no Playground program ever leaves the browser. Native languages are refused even when Docker or
-     Windows Sandbox is installed, because any host-side execution would break the promise that Playground code cannot
-     touch the PC. Browser languages (Python, JavaScript, SQL, HTML, Scratch, the classic interpreters) are unaffected. */
-  const BROWSER_ONLY = true;
   /* these open the Terminal playground instead of the code editor: the shell is simulated, so it is safe and always there */
   const SHELLS = L.filter(l => l.term).reduce((all, l) => { all[l.id] = l.term; return all; }, {});
   function route(l, status) {
     if (!l) return { g: 'none', why: 'That language is not in the Playground.' };
-    if (['py', 'js', 'html', 'sql', 'binary', 'scratch'].includes(l.run)) return { g: 'app' };
+    if (['py', 'js', 'typescript', 'wat', 'html', 'sql', 'binary', 'scratch'].includes(l.run)) return { g: 'app' };
     if (l.run === 'eso') return { g: MINI.includes(l.id) ? 'mini' : 'eso' };
-    if (BROWSER_ONLY) {
-      return { g: 'none', why: 'Native languages are disabled in this build. The Playground runs everything inside the browser sandbox, so no program you type here can reach your PC.' };
+    if (DOCKER.includes(l.id)) {
+      if (!status) return { g: 'none', checking: true, why: 'Checking the Docker runtime…' };
+      if (status.docker?.ready) return { g: 'docker', sandbox: 'docker' };
+      return { g: 'none', why: status.docker?.reason || 'Check the Docker runtime in Stock Up.' };
     }
-    if (!status) return { g: 'none', checking: true, why: 'Checking which safe sandboxes are available…' };
-    if (status.failed) {
-      return { g: 'none', why: 'The safe-sandbox check could not be read. Reload the page, or open “Safe runtime setup” below.' };
-    }
-    const backend = status.backend && status.backend[l.id];
-    if (backend) return { g: backend === 'docker' ? 'docker' : 'pc', sandbox: backend };
-    const dk = status.docker || {};
-    const onPc = SANDBOX.includes(l.id), inDocker = DOCKER.includes(l.id);
-    const dockerWhy = dk.installed
-      ? (!dk.running ? 'Docker is installed, but its engine is not running.' : 'Docker is running, but the Playground image is not built.')
-      : 'Docker is not installed.';
-    if (onPc && !inDocker) return { g: 'none', why: 'Windows Sandbox is not turned on. This Windows-only language is refused rather than run as your Windows user.' };
-    if (inDocker && !onPc) return { g: 'none', why: dockerWhy + (dk.installed ? '' : ' The app does not run native code as your Windows user.') };
-    if (onPc && inDocker) return { g: 'none', why: 'Windows Sandbox is not turned on, and ' + dockerWhy.charAt(0).toLowerCase() + dockerWhy.slice(1) };
     return { g: 'none', why: l.why || NOTOOL };
   }
-  const api = { GROUPS, LANGS: L, DOCKER, SANDBOX, NOTOOL, BROWSER_ONLY, PREVIEW_CSP, PREVIEW_CSP_SCRIPTS, previewDoc, byId, route, MINI, SHELLS };
+  const api = { GROUPS, LANGS: L, DOCKER, NOTOOL, PREVIEW_CSP, PREVIEW_CSP_SCRIPTS, previewDoc, byId, route, MINI, SHELLS };
   root.PlayLangs = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2,9 +2,8 @@
 // then keeps a working command prompt under it. The prompt is the app's own simulated Bash over an in-memory folder
 // (not a real Linux machine and not this PC); python3 / pip lines are executed by the bundled interpreter, so the
 // window behaves like a terminal while the PC's files, network and programs are never touched.
-// Python and JavaScript run in a sealed Web Worker with no network and no access to the page; SQLite and the small
-// interpreters run in their own workers; HTML runs in an isolated frame with no network; native languages run in
-// Windows Sandbox or Docker, and are refused when neither is ready.
+// Python, JavaScript, TypeScript and WAT use the browser interpreter. SQLite and the small interpreters run in their
+// own workers. HTML runs in an isolated frame with no network.
 // A.codeRunner.open({name, code, input}) · A.codeRunner.openFile() · A.codeRunner.run({name, code, input})
 (() => {
   'use strict';
@@ -13,7 +12,7 @@
     py: 'python', pyw: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', node: 'nodejs',
     html: 'html', htm: 'html', xhtml: 'html', sql: 'sql', css: null,
     sh: 'bash', bash: 'bash', ps1: 'powershell', bat: 'batch', cmd: 'batch', vbs: 'vbscript', jse: 'jscript',
-    c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', asm: 'masm', s: 'masm',
+    c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', asm: 'masm', s: 'masm', nasm: 'asm',
     rs: 'rust', cs: 'csharp', fs: 'fsharp', vb: 'vbnet', ts: 'typescript',
     pl: 'perl', awk: 'awk', sed: 'sed', go: 'go', java: 'java', kt: 'kotlin', kts: 'kotlin', swift: 'swift',
     php: 'php', rb: 'ruby', lua: 'lua', hs: 'haskell', zig: 'zig', nim: 'nim', lisp: 'commonlisp', clj: 'clojure',
@@ -36,6 +35,8 @@
   }
 
   /* ---------- running ---------- */
+  const INTERPRETED = ['py', 'js', 'typescript', 'wat'];
+  const usesDocker = l => !!window.PlayLangs?.DOCKER.includes(l.id);
   function runWorker(url, msg, signal, ms, slow) {
     return new Promise(resolve => {
       const worker = new Worker(url);
@@ -59,14 +60,22 @@
     let r;
     try {
       /* interp.js can still be loading when the very first window opens, so give it a moment instead of failing */
-      if (l.run === 'py' || l.run === 'js') for (let i = 0; i < 30 && !(A.interp && A.interp.run); i++) await new Promise(done => setTimeout(done, 100));
-      if (l.run === 'py') r = await A.interp.run('python', code, { isolated: true, signal });
-      else if (l.run === 'js') r = await A.interp.run('js', code, { isolated: true, signal });
+      if (INTERPRETED.includes(l.run)) {
+        for (let i = 0; i < 30 && !(A.interp && A.interp.run); i++) await new Promise(done => setTimeout(done, 100));
+        r = await A.interp.run(l.run, code, { isolated: true, signal });
+      }
       else if (l.run === 'html') r = { ok: true, stdout: '', html: code };
       else if (l.run === 'sql') r = await runWorker('/web/js/code-playground-sql.js', code, signal, 10000, 'SQL stopped after 10 seconds.');
       else if (l.run === 'eso') r = await runWorker('/web/js/esolang-worker.js', { lang: l.id, code, input, ms: 10000 }, signal, 15000, 'Stopped after 15 seconds.');
       else if (l.run === 'binary') r = { ok: false, error: 'Binary & Hex is an exercise in the Playground, not a language that runs a file.' };
-      else r = { ok: false, error: 'Native code is disabled: this build runs code only inside the browser sandbox, so nothing here reaches your PC. Python, JavaScript, HTML, SQL and the classic interpreters still run.' };
+      else if (usesDocker(l)) {
+        const response = await fetch('/api/code-playground/run', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+          body: JSON.stringify({ lang: l.id, code, input, backend: 'docker' }),
+        });
+        r = await response.json();
+      }
+      else r = { ok: false, error: 'This language has no runtime in the browser sandbox.' };
     } catch (error) {
       r = { ok: false, error: signal && signal.aborted ? 'Run stopped.' : (error.message || String(error)) };
     }
@@ -215,11 +224,11 @@
       $('stop').hidden = false;
       const out = document.createElement('div');
       out.className = 'trm-out';
-      const browserLang = l && ['py', 'js', 'sql', 'eso', 'binary'].includes(l.run);
+      const browserLang = l && (INTERPRETED.includes(l.run) || ['sql', 'eso', 'binary'].includes(l.run));
       const startNote = !l ? 'Checking this file type…'
         : l.run === 'html' ? 'Rendering in an isolated frame — scripts run, but the frame has no network and cannot see Moundshroud or your files.'
           : browserLang ? 'Running in a sealed browser worker — no network and no access to this page or this PC\'s files.'
-            : 'Starting the sandbox — native code runs only in Windows Sandbox or Docker, never as your Windows user.';
+            : usesDocker(l) ? 'Starting the Docker sandbox…' : 'Checking runtime availability…';
       out.innerHTML = '<div class="p">moundshroud@sandbox <span class="c">~</span> % ' + esc('run ' + name) + '</div>' +
         '<div class="c">' + esc(startNote) + '</div>' +
         '<div class="c" data-trm="wait">Working...</div>';

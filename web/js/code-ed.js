@@ -43,14 +43,22 @@
   const PAIRS = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
 
   /* ---------------------------------------------------------------- highlighter */
-  function scanCLike(src, lang) {
-    const out = [], kw = new Set((KW[lang] || '').split(' ').filter(Boolean)), hash = lang === 'py' || lang === 'sh';
+  function scanCLike(src, lang, grammar) {
+    const out = [], hash = lang === 'py' || lang === 'sh';
+    const lower = grammar?.insensitive || lang === 'sql';
+    const words = ((KW[lang] || '') + ' ' + (grammar?.extra || '')).trim();
+    const kw = new Set((lower ? words.toLowerCase() : words).split(/\s+/));
+    const line = grammar ? grammar.line || '' : hash ? '#' : '//';
+    const block = grammar ? grammar.block : hash ? null : ['/*', '*/'];
     let i = 0;
     while (i < src.length) {
-      const c = src[i], n = src[i + 1];
-      if (!hash && c === '/' && n === '/') { let j = src.indexOf('\n', i); if (j < 0) j = src.length; out.push(['c', src.slice(i, j)]); i = j; continue; }
-      if (hash && c === '#' && !(i === 0 && n === '!')) { let j = src.indexOf('\n', i); if (j < 0) j = src.length; out.push(['c', src.slice(i, j)]); i = j; continue; }
-      if (!hash && c === '/' && n === '*') { let j = src.indexOf('*/', i + 2); j = j < 0 ? src.length : j + 2; out.push(['c', src.slice(i, j)]); i = j; continue; }
+      const c = src[i];
+      if (block && src.startsWith(block[0], i)) { let j = src.indexOf(block[1], i + block[0].length); j = j < 0 ? src.length : j + block[1].length; out.push(['c', src.slice(i, j)]); i = j; continue; }
+      const lineStarts = line && (lower ? src.slice(i, i + line.length).toLowerCase() === line.toLowerCase() : src.startsWith(line, i));
+      if (lineStarts && (!/^\w/.test(line) || !/[\w$]/.test((src[i - 1] || '') + (src[i + line.length] || '')))) {
+        let j = src.indexOf('\n', i); if (j < 0) j = src.length;
+        out.push(['c', src.slice(i, j)]); i = j; continue;
+      }
       if (c === '"' || c === "'" || (c === '`' && (lang === 'js'))) {
         const triple = lang === 'py' && (src.startsWith('"""', i) || src.startsWith("'''", i));
         const q = triple ? src.slice(i, i + 3) : c;
@@ -62,7 +70,7 @@
       if (/[A-Za-z_@$]/.test(c)) {
         let j = i + 1; while (j < src.length && /[\w$]/.test(src[j])) j++;
         const w = src.slice(i, j); let k = j; while (k < src.length && src[k] === ' ') k++;
-        let cls = kw.has(w) ? 'k' : src[k] === '(' ? 'f' : (/^[A-Z]/.test(w) && lang !== 'css') ? 't' : 'v';
+        let cls = kw.has(lower ? w.toLowerCase() : w) ? 'k' : src[k] === '(' ? 'f' : (/^[A-Z]/.test(w) && lang !== 'css') ? 't' : 'v';
         if (lang === 'css' && src[k] === ':') cls = 'p';
         out.push([cls, w]); i = j; continue;
       }
@@ -112,12 +120,24 @@
     }).join('\n');
   }
 
-  function highlight(text, lang) {
+  function highlight(text, lang, grammar) {
     try {
       if (lang === 'html') return scanHtml(text);
       if (lang === 'md') return scanMd(text);
       if (lang === 'txt') return esc(text);
-      return scanCLike(text, lang);
+      if (grammar?.symbols) {
+        const parts = [];
+        let end = 0;
+        for (const match of text.matchAll(grammar.symbols)) {
+          parts.push(['', text.slice(end, match.index)]);
+          const token = match[0];
+          parts.push([/^(?:#|;|\/\/|💭)/.test(token) ? 'c' : /^[()[\]{}<>]$/.test(token) ? 'f' : 'k', token]);
+          end = match.index + token.length;
+        }
+        parts.push(['', text.slice(end)]);
+        return html(parts);
+      }
+      return scanCLike(text, grammar?.lang || lang, grammar);
     } catch (e) { return esc(text); }
   }
 
@@ -166,10 +186,12 @@
       api.lang = state.lang;
       const text = ta.value;
       const big = text.length > 400000;
-      code.innerHTML = big ? esc(text) : highlight(text, state.lang) + '\n';
+      const playground = ta.hasAttribute('data-playground-code') && window.PlayWorkspaces;
+      const grammar = playground && playground.grammar(state.lang, window.PlayLangs?.byId(state.lang)?.cm);
+      code.innerHTML = big ? esc(text) : highlight(text, state.lang, grammar) + '\n';
       const n = text.endsWith('\n') ? text.split('\n').length - 1 : text.split('\n').length;
       if (gut.dataset.n !== String(n)) { gut.dataset.n = n; gut.innerHTML = Array.from({ length: n }, (_, i) => '<i>' + (i + 1) + '</i>').join(''); }
-      wrap.querySelector('[data-s=lang]').textContent = LANGNAME[state.lang] || state.lang;
+      wrap.querySelector('[data-s=lang]').textContent = (playground && window.PlayLangs?.byId(state.lang)?.n) || LANGNAME[state.lang] || state.lang;
       wrap.querySelector('[data-s=len]').textContent = (text.length >= 1024 ? (text.length / 1024).toFixed(1) + ' KB' : text.length + ' B');
       sync(); caret();
       crumb.hidden = !name;
@@ -367,6 +389,7 @@
     ta.addEventListener('select', caret);
     document.addEventListener('selectionchange', () => { if (document.activeElement === ta) caret(); });
     ta.addEventListener('keydown', e => {
+      if (e.defaultPrevented || e.isComposing) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && !e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); return openFind(false); }
       if (mod && e.key.toLowerCase() === 'h' && !e.shiftKey) { e.preventDefault(); return openFind(true); }
@@ -379,8 +402,10 @@
       if (mod && e.altKey && e.key === 'ArrowDown') { e.preventDefault(); return moveLine(1); }
       if (mod && e.altKey && e.key === 'ArrowUp') { e.preventDefault(); return moveLine(-1); }
       if (e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); return wrapToggle(); }
+      if (ta.hasAttribute('data-literal-code')) return;
       if (e.key === 'Tab' && tabKey(e)) return;
       if (e.key === 'Enter') return autoIndent(e);
+      if (e.key === "'" && ta.hasAttribute('data-playground-code') && ['rust', 'fsharp', 'ocaml', 'forth'].includes(state.lang)) return;
       if (e.key.length === 1) return autoPair(e);
     });
     function moveLine(dir) {

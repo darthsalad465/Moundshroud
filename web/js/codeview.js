@@ -35,7 +35,7 @@
     ta.addEventListener('input', upd); ta.addEventListener('scroll', () => { g.scrollTop = ta.scrollTop; });
     /* Tab indents (two spaces, or the selected lines); Shift+Tab takes it away */
     ta.addEventListener('keydown', e => {
-      if (e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || ta.readOnly) return;
+      if (e.defaultPrevented || e.isComposing || e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || ta.readOnly) return;
       e.preventDefault(); const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, ls = v.lastIndexOf('\n', a - 1) + 1;
       if (a === b && !e.shiftKey) { ta.setRangeText('  ', a, b, 'end'); }
       else { const le = v.indexOf('\n', b - (b > a && v[b - 1] === '\n' ? 1 : 0)); const end = le < 0 ? v.length : le, block = v.slice(ls, end);

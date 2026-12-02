@@ -401,10 +401,44 @@
     return api;
   }
 
-  const LANG = l => /^(py|python|python3)$/i.test(l) ? 'python' : /^(js|javascript|node)$/i.test(l) ? 'js' : '';
+  function runCompiled(lang, code, signal) {
+    return new Promise(resolve => {
+      if (signal?.aborted) return resolve({ ok: false, error: 'Run stopped.' });
+      const worker = new Worker('/web/js/code-runtime-worker.js');
+      const timeout = setTimeout(() => finish({ ok: false, error: 'Stopped after 20 seconds.' }), JS_TIME);
+      const abort = () => finish({ ok: false, error: 'Run stopped.' });
+      function finish(result) {
+        clearTimeout(timeout);
+        signal?.removeEventListener('abort', abort);
+        worker.terminate();
+        resolve(result);
+      }
+      signal?.addEventListener('abort', abort, { once: true });
+      worker.onmessage = event => finish(event.data);
+      worker.onerror = event => finish({ ok: false, error: event.message || 'The compiler worker could not start.' });
+      worker.postMessage({ lang, code });
+    });
+  }
+
+  const LANG = l => /^(py|python|python3)$/i.test(l) ? 'python'
+    : /^(js|javascript|node)$/i.test(l) ? 'js'
+      : /^(ts|typescript)$/i.test(l) ? 'typescript' : /^wat$/i.test(l) ? 'wat' : '';
   async function run(lang, code, o) {
-    const L = LANG(lang); if (!L) return { ok: false, error: 'Only Python and JavaScript can run here.', stdout: '', figures: [] };
-    try { return L === 'python' ? await runPython(code, o) : await runJS(code, o?.signal, o?.onOutput); } catch (e) { return { ok: false, error: String(e.message || e), stdout: '', figures: [] }; }
+    const L = LANG(lang);
+    if (!L) return { ok: false, error: 'This interpreter runs Python, JavaScript, TypeScript and WebAssembly text.', stdout: '', figures: [] };
+    try {
+      if (L === 'python') return await runPython(code, o);
+      if (L === 'js') return await runJS(code, o?.signal, o?.onOutput);
+      const started = Date.now();
+      const result = await runCompiled(L, code, o?.signal);
+      if (L === 'typescript' && result.ok) {
+        const executed = await runJS(result.code, o?.signal, o?.onOutput);
+        return { ...executed, ms: Date.now() - started };
+      }
+      return { stdout: '', figures: [], ...result, ms: Date.now() - started };
+    } catch (e) {
+      return { ok: false, error: String(e.message || e), stdout: '', figures: [] };
+    }
   }
   /* the first runnable block of a reply: ```python or ```js */
   function firstBlock(text) {

@@ -51,8 +51,8 @@
     if (clear) clear.onclick = () => { ta.value = ''; try { ls.set(KEY + key, ''); } catch (e) { } ta.focus(); };
   }
 
-  function logHTML(st) {
-    if (!st.log.length) return '<div class="cpad-t">Ask anything about this screen. The AI on this PC answers here.</div>';
+  function logHTML(st, empty) {
+    if (!st.log.length) return '<div class="cpad-t">' + esc(empty || 'Ask anything about this screen. The AI on this PC answers here.') + '</div>';
     return st.log.map(m => m.who === 'you'
       ? '<div class="cpad-msg you">' + esc(m.text) + '</div>'
       : '<div class="cpad-msg bot">' + (m.text ? fmt(m.text) : '<span class="cpad-t">…</span>') + '</div>').join('');
@@ -66,8 +66,8 @@
       '<div class="cpad-h"><b>' + (opts.title || '🤖 AI helper') + '</b><span class="cpad-sp"></span>' +
       '<button class="ib" type="button" data-cpad-aiclear="' + esc(id) + '" style="font-size:11px;padding:2px 7px">Clear</button></div>' +
       (opts.hint ? '<div class="cpad-t" style="margin:0 0 6px">' + esc(opts.hint) + '</div>' : '') +
-      '<div class="cpad-log" data-cpad-log="' + esc(id) + '" aria-live="polite">' + logHTML(st) + '</div>' +
-      '<div class="cpad-row"><input id="' + esc(id) + '" data-cpad-in="' + esc(id) + '" autocomplete="off" spellcheck="false" aria-label="Ask the AI helper" placeholder="' + esc(opts.placeholder || 'Ask about this screen…') + '">' +
+      '<div class="cpad-log" data-cpad-log="' + esc(id) + '" data-empty="' + esc(opts.empty || '') + '" aria-live="polite">' + logHTML(st, opts.empty) + '</div>' +
+      '<div class="cpad-row"><input id="' + esc(id) + '" data-cpad-in="' + esc(id) + '" data-ownkeys autocomplete="off" spellcheck="false" aria-label="Ask the AI helper" placeholder="' + esc(opts.placeholder || 'Ask about this screen…') + '">' +
       '<button class="pri" type="button" data-cpad-send="' + esc(id) + '">Ask</button>' +
       '<button class="ib" type="button" data-cpad-stop="' + esc(id) + '" hidden>Stop</button></div>' +
       '</div>';
@@ -82,48 +82,50 @@
     const stop = root.querySelector('[data-cpad-stop="' + id + '"]');
     const clear = root.querySelector('[data-cpad-aiclear="' + id + '"]');
     if (!inp || !send) return;
-    const paint = () => {
+    st.paint = () => {
       const el = root.querySelector('[data-cpad-log="' + id + '"]');
       if (!el) return;
-      el.innerHTML = logHTML(st);
+      el.innerHTML = logHTML(st, el.dataset.empty);
       el.scrollTop = el.scrollHeight;
+      send.disabled = !!st.ctl;
+      if (stop) stop.hidden = !st.ctl;
     };
-    const last = () => st.log[st.log.length - 1];
+    st.paint();
     if (clear) clear.onclick = () => {
       if (st.ctl) { st.ctl.abort(); st.ctl = null; }
       st.log.length = 0; st.history.length = 0;
-      paint(); inp.focus();
+      st.paint(); inp.focus();
     };
     const ask = async () => {
       const q = inp.value.trim();
       if (!q || st.ctl) return;
       inp.value = '';
-      st.log.push({ who: 'you', text: q }, { who: 'bot', text: '' });
-      paint();
-      if (!A.ai || !A.ai.stream) { last().text = 'The AI is not available. Choose a model at the top of the window.'; paint(); return; }
+      const reply = { who: 'bot', text: '' };
+      st.log.push({ who: 'you', text: q }, reply);
+      if (!A.ai || !A.ai.stream) { reply.text = 'The AI is not available. Choose a model at the top of the window.'; st.paint(); return; }
       let ctx = '';
       try { ctx = opts.context ? String(opts.context() || '') : ''; } catch (e) { ctx = ''; }
       const system = (opts.system || 'You are a helpful assistant inside a coding playground.') + (ctx ? '\n\nWhat is on the screen right now:\n' + ctx.slice(0, 8000) : '');
       const messages = [{ role: 'system', content: system }].concat(st.history.slice(-8), [{ role: 'user', content: q }]);
       const ctl = st.ctl = new AbortController();
-      if (stop) stop.hidden = false;
-      send.disabled = true;
+      st.paint();
       try {
-        const all = await A.ai.stream(messages, t => { last().text = t; paint(); }, ctl.signal, { temp: opts.temp == null ? 0.3 : opts.temp });
+        const all = await A.ai.stream(messages, t => { if (st.ctl === ctl && !ctl.signal.aborted) { reply.text = t; st.paint(); } }, ctl.signal, { temp: opts.temp == null ? 0.3 : opts.temp });
+        if (st.ctl !== ctl) return;
         const text = all || '';
-        last().text = text || 'The AI gave no answer. Check that a model is chosen at the top of the window.';
-        if (text) {
+        reply.text = ctl.signal.aborted ? '(stopped)' : text || 'The AI gave no answer. Check that a model is chosen at the top of the window.';
+        if (text && !ctl.signal.aborted) {
           st.history.push({ role: 'user', content: q }, { role: 'assistant', content: text });
           if (st.history.length > 16) st.history.splice(0, st.history.length - 16);
         }
       } catch (e) {
-        last().text = ctl.signal.aborted ? '(stopped)' : 'The AI could not answer: ' + (e.message || e) + '. Check that a model is chosen at the top of the window.';
+        if (st.ctl === ctl) reply.text = ctl.signal.aborted ? '(stopped)' : 'The AI could not answer: ' + (e.message || e) + '. Check that a model is chosen at the top of the window.';
+      } finally {
+        if (st.ctl === ctl) { st.ctl = null; st.paint(); }
       }
-      paint();
-      if (st.ctl === ctl) { st.ctl = null; if (stop) stop.hidden = true; send.disabled = false; }
     };
     send.onclick = ask;
-    inp.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } };
+    inp.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(); } };
     if (stop) stop.onclick = () => { if (st.ctl) st.ctl.abort(); };
   }
 

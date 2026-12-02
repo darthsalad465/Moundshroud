@@ -58,6 +58,7 @@
 !/scripts/install-git-safety.ps1
 !/scripts/install-micro-repos.ps1
 !/scripts/opsec-bible-mirror.js
+!/scripts/build-sheetmusic.js
 !/scripts/chessbooks-upgrade.js
 !/scripts/sync-fianchetto.js
 !/fianchetto/

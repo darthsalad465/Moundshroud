@@ -1,0 +1,422 @@
+[
+ {
+  "id": "gb-3528",
+  "t": "Beethoven: The Man and the Artist",
+  "a": "Ludwig van Beethoven",
+  "cat": "Arts & Music",
+  "f": "beethoven-the-man-and-the-artist.txt.gz",
+  "bytes": 56081,
+  "words": 23753,
+  "src": "https://www.gutenberg.org/ebooks/3528"
+ },
+ {
+  "id": "gb-13065",
+  "t": "Beethoven's Letters, Volume I",
+  "a": "Ludwig van Beethoven",
+  "cat": "Arts & Music",
+  "f": "beethoven-s-letters-volume-i.txt.gz",
+  "bytes": 126187,
+  "words": 58451,
+  "src": "https://www.gutenberg.org/ebooks/13065"
+ },
+ {
+  "id": "gb-40849",
+  "t": "Beethoven's Symphonies Critically Discussed",
+  "a": "Alexander Teetgen",
+  "cat": "Arts & Music",
+  "f": "beethoven-s-symphonies-critically-discussed.txt.gz",
+  "bytes": 83133,
+  "words": 32823,
+  "src": "https://www.gutenberg.org/ebooks/40849"
+ },
+ {
+  "id": "gb-35041",
+  "t": "Johann Sebastian Bach: His Life, Art and Work",
+  "a": "Philipp Spitta",
+  "cat": "Arts & Music",
+  "f": "johann-sebastian-bach-his-life-art-and-work.txt.gz",
+  "bytes": 168121,
+  "words": 74672,
+  "src": "https://www.gutenberg.org/ebooks/35041"
+ },
+ {
+  "id": "gb-4386",
+  "t": "Life of Chopin",
+  "a": "Franz Liszt",
+  "cat": "Arts & Music",
+  "f": "life-of-chopin.txt.gz",
+  "bytes": 115939,
+  "words": 49605,
+  "src": "https://www.gutenberg.org/ebooks/4386"
+ },
+ {
+  "id": "gb-67827",
+  "t": "Life of Haydn",
+  "a": "George August Griesinger",
+  "cat": "Arts & Music",
+  "f": "life-of-haydn.txt.gz",
+  "bytes": 84563,
+  "words": 36813,
+  "src": "https://www.gutenberg.org/ebooks/67827"
+ },
+ {
+  "id": "gb-43411",
+  "t": "Life of Mozart, Volume I",
+  "a": "Otto Jahn",
+  "cat": "Arts & Music",
+  "f": "life-of-mozart-volume-i.txt.gz",
+  "bytes": 384024,
+  "words": 168001,
+  "src": "https://www.gutenberg.org/ebooks/43411"
+ },
+ {
+  "id": "gb-4042",
+  "t": "Mozart: The Man and the Artist",
+  "a": "Wolfgang Amadeus Mozart",
+  "cat": "Arts & Music",
+  "f": "mozart-the-man-and-the-artist.txt.gz",
+  "bytes": 76475,
+  "words": 34864,
+  "src": "https://www.gutenberg.org/ebooks/4042"
+ },
+ {
+  "id": "gb-16431",
+  "t": "Richard Wagner: Composer of Operas",
+  "a": "John F. Runciman",
+  "cat": "Arts & Music",
+  "f": "richard-wagner-composer-of-operas.txt.gz",
+  "bytes": 251996,
+  "words": 112085,
+  "src": "https://www.gutenberg.org/ebooks/16431"
+ },
+ {
+  "id": "gb-57063",
+  "t": "Stories of Symphonic Music",
+  "a": "Lawrence Gilman",
+  "cat": "Arts & Music",
+  "f": "stories-of-symphonic-music.txt.gz",
+  "bytes": 202180,
+  "words": 78608,
+  "src": "https://www.gutenberg.org/ebooks/57063"
+ },
+ {
+  "id": "gb-5307",
+  "t": "The Letters of Mozart, Volume I",
+  "a": "Wolfgang Amadeus Mozart",
+  "cat": "Arts & Music",
+  "f": "the-letters-of-mozart-volume-i.txt.gz",
+  "bytes": 186531,
+  "words": 89403,
+  "src": "https://www.gutenberg.org/ebooks/5307"
+ },
+ {
+  "id": "gb-43591",
+  "t": "The Life of Ludwig van Beethoven, Volume I",
+  "a": "Alexander Wheelock Thayer",
+  "cat": "Arts & Music",
+  "f": "the-life-of-ludwig-van-beethoven-volume-i.txt.gz",
+  "bytes": 400805,
+  "words": 173112,
+  "src": "https://www.gutenberg.org/ebooks/43591"
+ },
+ {
+  "id": "gb-3551",
+  "t": "Memoirs of Napoleon Bonaparte, Volume I",
+  "a": "Napoleon Bonaparte",
+  "cat": "Biography & Memoir",
+  "f": "memoirs-of-napoleon-bonaparte-volume-i.txt.gz",
+  "bytes": 70908,
+  "words": 31250,
+  "src": "https://www.gutenberg.org/ebooks/3551"
+ },
+ {
+  "id": "gb-14970",
+  "t": "Academica",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "academica.txt.gz",
+  "bytes": 238578,
+  "words": 98262,
+  "src": "https://www.gutenberg.org/ebooks/14970"
+ },
+ {
+  "id": "gb-9776",
+  "t": "Brutus, or History of Famous Orators; and Orator",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "brutus-or-history-of-famous-orators-and-orator.txt.gz",
+  "bytes": 167695,
+  "words": 79352,
+  "src": "https://www.gutenberg.org/ebooks/9776"
+ },
+ {
+  "id": "gb-226",
+  "t": "In Catilinam: the Four Orations against Catiline (Latin text)",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "cicero-s-orations.txt.gz",
+  "bytes": 35494,
+  "words": 13219,
+  "src": "https://www.gutenberg.org/ebooks/226"
+ },
+ {
+  "id": "gb-218",
+  "t": "De Bello Gallico (Latin text)",
+  "a": "Julius Caesar",
+  "cat": "Greek & Latin Classics",
+  "f": "de-bello-gallico-latin-text.txt.gz",
+  "bytes": 54424,
+  "words": 20535,
+  "src": "https://www.gutenberg.org/ebooks/218"
+ },
+ {
+  "id": "gb-10657",
+  "t": "De Bello Gallico and Other Commentaries",
+  "a": "Julius Caesar",
+  "cat": "Greek & Latin Classics",
+  "f": "de-bello-gallico-and-other-commentaries.txt.gz",
+  "bytes": 323334,
+  "words": 159866,
+  "src": "https://www.gutenberg.org/ebooks/10657"
+ },
+ {
+  "id": "gb-47001",
+  "t": "De Officiis (On Duties)",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "de-officiis-on-duties.txt.gz",
+  "bytes": 282301,
+  "words": 114024,
+  "src": "https://www.gutenberg.org/ebooks/47001"
+ },
+ {
+  "id": "gb-58418",
+  "t": "Letters to Atticus, Volume I",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "letters-to-atticus-volume-i.txt.gz",
+  "bytes": 310746,
+  "words": 125166,
+  "src": "https://www.gutenberg.org/ebooks/58418"
+ },
+ {
+  "id": "gb-29247",
+  "t": "The Academic Questions, De Finibus, and Tusculan Disputations",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "the-academic-questions-de-finibus-and-tusculan-disputations.txt.gz",
+  "bytes": 433638,
+  "words": 226864,
+  "src": "https://www.gutenberg.org/ebooks/29247"
+ },
+ {
+  "id": "gb-39355",
+  "t": "The Catilinarian Orations",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "the-catilinarian-orations.txt.gz",
+  "bytes": 121803,
+  "words": 47453,
+  "src": "https://www.gutenberg.org/ebooks/39355"
+ },
+ {
+  "id": "gb-21200",
+  "t": "The Letters of Cicero (the whole extant correspondence)",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "the-letters-of-cicero-the-whole-extant-correspondence.txt.gz",
+  "bytes": 363300,
+  "words": 170180,
+  "src": "https://www.gutenberg.org/ebooks/21200"
+ },
+ {
+  "id": "gb-54161",
+  "t": "The Republic, and The Laws",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "the-republic-and-the-laws.txt.gz",
+  "bytes": 74364,
+  "words": 34743,
+  "src": "https://www.gutenberg.org/ebooks/54161"
+ },
+ {
+  "id": "gb-2808",
+  "t": "Treatises on Friendship and Old Age",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "treatises-on-friendship-and-old-age.txt.gz",
+  "bytes": 63651,
+  "words": 29785,
+  "src": "https://www.gutenberg.org/ebooks/2808"
+ },
+ {
+  "id": "gb-14988",
+  "t": "Tusculan Disputations, On the Nature of the Gods, On the Commonwealth",
+  "a": "Marcus Tullius Cicero",
+  "cat": "Greek & Latin Classics",
+  "f": "tusculan-disputations-on-the-nature-of-the-gods-on-the-commo.txt.gz",
+  "bytes": 381148,
+  "words": 181636,
+  "src": "https://www.gutenberg.org/ebooks/14988"
+ },
+ {
+  "id": "gb-14033",
+  "t": "Plutarch's Lives, Volume I",
+  "a": "Plutarch",
+  "cat": "History",
+  "f": "plutarch-s-lives-volume-i.txt.gz",
+  "bytes": 388391,
+  "words": 184366,
+  "src": "https://www.gutenberg.org/ebooks/14033"
+ },
+ {
+  "id": "gb-11256",
+  "t": "Social Life at Rome in the Age of Cicero",
+  "a": "W. Warde Fowler",
+  "cat": "History",
+  "f": "social-life-at-rome-in-the-age-of-cicero.txt.gz",
+  "bytes": 221068,
+  "words": 99729,
+  "src": "https://www.gutenberg.org/ebooks/11256"
+ },
+ {
+  "id": "gb-7959",
+  "t": "The Annals: The Reign of Tiberius",
+  "a": "Tacitus",
+  "cat": "History",
+  "f": "the-annals-the-reign-of-tiberius.txt.gz",
+  "bytes": 235307,
+  "words": 104931,
+  "src": "https://www.gutenberg.org/ebooks/7959"
+ },
+ {
+  "id": "gb-731",
+  "t": "The Decline and Fall of the Roman Empire, Volume I",
+  "a": "Edward Gibbon",
+  "cat": "History",
+  "f": "the-decline-and-fall-of-the-roman-empire-volume-i.txt.gz",
+  "bytes": 597862,
+  "words": 265809,
+  "src": "https://www.gutenberg.org/ebooks/731"
+ },
+ {
+  "id": "gb-732",
+  "t": "The Decline and Fall of the Roman Empire, Volume II",
+  "a": "Edward Gibbon",
+  "cat": "History",
+  "f": "the-decline-and-fall-of-the-roman-empire-volume-ii.txt.gz",
+  "bytes": 659553,
+  "words": 292545,
+  "src": "https://www.gutenberg.org/ebooks/732"
+ },
+ {
+  "id": "gb-16927",
+  "t": "The Histories",
+  "a": "Tacitus",
+  "cat": "History",
+  "f": "the-histories.txt.gz",
+  "bytes": 274560,
+  "words": 118721,
+  "src": "https://www.gutenberg.org/ebooks/16927"
+ },
+ {
+  "id": "gb-44125",
+  "t": "The Histories, Volume I",
+  "a": "Polybius",
+  "cat": "History",
+  "f": "the-histories-volume-i.txt.gz",
+  "bytes": 536785,
+  "words": 255598,
+  "src": "https://www.gutenberg.org/ebooks/44125"
+ },
+ {
+  "id": "gb-10706",
+  "t": "The History of Rome (five volumes)",
+  "a": "Theodor Mommsen",
+  "cat": "History",
+  "f": "the-history-of-rome-five-volumes.txt.gz",
+  "bytes": 1919402,
+  "words": 879116,
+  "src": "https://www.gutenberg.org/ebooks/10706"
+ },
+ {
+  "id": "gb-19725",
+  "t": "The History of Rome, Books 1-8",
+  "a": "Livy",
+  "cat": "History",
+  "f": "the-history-of-rome-books-1-8.txt.gz",
+  "bytes": 481530,
+  "words": 232498,
+  "src": "https://www.gutenberg.org/ebooks/19725"
+ },
+ {
+  "id": "gb-7142",
+  "t": "The History of the Peloponnesian War",
+  "a": "Thucydides",
+  "cat": "History",
+  "f": "the-history-of-the-peloponnesian-war.txt.gz",
+  "bytes": 412402,
+  "words": 205034,
+  "src": "https://www.gutenberg.org/ebooks/7142"
+ },
+ {
+  "id": "gb-2707",
+  "t": "The History, Volume 1",
+  "a": "Herodotus",
+  "cat": "History",
+  "f": "the-history-volume-1.txt.gz",
+  "bytes": 315104,
+  "words": 162446,
+  "src": "https://www.gutenberg.org/ebooks/2707"
+ },
+ {
+  "id": "gb-6400",
+  "t": "The Lives of the Twelve Caesars",
+  "a": "Suetonius",
+  "cat": "History",
+  "f": "the-lives-of-the-twelve-caesars.txt.gz",
+  "bytes": 521314,
+  "words": 233502,
+  "src": "https://www.gutenberg.org/ebooks/6400"
+ },
+ {
+  "id": "gb-71713",
+  "t": "Great Captains",
+  "a": "Theodore Ayrault Dodge",
+  "cat": "Military Science",
+  "f": "great-captains.txt.gz",
+  "bytes": 127068,
+  "words": 56885,
+  "src": "https://www.gutenberg.org/ebooks/71713"
+ },
+ {
+  "id": "gb-50750",
+  "t": "Napoleon's Maxims of War",
+  "a": "Napoleon Bonaparte",
+  "cat": "Military Science",
+  "f": "napoleon-s-maxims-of-war.txt.gz",
+  "bytes": 53855,
+  "words": 26194,
+  "src": "https://www.gutenberg.org/ebooks/50750"
+ },
+ {
+  "id": "gb-1946",
+  "t": "On War, Volume I",
+  "a": "Carl von Clausewitz",
+  "cat": "Military Science",
+  "f": "on-war-volume-i.txt.gz",
+  "bytes": 219906,
+  "words": 107433,
+  "src": "https://www.gutenberg.org/ebooks/1946"
+ },
+ {
+  "id": "gb-4061",
+  "t": "The Fifteen Decisive Battles of the World",
+  "a": "Edward Shepherd Creasy",
+  "cat": "Military Science",
+  "f": "the-fifteen-decisive-battles-of-the-world.txt.gz",
+  "bytes": 376856,
+  "words": 169359,
+  "src": "https://www.gutenberg.org/ebooks/4061"
+ }
+]

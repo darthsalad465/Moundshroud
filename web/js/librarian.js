@@ -4,92 +4,131 @@
 (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const enc = encodeURIComponent;
-  const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const norm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const hue = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
-  let built = false, data = null, loading = null, busy = false, ctl = null;
-  const log = [];
+  let built = false, data = null, loading = null;
+  const CHAT_KEY = 'librarian-chats';
+  const requests = new Map();
+  const readSaved = key => { try { return JSON.parse(ls.get(key, 'null')); } catch (e) { return null; } };
+  const savedMessages = messages => messages.filter(m => m && !m.pending).slice(-40);
+  const titleOf = text => text.trim().replace(/\s+/g, ' ').slice(0, 80);
+  const makeChat = (messages = []) => ({
+    id: globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2),
+    title: titleOf(messages.find(m => m.role === 'user' && typeof m.content === 'string')?.content || ''),
+    updated: Date.now(), messages
+  });
+  const saved = readSaved(CHAT_KEY);
+  const legacy = saved ? null : readSaved('librarian-chat');
+  const chats = Array.isArray(saved?.chats) ? saved.chats.filter(chat => chat && typeof chat.id === 'string' && Array.isArray(chat.messages)) : [];
+  if (!chats.length) chats.push(makeChat(Array.isArray(legacy) ? savedMessages(legacy) : []));
+  let activeChat = chats.find(chat => chat.id === saved?.activeId) || chats[0];
+  function saveChats() {
+    ls.set(CHAT_KEY, JSON.stringify({ activeId: activeChat.id, chats: chats.filter(chat => chat === activeChat || chat.messages.length)
+      .map(chat => ({ ...chat, messages: savedMessages(chat.messages) })) }));
+  }
+  if (Array.isArray(legacy) && legacy.length) saveChats();
   const bookUrl = it => it.u ? it.u : '/wiki/content/' + it.b + '/' + enc(String(it.t).replace('/', '-').substring(0, 230)) + '.' + it.id;
   const classicCover = it => it.local ? '' : '/wiki/content/' + it.b + '/covers/' + it.id + '_cover_image.jpg';
 
-  const css =
-    '#lylibrarian{position:absolute;left:0;right:0;top:var(--lhh,52px);bottom:0;z-index:9;background:var(--bg);display:none;flex-direction:column}' +
-    '#lylibrarian .lb-top{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex:none}' +
-    '#lylibrarian .lb-top b{font-size:16.5px}' +
-    '#lylibrarian .lb-log{flex:1;min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:900px;width:100%;margin:0 auto}' +
-    '#lylibrarian .lb-m{max-width:88%;padding:10px 14px;border-radius:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}' +
-    '#lylibrarian .lb-m.u{align-self:flex-end;background:color-mix(in srgb,var(--acc) 26%,var(--panel2));border:1px solid color-mix(in srgb,var(--acc) 35%,var(--line))}' +
-    '#lylibrarian .lb-m.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}' +
-    '#lylibrarian .lb-books{align-self:flex-start;display:flex;flex-wrap:wrap;gap:8px;max-width:88%}' +
-    '#lylibrarian .lb-book{display:flex;gap:8px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer;font-size:13px;transition:border-color .12s,transform .12s;max-width:340px}' +
-    '#lylibrarian .lb-book:hover{border-color:var(--acc);transform:translateY(-2px)}' +
-    '#lylibrarian .lb-book b{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-    '#lylibrarian .lb-book span{color:var(--mute);font-size:11.5px}' +
-    '#lylibrarian .lb-sug{display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start}' +
-    '#lylibrarian .lb-sug button{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--fg);cursor:pointer}' +
-    '#lylibrarian .lb-sug button:hover{border-color:var(--acc)}' +
-    '#lylibrarian .lb-bar{flex:none;display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);max-width:900px;width:100%;margin:0 auto;box-sizing:border-box}' +
-    '#lylibrarian .lb-bar input{flex:1;min-width:0}' +
-    '#lylibrarian .lb-hint{align-self:center;color:var(--mute);font-size:12px;text-align:center;max-width:520px;margin:6px auto}' +
-    '#lylibrarian .lb-tblwrap{align-self:flex-start;max-width:100%;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}' +
-    '#lylibrarian .lb-tbl{border-collapse:collapse;font-size:13px;min-width:600px;line-height:1.5}' +
-    '#lylibrarian .lb-tbl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel2)}' +
-    '#lylibrarian .lb-tbl td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}' +
-    '#lylibrarian .lb-tbl tr:last-child td{border-bottom:0}' +
-    '#lylibrarian .lb-nm b{font-weight:600}#lylibrarian .lb-au{color:var(--mute);font-size:11.5px;margin-top:2px}' +
-    '#lylibrarian .lb-op{width:80px}' +
-    '#lylibrarian .lb-cv{width:62px;height:93px;border-radius:6px;overflow:hidden;cursor:pointer;border:1px solid var(--line);transition:transform .12s,border-color .12s;background:var(--panel2)}' +
-    '#lylibrarian .lb-cv:hover{transform:translateY(-2px);border-color:var(--acc)}' +
-    '#lylibrarian .lb-cvimg{width:100%;height:100%;object-fit:cover;display:block}' +
-    '#lylibrarian .lb-ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;font:600 9px/1.2 Georgia,serif;color:#fff;padding:4px}' +
-    '#lylibrarian .lb-phhide{display:none}';
-
   function build() {
     if (built) return; built = true;
-    const ov = document.createElement('div'); ov.id = 'lylibrarian';
-    ov.innerHTML = '<style>' + css + '</style>' +
-      '<div class="lb-top"><b>🧑‍🏫 Librarian</b><span class="small mute">Ask what to read; answers come from your installed Classics</span><span class="sp"></span><button class="ib" id="lb-clear" title="Start over">🧹 Clear</button><button class="ib" id="lb-x">← Library</button></div>' +
-      '<div class="lb-log" id="lb-log"></div>' +
-      '<div class="lb-bar"><input id="lb-in" type="text" placeholder="e.g. What is there on Stoicism? Recommend a short adventure novel." autocomplete="off"><button class="btn" id="lb-send">Send</button></div>';
+    const ov = document.createElement('section'); ov.id = 'lylibrarian'; ov.setAttribute('aria-labelledby', 'lb-title');
+    const suggested = ['Books about ancient Rome', 'What is there on Stoicism?', 'Chess books on endgames', 'Learn Python'];
+    ov.innerHTML = '<div class="lb-top"><button type="button" class="ib" id="lb-x">← Shelves</button><h1 id="lb-title">Librarian</h1><span class="sp"></span><button type="button" class="ib" id="lb-new">New conversation</button></div>' +
+      '<div class="lb-layout"><aside class="lb-desk" id="lb-desk" aria-label="Conversations and suggested searches"><div class="lb-desk-art" aria-hidden="true"></div>' +
+      '<details class="lb-history" id="lb-history"' + (window.matchMedia?.('(max-width: 670px)').matches ? '' : ' open') + '><summary><span>Conversations</span><span id="lb-current-chat"></span></summary><div class="lb-chat-list" id="lb-chat-list"></div></details>' +
+      '<div class="lb-desk-body"><h2>Try a search</h2><div class="lb-sug">' +
+      suggested.map((q, i) => '<button type="button" data-question="' + i + '">' + esc(q) + '<span aria-hidden="true">↗</span></button>').join('') +
+      '</div></div></aside><div class="lb-main"><div class="lb-log" id="lb-log" role="log" aria-label="Conversation"></div>' +
+      '<div class="lb-bar"><input id="lb-in" type="text" aria-label="Ask the Librarian" placeholder="Ask about a topic, title, or author…" autocomplete="off" maxlength="2000" data-ownkeys><button type="button" class="ly-primary" id="lb-send">Ask</button></div></div></div>';
     $('p-lib').appendChild(ov);
-    $('lb-x').onclick = close;
-    $('lb-clear').onclick = () => { log.length = 0; render(); };
-    $('lb-send').onclick = () => ask($('lb-in').value);
-    $('lb-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ask($('lb-in').value); } });
-    $('lb-log').addEventListener('error', e => { const im = e.target; if (im && im.classList && im.classList.contains('lb-cvimg')) { im.style.display = 'none'; const ph = im.nextElementSibling; if (ph) ph.style.display = 'flex'; } }, true);
+    $('lb-x').onclick = () => { close(); $('lyclib')?.focus(); };
+    $('lb-new').onclick = () => {
+      let chat = chats.find(item => !item.messages.length);
+      if (!chat) { chat = makeChat(); chats.push(chat); }
+      switchChat(chat);
+    };
+    $('lb-chat-list').onclick = e => {
+      const id = e.target.closest('[data-chat-id]')?.dataset.chatId;
+      const chat = chats.find(item => item.id === id);
+      if (chat) switchChat(chat);
+    };
+    $('lb-send').onclick = () => {
+      const request = requests.get(activeChat.id);
+      return request ? request.abort() : ask($('lb-in').value);
+    };
+    $('lb-desk').querySelectorAll('[data-question]').forEach(button => { button.onclick = () => ask(suggested[Number(button.dataset.question)]); });
+    $('lb-in').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask($('lb-in').value); } });
+    $('lb-log').addEventListener('error', e => { const im = e.target; if (im?.classList?.contains('lb-cvimg')) { im.hidden = true; im.style.display = 'none'; im.nextElementSibling?.classList.remove('lb-phhide'); } }, true);
   }
 
   async function load() {
     if (data) return data; if (loading) return loading;
     loading = (async () => {
-      try { data = await A.api('/api/lib/classics'); } catch (e) { data = { items: [], cats: [] }; }
-      data.items = data.items || [];
-      data.items.forEach(it => { it._k = norm(it.t + ' ' + it.a + ' ' + (it.cat || '')); });
+      try { data = await A.api('/api/lib/classics'); } catch (e) { data = null; }
+      if (!Array.isArray(data?.items)) data = { items: [] };
       loading = null; return data;
     })();
     return loading;
   }
 
-  const STOP = new Set('the and for are was what which who this that these those some any book books read reading about something anything everything recommend suggest give want would like need novel novels story stories tale tales good best short long new old please with from into you your can could where there here have has more most other another short how guide guides manual practical complete introduction handbook lessons lesson tutorial course learn learned learning teach reference find looking recommended anything title titles'.split(/\s+/));
+  const STOP = new Set('the and for are was what which who this that these those them they some any book books read reading about something anything everything recommend recommendations suggest give tell show want would like need novel novels story stories tale tales good best short shorter shortest long longer new old please with from into you your can could where there here have has more most other others another how guide guides manual practical complete introduction handbook lessons lesson tutorial course learn learned learning teach reference find looking recommended title titles only just few else ones one two three first second also additional next same still instead start should easy beginner beginners easier nonfiction related similar thanks okay'.split(/\s+/));
   const SYN = { funny: 'Satire & Humor', humor: 'Satire & Humor', humour: 'Satire & Humor', comic: 'Satire & Humor', scary: 'Horror & Gothic', horror: 'Horror & Gothic', ghost: 'Horror & Gothic', spooky: 'Horror & Gothic', kids: "Children's & Fairy Tales", child: "Children's & Fairy Tales", children: "Children's & Fairy Tales", fairy: "Children's & Fairy Tales", war: 'Military Science', military: 'Military Science', naval: 'Naval Science', sea: 'Naval Science', philosophy: 'Philosophy (other)', philosophical: 'Philosophy (other)', stoic: 'Stoicism', stoicism: 'Stoicism', religion: 'Religion & Theology', religious: 'Religion & Theology', bible: 'Religion & Theology', science: 'Science & Nature', nature: 'Science & Nature', math: 'Mathematics', mathematics: 'Mathematics', poem: 'Poetry', poems: 'Poetry', poetry: 'Poetry', verse: 'Poetry', play: 'Drama & Plays', plays: 'Drama & Plays', mystery: 'Mystery & Detective', detective: 'Mystery & Detective', crime: 'Mystery & Detective', romance: 'Romance', love: 'Romance', adventure: 'Adventure', travel: 'Travel & Geography', history: 'History', cooking: 'Cookery & Home', cookery: 'Cookery & Home', recipe: 'Cookery & Home', medicine: 'Medicine & Health', medical: 'Medicine & Health' };
 
-  // Pick the books most relevant to the question: topic categories dominate, then title/author word overlap.
-  function retrieve(q) {
-    const words = norm(q).split(/\s+/).filter(w => w.length >= 3 && !STOP.has(w));
-    if (!words.length) return [];
-    const names = (data.cats || []).map(c => c.name);
-    const matched = new Set();
-    for (const w of words) {
-      if (SYN[w] && names.includes(SYN[w])) matched.add(SYN[w]);
-      for (const name of names) { const n = norm(name); if (n.includes(w) || n.split(/[ &,]+/).some(tok => tok.length >= 4 && (tok.startsWith(w) || w.startsWith(tok)))) matched.add(name); }
+  const tokens = text => norm(text).match(/[\p{L}\p{N}]+/gu) || [];
+  const keywords = text => [...new Set(tokens(text).filter(w => w.length >= 3 && /\p{L}/u.test(w) && !STOP.has(w)))];
+  const wordSet = text => new Set(tokens(text).flatMap(w => w.length > 4 && w.endsWith('s') ? [w, w.slice(0, -1)] : [w]));
+  const containsWord = (set, word) => set.has(word) || (word.length > 4 && word.endsWith('s') && set.has(word.slice(0, -1)));
+  const romeQuery = q => /\b(?:rome|romans?)\b/.test(norm(q)) && !/\b(?:modern|renaissance|fascist|nineteenth|twentieth|numerals?|catholic)\b/.test(norm(q));
+
+  function searchTopic(text, log) {
+    const previous = log.findLast(m => m.role === 'user' && m.topic);
+    const q = norm(text), words = keywords(q);
+    const more = /\b(?:more|another|additional|other|else|next|only (?:one|\d+))\b/.test(q);
+    const refersBack = /\b(?:these|those|them|that|it|ones?)\b/.test(q) || /^(?:which (?:should|is|of)|what order)\b/.test(q);
+    const newTopic = /\b(?:about|on|by|instead of)\s+(?!(?:it|that|those|them|these|this)\b)\p{L}/u.test(q);
+    if (previous && (!words.length || (!newTopic && refersBack && !romeQuery(text)))) {
+      return { topic: previous.topic, more, compare: refersBack && !more };
     }
-    const scored = data.items.map(it => {
-      let s = 0;
-      for (const w of words) { if (norm(it.t).includes(w)) s += 3; else if (it._k.includes(w)) s += 1; }
-      if (matched.has(it.cat)) s += 8;
-      if (it.local && matched.has(it.cat)) s += 1;
-      return [it, s];
-    }).filter(x => x[1] >= 2).sort((a, b) => b[1] - a[1] || (a[0].r || 1) - (b[0].r || 1));
-    return scored.slice(0, 14).map(x => x[0]);
+    if (!words.length) return { topic: '', more: false, compare: false };
+    const same = previous && (keywords(previous.topic).join(' ') === words.join(' ') || (more && romeQuery(text) && romeQuery(previous.topic)));
+    return { topic: same ? previous.topic : text, more: !!same && more, compare: false };
+  }
+
+  function romanScore(title, author, subject) {
+    const t = norm(title), a = norm(author), s = norm(subject);
+    if (/\b(?:modern rome|rome in the nineteenth|rome in the twentieth|roman d[e'u]|three cities trilogy|conquest of rome)\b/.test(t)) return 0;
+    if (/\b(?:romance|novel) (?:of|set in) (?:ancient|imperial) rome\b/.test(t)) return 10;
+    if (/\b(?:ancient rome|roman (?:republic|empire|emperors?|history|antiquity)|imperial rome|history of rome)\b/.test(t)) return 18;
+    if (/\b(?:struggle for rome|roman (?:eagles|law|literature|classical literature)|julius caesar|punic wars?)\b/.test(t)) return 13;
+    if (/\b(?:julius caesar|cicero|tacitus|livy|suetonius|sallust|seneca|ovid|vergil|virgil|horace|marcus aurelius|lucretius|epictetus|pliny)\b/.test(a)) return 9;
+    return /\b(?:ancient rome|roman empire|roman republic)\b/.test(s) ? 7 : 0;
+  }
+
+  function makeScorer(q) {
+    const words = keywords(q);
+    const roman = romeQuery(q);
+    return (title, author = '', subject = '', category = '') => {
+      if (/^index of (?:the )?project gutenberg\b/.test(norm(title))) return 0;
+      if (roman) return romanScore(title, author, subject);
+      const t = wordSet(title), a = wordSet(author), s = wordSet(subject), c = wordSet(category);
+      let score = 0;
+      for (const w of words) {
+        if (containsWord(t, w)) score += 6;
+        else if (containsWord(a, w)) score += 5;
+        else if (containsWord(s, w) || containsWord(c, w) || SYN[w] === category) score += 3;
+        else return 0;
+      }
+      return score;
+    };
+  }
+
+  function classicCands(q, catalogue) {
+    const matchScore = makeScorer(q);
+    return catalogue.items.map(it => ({ it, score: matchScore(it.t, it.a, '', it.cat) }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score || (a.it.r ?? 1) - (b.it.r ?? 1))
+      .map(({ it, score }) => ({ title: it.t, author: it.a, shelf: it.cat || 'Classics', kind: 'classic', url: bookUrl(it), cover: classicCover(it), score }));
   }
 
   // The whole Library: Classics plus the other shelves, each with its own search and way of opening.
@@ -98,24 +137,40 @@
   async function chessBooks() {
     if (chessIdx) return chessIdx;
     try { const r = await fetch(chessBase() + 'index.json'); chessIdx = r.ok ? await r.json() : []; } catch (e) { chessIdx = []; }
-    chessIdx.forEach(b => b._k = norm([b.title, b.author, b.topic, b.level, b.desc].join(' ')));
     return chessIdx;
   }
-  const kw = q => { const w = norm(q).split(/\s+/).filter(x => x.length >= 3 && !STOP.has(x)); return (w.length ? w : norm(q).split(/\s+/).filter(Boolean)).slice(0, 8).join(' '); };
   const withTimeout = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise(res => setTimeout(() => res(null), ms))]);
-
-  const classicCands = q => retrieve(q).map(it => ({ title: it.t, author: it.a, shelf: it.cat || 'Classics', kind: 'classic', url: bookUrl(it), cover: classicCover(it), local: !!it.local }));
-
-  // Ask every other shelf in parallel; a slow or missing one times out and is skipped.
   async function otherCands(q) {
-    const words = norm(q).split(/\s+/).filter(w => w.length >= 3 && !STOP.has(w)), query = kw(q), out = [];
-    await Promise.all([
-      withTimeout((async () => { const d = await A.api('/api/lib/wikibooks?q=' + encodeURIComponent(query)); (d && d.books || []).slice(0, 4).forEach(b => out.push({ title: b.book, author: '', shelf: 'Wikibooks', kind: 'wiki', url: b.link })); })(), 4500),
-      withTimeout((async () => { const bs = await chessBooks(); bs.filter(b => words.length && words.every(w => b._k.includes(w)) || (words.length && words.some(w => norm(b.title).includes(w)))).slice(0, 3).forEach(b => out.push({ title: b.title, author: b.author, shelf: 'Chess books', kind: 'chess', url: chessBase() + b.id + '/' + b.file, cover: b.cover ? chessBase() + b.id + '/' + b.cover : '' })); })(), 4500),
-      withTimeout((async () => { const d = await A.api('/api/bible/search', { q, n: 3 }); (d && d.results || []).slice(0, 3).forEach(r => out.push({ title: r.ref || r.reference || r.title || r.book || 'Bible passage', author: '', shelf: 'Bible', kind: 'bible', text: String(r.text || '').slice(0, 300) })); })(), 4500),
-      withTimeout((async () => { const d = await A.api('/api/opsec-bible/search?q=' + encodeURIComponent(query)); (d && d.posts || []).slice(0, 3).forEach(p => out.push({ title: p.title || p.name || 'OPSEC post', author: '', shelf: 'OPSEC Bible', kind: 'opsec', text: String(p.snippet || p.excerpt || '').slice(0, 200) })); })(), 4500)
-    ]);
-    return out;
+    const words = keywords(q), query = (romeQuery(q) ? 'ancient rome' : words.slice(0, 8).join(' ')), out = [];
+    const matchScore = makeScorer(q);
+    const chess = /\b(?:chess|endgames?|checkmate)\b/.test(norm(q));
+    const opsec = /\b(?:opsec|operational security)\b/.test(norm(q));
+    const bible = !opsec && /\b(?:bible|biblical|scripture|psalms?|gospels?|testament)\b/.test(norm(q));
+    const tasks = [(async () => {
+      const d = await A.api('/api/lib/wikibooks?q=' + enc(query));
+      for (const b of d?.books || []) {
+        const score = matchScore(b.book, '', (b.chapters || []).join(' '));
+        if (score && b.link) out.push({ title: b.book, author: '', shelf: 'Wikibooks', kind: 'wiki', url: b.link, score });
+      }
+    })()];
+    if (chess) tasks.push((async () => {
+      const topic = words.filter(word => word !== 'chess').join(' ');
+      const matchChess = makeScorer(topic);
+      for (const b of await chessBooks()) {
+        const score = topic ? matchChess(b.title, b.author, b.desc, b.topic) : 3;
+        if (score) out.push({ title: b.title, author: b.author, shelf: 'Chess books', kind: 'chess', url: chessBase() + b.id + '/' + b.file, cover: b.cover ? chessBase() + b.id + '/' + b.cover : '', score: score + 2 });
+      }
+    })());
+    if (bible) tasks.push((async () => {
+      const d = await A.api('/api/bible/search', { q, n: 3 });
+      for (const r of d?.results || []) out.push({ title: r.ref || r.reference || r.title || 'Bible passage', author: '', shelf: 'Bible', kind: 'bible', text: String(r.text || '').slice(0, 300), score: 5 });
+    })());
+    if (opsec) tasks.push((async () => {
+      const d = await A.api('/api/opsec-bible/search?q=' + enc(query));
+      for (const p of d?.posts || []) out.push({ title: p.title || p.name || 'OPSEC post', author: '', shelf: 'OPSEC Bible', kind: 'opsec', text: String(p.snippet || p.excerpt || '').slice(0, 200), score: 5 });
+    })());
+    await Promise.all(tasks.map(task => withTimeout(task, 4500)));
+    return out.slice();
   }
 
   // Turn the model's JSON into rows, keeping only real candidate numbers. Tolerates loose output.
@@ -141,94 +196,177 @@
     if (c.url) A.library.read(c.url, c.title);
   }
 
-  // One book, shown like a Classics card: real cover when there is one, else a coloured placeholder. Clickable to open.
   function cover(c) {
-    const ph = '<div class="lb-ph' + (c.cover ? ' lb-phhide' : '') + '" style="background:hsl(' + hue(c.title) + ',40%,30%)">' + esc(c.title.slice(0, 32)) + '</div>';
+    const ph = '<div class="lb-ph' + (c.cover ? ' lb-phhide' : '') + '" style="background:hsl(' + hue(c.title) + ',27%,25%)">' + esc(c.title.trim().charAt(0).toUpperCase()) + '</div>';
     const inner = c.cover ? '<img class="lb-cvimg" loading="lazy" src="' + esc(c.cover) + '" alt="">' + ph : ph;
-    return '<div class="lb-cv" data-kind="' + esc(c.kind) + '" data-url="' + esc(c.url || '') + '" data-title="' + esc(c.title) + '" title="Open ' + esc(c.title) + '">' + inner + '</div>';
+    return '<div class="lb-cover" aria-hidden="true">' + inner + '</div>';
   }
 
-  function table(rows) {
-    return '<div class="lb-tblwrap"><table class="lb-tbl"><thead><tr><th>Book</th><th>What it is</th><th>Why read it</th><th>Open</th></tr></thead><tbody>' +
-      rows.map(r => '<tr><td class="lb-nm"><b>' + esc(r.c.title) + '</b><div class="lb-au">' + esc([r.c.author, r.c.shelf].filter(Boolean).join(' · ')) + '</div></td>' +
-        '<td>' + (esc(r.blurb) || '&mdash;') + '</td><td>' + (esc(r.why) || '&mdash;') + '</td>' +
-        '<td class="lb-op">' + cover(r.c) + '</td></tr>').join('') +
-      '</tbody></table></div>';
+  function bookCards(rows) {
+    return '<section class="lb-recs" aria-label="Recommended books">' + rows.map(({ c, blurb, why }) =>
+      '<article class="lb-book">' + cover(c) + '<div><h3>' + esc(c.title) + '</h3><div class="lb-au">' + esc([c.author, c.shelf].filter(Boolean).join(' · ')) + '</div>' +
+      (blurb ? '<p>' + esc(blurb) + '</p>' : '') + (why ? '<p class="lb-why">' + esc(why) + '</p>' : '') +
+      '<button class="lb-read" type="button" data-kind="' + esc(c.kind) + '" data-url="' + esc(c.url || '') + '" data-title="' + esc(c.title) + '" aria-label="Open ' + esc(c.title) + '">Open book <span aria-hidden="true">↗</span></button></div></article>').join('') + '</section>';
   }
 
   function render() {
     const el = $('lb-log'); if (!el) return;
+    const log = activeChat.messages;
     if (!log.length) {
-      el.innerHTML = '<div class="lb-m a">Hello. Ask me what to read and I will point you across the whole Library: Classics (with an explicit Stoicism shelf), Wikibooks, Chess books, the Bible and the OPSEC Bible.</div>' +
-        '<div class="lb-sug">' + ['What is there on Stoicism?', 'A chess book on endgames', 'Learn Python', 'Books about ancient Rome'].map(s => '<button>' + esc(s) + '</button>').join('') + '</div>';
-      el.querySelectorAll('.lb-sug button').forEach(b => b.onclick = () => ask(b.textContent));
+      el.innerHTML = '<div class="lb-empty"><div class="lb-empty-mark" aria-hidden="true">▤</div><h2>What would you like to read?</h2><p>Ask for a book, an author, or a subject. The Librarian searches your installed shelves and remembers the topic when you ask for more.</p></div>';
       return;
     }
     el.innerHTML = log.map(m => {
       if (m.role === 'user') return '<div class="lb-m u">' + esc(m.content) + '</div>';
-      if (m.pending) return '<div class="lb-m a"><span class="mute">' + esc(m.wait || 'Searching the shelves…') + '</span></div>';
-      if (m.rows && m.rows.length) return '<div class="lb-m a">' + esc(m.intro || '') + '</div>' + table(m.rows);
-      return '<div class="lb-m a">' + (esc(m.content) || '<span class="mute">No matching books found.</span>') + '</div>';
+      const label = '<span class="lb-author">Librarian</span>';
+      if (m.pending) return '<div class="lb-m a">' + label + '<span class="mute">' + esc(m.wait || 'Searching the shelves…') + '</span></div>';
+      if (m.rows?.length) return '<div class="lb-m a">' + label + esc(m.intro || '') + '</div>' + bookCards(m.rows);
+      return '<div class="lb-m a">' + label + (esc(m.content) || '<span class="mute">No matching books found.</span>') + '</div>';
     }).join('');
-    el.querySelectorAll('.lb-cv').forEach(d => d.onclick = () => openCand({ kind: d.dataset.kind, url: d.dataset.url, title: d.dataset.title }));
-    el.scrollTop = el.scrollHeight;
+    el.querySelectorAll('.lb-read').forEach(d => d.onclick = () => openCand({ kind: d.dataset.kind, url: d.dataset.url, title: d.dataset.title }));
+    const turns = el.querySelectorAll('.lb-m.a');
+    const latest = turns[turns.length - 1];
+    if (log.at(-1)?.rows?.length && latest) el.scrollTop += latest.getBoundingClientRect().top - el.getBoundingClientRect().top - 12;
+    else el.scrollTop = el.scrollHeight;
+  }
+
+  function renderChats() {
+    $('lb-current-chat').textContent = activeChat.title || 'New conversation';
+    $('lb-chat-list').innerHTML = chats.filter(chat => chat === activeChat || chat.messages.length)
+      .sort((a, b) => b.updated - a.updated)
+      .map(chat => {
+        const title = esc(chat.title || 'New conversation');
+        return '<button type="button" data-chat-id="' + esc(chat.id) + '" title="' + title + '"' + (chat === activeChat ? ' aria-current="true"' : '') + '><span>' + title + '</span>' +
+          (requests.has(chat.id) ? '<small>Searching…</small>' : '') + '</button>';
+      }).join('');
+    $('lb-send').textContent = requests.has(activeChat.id) ? 'Stop' : 'Ask';
+  }
+
+  function switchChat(chat) {
+    const input = $('lb-in');
+    if (chat !== activeChat) {
+      activeChat.draft = input.value;
+      activeChat = chat;
+      input.value = chat.draft || '';
+      saveChats();
+      renderChats();
+      render();
+    }
+    if (window.matchMedia?.('(max-width: 670px)').matches) $('lb-history').open = false;
+    input.focus();
+  }
+
+  const bookKey = title => norm(title).replace(/[,.;:]?\s+\b(?:v\.|vol\.?|volume)\s*[ivxlcdm\d]+(?:\s+of\s+[ivxlcdm\d]+)?\.?$/i, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+  async function describeBooks(model, text, topic, cands, history, signal) {
+    const list = cands.map((c, i) => `${i + 1}. "${c.title}"${c.author ? ' by ' + c.author : ''} [${c.shelf}]${c.text ? ' — ' + c.text.slice(0, 160) : ''}`).join('\n');
+    const system = 'You are the librarian for an offline library. Use the conversation to interpret follow-ups. The current shelf search is for: ' + topic + '. '
+      + 'Use only candidate numbers below. Reply with a JSON array of {"n": candidate number, "blurb": "one short sentence on the book", "why": "one short sentence for this reader"}. '
+      + 'Put the best matches first. Skip anything irrelevant. If asked to compare, choose only the books that answer the comparison. Do not invent details or say you have read a book.\n\nCANDIDATES:\n' + list;
+    const body = { model, stream: true, think: false, keep_alive: '3m', options: { temperature: 0.2, num_predict: 900 }, messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: text }] };
+    const r = await fetch('/api/chat?surface=main', { method: 'POST', body: JSON.stringify(body), signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const reader = r.body.getReader(), decoder = new TextDecoder();
+    let buffer = '', raw = '';
+    const consume = line => {
+      let chunk;
+      try { chunk = JSON.parse(line); } catch (e) { return; }
+      if (chunk.error) throw new Error(chunk.error);
+      raw += chunk.message?.content || '';
+    };
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        lines.forEach(consume);
+      }
+      consume(buffer + decoder.decode());
+      return parseRows(raw, cands);
+    } finally { reader.releaseLock(); }
   }
 
   async function ask(text) {
-    text = String(text || '').trim(); if (!text || busy) return;
-    const model = (document.getElementById('model') || {}).value || '';
-    if (!model) { log.push({ role: 'user', content: text }, { role: 'assistant', content: 'Pick a model at the top of the window first, then ask me again.' }); render(); return; }
-    $('lb-in').value = '';
-    log.push({ role: 'user', content: text });
-    const am = { role: 'assistant', pending: true, wait: 'Searching the shelves…', rows: [] };
-    log.push(am); render();
-    await load();
-    const cl = classicCands(text).slice(0, 8), others = await otherCands(text), seen = new Set(), cands = [];
-    for (const c of cl.concat(others)) { const k = c.kind + '|' + norm(c.title); if (seen.has(k)) continue; seen.add(k); cands.push(c); }
-    if (!cands.length) { am.pending = false; am.content = 'Nothing on your shelves matches that. Try another topic, a category name, or an author.'; render(); busy = false; return; }
-    am.wait = 'Choosing the best books…'; render();
-    const catLine = (data.cats || []).map(c => c.name).join(', ');
-    const list = cands.map((c, i) => (i + 1) + '. "' + c.title + '"' + (c.author ? ' by ' + c.author : '') + ' [' + c.shelf + ']' + (c.text ? ' — ' + c.text.slice(0, 160) : '')).join('\n');
-    const sys = 'You are the librarian for an offline library (shelves: Classics, Wikibooks, Chess books, Bible, OPSEC Bible; Classics categories: ' + catLine + '). '
-      + 'From the CANDIDATES below, choose every book that genuinely fits the request. Aim for 5 to 10 when that many fit, fewer when only a few fit, and none that do not fit. '
-      + 'Reply with ONLY a JSON array and nothing else. Each element: {"n": <candidate number>, "blurb": "<one plain sentence on what the book is>", "why": "<one sentence on why to read it for this request>"}. '
-      + 'Use only candidate numbers from the list, never invent a book, keep each sentence short. If nothing fits, reply [].\n\nCANDIDATES:\n' + list;
-    busy = true; ctl = new AbortController();
-    $('lb-send').textContent = 'Stop'; $('lb-send').onclick = () => { if (ctl) ctl.abort(); };
-    let raw = '';
+    const chat = activeChat;
+    text = String(text || '').trim().slice(0, 2000); if (!text || requests.has(chat.id)) return;
+    const log = chat.messages;
+    const { topic, more, compare } = searchTopic(text, log);
+    const topicName = romeQuery(topic) ? 'ancient Rome' : keywords(topic).join(' ');
+    const history = log.slice(-12).flatMap(m => {
+      const content = m.role === 'user' ? m.content : m.rows?.length
+        ? [m.intro, ...m.rows.map(({ c }) => c.title + (c.author ? ' by ' + c.author : ''))].join('\n') : m.content;
+      return content ? [{ role: m.role, content: String(content).slice(0, 1400) }] : [];
+    });
+    const previous = log.filter(m => m.role === 'assistant' && m.topic === topic && m.rows?.length);
+    const shown = previous.flatMap(m => m.rows.map(row => row.c));
+    const excluded = new Set(more ? shown.map(c => bookKey(c.title)) : []);
+    const lastRows = previous.at(-1)?.rows;
+    const model = ($('model') || {}).value || '';
+    $('lb-in').value = ''; chat.draft = '';
+    if (!chat.title) chat.title = titleOf(text);
+    chat.updated = Date.now();
+    const am = { role: 'assistant', topic, pending: true, wait: 'Searching the shelves…', rows: [] };
+    log.push({ role: 'user', content: text, topic }, am);
+    if (log.length > 40) log.splice(0, log.length - 40);
+    const request = new AbortController();
+    requests.set(chat.id, request);
+    saveChats(); renderChats(); render();
     try {
-      const body = { model, stream: true, think: false, keep_alive: '3m', options: { temperature: 0.2, num_predict: 900 }, messages: [{ role: 'system', content: sys }, { role: 'user', content: text }] };
-      const r = await fetch('/api/chat?surface=main', { method: 'POST', body: JSON.stringify(body), signal: ctl.signal });
-      if (!r.ok) { let e = ''; try { e = (await r.json()).error || ''; } catch (x) {} throw new Error(e || ('HTTP ' + r.status)); }
-      const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-      for (;;) {
-        const { value, done } = await rd.read(); if (done) break;
-        buf += dec.decode(value, { stream: true }); let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue;
-          let j; try { j = JSON.parse(ln); } catch (e) { continue; }
-          if (j.error) throw new Error(j.error);
-          if (j.message && typeof j.message.content === 'string') raw += j.message.content;
-        }
+      if (!topic) { am.content = 'What topic, title, or author should I look for?'; return; }
+      const ranked = compare && lastRows ? lastRows.map(row => row.c) : await (async () => {
+        const catalogue = await load();
+        if (request.signal.aborted) return [];
+        const other = await otherCands(topic);
+        return classicCands(topic, catalogue).concat(other).sort((a, b) => b.score - a.score);
+      })();
+      if (request.signal.aborted) return;
+      const cands = [];
+      for (const c of ranked) {
+        const key = bookKey(c.title);
+        if (!key || excluded.has(key)) continue;
+        excluded.add(key); cands.push(c);
+        if (cands.length === 14) break;
       }
-      am.rows = parseRows(raw, cands);
-      if (!am.rows.length) am.rows = cands.slice(0, 8).map(c => ({ c, blurb: c.text ? c.text.slice(0, 180) : '', why: '' }));   // model gave no usable JSON: still show the matches
-      am.pending = false;
-      am.intro = 'Here ' + (am.rows.length === 1 ? 'is 1 book' : 'are ' + am.rows.length + ' books') + ' for "' + text + '":';
+      if (!cands.length) {
+        am.content = more && shown.length ? `I’ve shown all the matches I found for ${topicName}.` : `I couldn’t find a match for ${topicName} in your Library.`;
+        return;
+      }
+      if (model) {
+        am.wait = 'Preparing recommendations…';
+        if (chat === activeChat) render();
+        try { am.rows = await describeBooks(model, text, topic, cands, history, request.signal); }
+        catch (e) { if (request.signal.aborted) return; }
+      }
+      if (request.signal.aborted) return;
+      const limit = compare ? 3 : 6;
+      if (!compare || !am.rows.length) {
+        const described = new Set(am.rows.map(row => row.c));
+        am.rows.push(...cands.filter(c => !described.has(c)).map(c => ({ c, blurb: c.text || '', why: '' })));
+      }
+      am.rows = am.rows.slice(0, limit);
+      const count = am.rows.length;
+      am.intro = `${count === 1 ? 'One' : count} ${more ? 'more ' : ''}${count === 1 ? 'match' : 'matches'} for ${topicName}.`;
     } catch (e) {
-      am.pending = false;
-      am.content = e.name === 'AbortError' ? 'Stopped.' : ('Could not reach the model: ' + (e.message || e));
+      if (!request.signal.aborted) am.content = 'I couldn’t load the shelves. Try your search again.';
     } finally {
-      busy = false; ctl = null; $('lb-send').textContent = 'Send'; $('lb-send').onclick = () => ask($('lb-in').value); render(); $('lb-in').focus();
+      if (request.signal.aborted) { am.content = 'Stopped.'; am.rows = []; }
+      am.pending = false; requests.delete(chat.id); saveChats(); renderChats();
+      if (chat === activeChat) render();
     }
   }
 
   function open() {
     A.showTab('lib'); build();
     try { A.classics && A.classics.close(); A.wikibooks && A.wikibooks.close(); A.chessbooks && A.chessbooks.close(); A.opsecBible && A.opsecBible.close(); A.library && A.library.home && A.library.home(); } catch (e) {}
-    data = null; loading = null; chessIdx = null;   // refetch each time, so books installed since last open are included
-    $('lylibrarian').style.display = 'flex'; render(); load(); setTimeout(() => $('lb-in') && $('lb-in').focus(), 50);
+    if (!requests.size && !loading) { data = null; chessIdx = null; }   // refresh shelves without interrupting a search in progress
+    $('lylibrarian').style.display = 'flex'; $('lb-in').value = activeChat.draft || '';
+    renderChats(); render(); load(); setTimeout(() => $('lb-in') && $('lb-in').focus(), 50);
   }
-  function close() { const ov = $('lylibrarian'); if (ov) ov.style.display = 'none'; }
+  function close() {
+    const ov = $('lylibrarian');
+    if (ov?.style.display === 'flex') { activeChat.draft = $('lb-in').value; saveChats(); ov.style.display = 'none'; }
+  }
   A.librarian = { open, close, isOpen: () => !!$('lylibrarian') && $('lylibrarian').style.display !== 'none' };
 })();

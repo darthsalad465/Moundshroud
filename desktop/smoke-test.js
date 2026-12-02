@@ -21,8 +21,44 @@ async function main() {
       const pg = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/'));
       const html = await pg.text();
       if (!pg.ok || !/Moundshroud/i.test(html)) throw new Error('Missing app UI: HTTP ' + pg.status);
+      const api = async (endpoint, data) => {
+        const response = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/api/pcshell/' + endpoint, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
+        }));
+        if (!response.ok) throw new Error(endpoint + ' failed: HTTP ' + response.status);
+        return response.json();
+      };
+      const inventory = await api('tools', { shell: 'powershell' });
+      for (const name of ['rg', 'fd', 'jq', 'sd']) {
+        if (!inventory.tools.some(tool => tool.name === name && tool.source === 'Moundshroud')) throw new Error('Missing packaged ' + name);
+      }
+      for (const asset of ['xterm.js', 'xterm.css', 'fit.js']) {
+        const response = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/api/pcshell/terminal-assets/' + asset));
+        if (!response.ok || !(await response.text()).length) throw new Error('Missing terminal asset ' + asset);
+      }
+      const terminal = await api('terminal', { action: 'start', shell: 'cmd', cwd: ${JSON.stringify(core)} });
+      if (!terminal.ok) throw new Error(terminal.error);
+      const id = terminal.id;
+      try {
+        const deadline = Date.now() + 20000;
+        let output = '';
+        let inputSent = false;
+        while (Date.now() < deadline && !output.includes('MOUNDSHELL_Windows_NT_SMOKE')) {
+          const update = await api('terminal', { action: 'poll', id });
+          if (!update.ok || update.exit) throw new Error('Interactive terminal ended before the echo test.');
+          output += update.output;
+          if (!inputSent && output.includes('app-core>')) {
+            const sent = await api('terminal', { action: 'input', id, data: 'echo MOUNDSHELL_%OS%_SMOKE\\r' });
+            if (!sent.ok) throw new Error(sent.error);
+            inputSent = true;
+          }
+        }
+        if (!output.includes('MOUNDSHELL_Windows_NT_SMOKE')) throw new Error('Interactive terminal did not return command output.');
+      } finally {
+        await api('terminal', { action: 'close', id });
+      }
       embedded.shutdown();
-      console.log('Packaged standalone runtime served status and app UI on app://moundshroud with zero localhost ports.');
+      console.log('Packaged runtime served the app UI, MoundShell tools and an interactive terminal on app://moundshroud.');
       process.exit(0);
     })().catch(err => { console.error(err); process.exit(1); });
   `;
@@ -33,7 +69,7 @@ async function main() {
         cwd: core,
         stdio: 'inherit',
         windowsHide: true,
-        env: { ...process.env, USERPROFILE: data, ELECTRON_RUN_AS_NODE: '1', MOUNDSHROUD_DATA: data, MOUNDSHROUD_EMBEDDED: '1', MOUNDSHROUD_DESKTOP: '1' }
+        env: { ...process.env, USERPROFILE: data, OS: 'Windows_NT', PROMPT: '$P$G', ELECTRON_RUN_AS_NODE: '1', MOUNDSHROUD_DATA: data, MOUNDSHROUD_EMBEDDED: '1', MOUNDSHROUD_DESKTOP: '1' }
       });
       child.once('error', reject);
       child.once('close', code => code === 0 ? resolve() : reject(new Error('Smoke test exited with code ' + code)));

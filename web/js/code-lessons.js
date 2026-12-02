@@ -6,8 +6,8 @@
 // with scripts on and no network, so games can be played, and JavaScript can be run as a page there too (canvas, keyboard, games);
 // the other languages use "what does it print", "fix the bug", "fill the blank" and multiple choice, checked against stored answers.
 // Code boxes act like an editor: Enter is a new line that keeps the indent, Ctrl+Enter runs or checks (keyboard.js leaves [data-ownkeys] alone).
-// 🧪 Playground: 84 languages listed in code-playground-langs.js. Python, JavaScript, HTML and SQL run in the browser; esoteric
-// languages, Scheme, Prolog, Forth and BASIC run in esolang-worker.js; compiled languages use this PC's tools or the Docker image.
+// The Playground's language catalog and workspace profiles are in code-playground-langs.js and code-playground-workspaces.js.
+// Python, JavaScript, HTML, Scratch and SQL run in the browser. The built-in classic and esoteric languages use a worker.
 // Like the Terminal playground it has three modes: Sandbox, 🧩 Challenges and 🌀 Code Labyrinth (puzzles from code-challenges.js).
 // Progress (points, streak, lessons, bosses, badges, best speed scores) stays in this browser under 'codelearn'.
 (() => {
@@ -44,22 +44,40 @@
     '.cl-res{display:flex;flex-direction:column;gap:5px;margin-top:6px}.cl-res a{color:var(--acc);text-decoration:none;font-weight:600}.cl-res a:hover{text-decoration:underline}' +
     '.cl-mm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:8px}.cl-mm-item{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;line-height:1.5}.cl-mm-item b{display:block;margin-bottom:3px;color:var(--acc);font-size:11.5px;letter-spacing:.03em;text-transform:uppercase}' +
     '.cl-fchat{display:flex;flex-direction:column;gap:8px;margin-top:10px}.cl-fmsg{padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);line-height:1.55;font-size:13.5px}.cl-fmsg.u{background:color-mix(in srgb,var(--acc) 14%,var(--panel2));border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}.cl-fmsg b{display:block;font-size:11.5px;color:var(--mute);margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em}';
+  const playCss = `
+    .pl-workbench{border:1px solid var(--pl-edge);border-radius:14px;background:var(--panel);overflow:hidden}
+    .pl-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 12px;border-bottom:1px solid var(--pl-edge)}
+    .pl-title{font-weight:750;font-size:16px;margin:0}.pl-title-group{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;margin-right:auto}.pl-icon{color:var(--acc);font-family:Consolas,monospace}.pl-language{max-width:min(100%,230px);display:flex;gap:6px;align-items:center}.pl-language select{min-width:0;max-width:100%}
+    .pl-toolbar button,.pl-side-nav button,.pl-prompts button{font-size:12px;padding:4px 8px}.pl-modes{display:flex;flex-wrap:wrap;gap:4px}.pl-modes button[aria-pressed=true],.pl-side-nav button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--panel2) 84%,var(--acc) 16%)}
+    .pl-workbench [hidden]{display:none!important}.pl-content{padding:10px 12px}.pl-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,28%);gap:10px;align-items:start}.pl-grid>*,.pl-editor{min-width:0}.pl-grid[data-side=closed]{grid-template-columns:minmax(0,1fr)}
+    .pl-editbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:7px}.pl-editbar .pri,.pl-editbar .ib{padding:4px 9px;font-size:12px}.pl-editbar label{display:flex;gap:4px;align-items:center}.pl-editbar label input{margin:0}
+    .pl-editor .ce{--ce-bg:#141824;--ce-fg:#e3e8f5;border-color:#35415a;border-radius:9px;overflow:hidden}.pl-editor .ce-gut{background:#171d2b;border-color:#29334a;width:42px}.pl-editor .ce-gi{color:#8793ac}.pl-editor .ce-status{color:#c9d5ee;background:#20293c;gap:8px;overflow-x:auto}.pl-editor .cl-ed{min-height:240px}
+    .pl-side{background:var(--pl-surface);border:1px solid var(--pl-edge);border-radius:9px;overflow:hidden}.pl-side-nav{display:flex;flex-wrap:wrap;gap:4px;padding:6px;border-bottom:1px solid var(--pl-edge)}.pl-side-pane{padding:8px;min-width:0}.pl-side-pane .cpad-card{padding:0;border:0;background:transparent}.pl-side-pane .cpad-log{max-height:150px}.pl-side-pane .cpad-row button{padding:4px 6px;font-size:11px}.pl-side-pane .cpad-row input{width:0}.pl-side-pane .cpad-ta{display:block;resize:vertical}
+    .pl-prompts{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}.pl-starter{font:12px/1.45 Consolas,monospace;white-space:pre;overflow:auto;max-height:94px;padding:6px 8px;margin:5px 0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}.pl-experiments{margin:5px 0 8px;padding-left:18px;font-size:12px;line-height:1.45}.pl-console{margin:8px 0 0}.pl-console #clout{margin:4px 0 0;max-height:170px;overflow:auto;min-height:2.5em}.pl-console summary,.pl-workbench details>summary{cursor:pointer}.pl-workbench .cl-keys{line-height:1.6}
+    @media(max-width:780px){.pl-grid{grid-template-columns:minmax(0,1fr)}.pl-modes{flex-basis:100%}.pl-side-pane .cpad-log{max-height:115px}}
+  `;
   /* Python, JavaScript and HTML run here; every language can be explained by the AI */
-  const RUNS = { python: 'python', javascript: 'js', html: 'html' };
+  const RUNS = { python: 'python', javascript: 'js', typescript: 'typescript', wat: 'wat' };
   /* the editor's own language name (web/js/code-ed.js), so a lesson's code is coloured in its real language */
   const ceLang = id => ({ python: 'py', javascript: 'js', html: 'html', scratch: 'txt', css: 'css', bash: 'sh', shell: 'sh', sql: 'sql', json: 'json', nodejs: 'js', typescript: 'js', jscript: 'js' }[id] || 'txt');
   const COMMENT = { python: '#', bash: '#', powershell: '#', ruby: '#', sql: '--', lua: '--', asm: ';', html: '' };
   const keysTip = what => '<div class="small mute cl-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> ' + what + ' · <kbd>Enter</kbd> new line (keeps the indent) · <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> indent · <kbd>Ctrl</kbd>+<kbd>/</kbd> comment · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</div>';
   /* make a textarea behave like a code editor. Edits go through insertText so Ctrl+Z and Ctrl+Y still undo and redo them.
-     data-ownkeys tells keyboard.js to leave every key here alone (Ctrl+K, Ctrl+N and Ctrl+/ would otherwise open other things). */
-  function editorKeys(ed, lg, submit) {
+     data-ownkeys excludes app-wide shortcuts. Capture lets these language-specific edits run before the shared editor's defaults. */
+  function editorKeys(ed, lg, submit, profile) {
     ed.setAttribute('data-ownkeys', '');
-    const put = (text, a, b) => { ed.focus(); ed.setSelectionRange(a, b); if (!document.execCommand('insertText', false, text)) { ed.setRangeText(text, a, b, 'end'); ed.dispatchEvent(new Event('input')); } };
+    const put = (text, a, b) => PW.replace(ed, text, a, b);
     ed.addEventListener('keydown', e => {
-      if (e.isComposing) return;
+      if (e.defaultPrevented || e.isComposing || ed.readOnly) return;
       const ind = lg === 'python' || /^(c|cpp|holyc|java|csharp|go|rust|kotlin|swift|php|asm)$/.test(lg) ? '    ' : '  ';
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); return; }
-      const v = ed.value, s = ed.selectionStart, n = ed.selectionEnd, ls0 = v.lastIndexOf('\n', s - 1) + 1;
+      const v = ed.value, s = ed.selectionStart, n = ed.selectionEnd, ls0 = s ? v.lastIndexOf('\n', s - 1) + 1 : 0;
+      if (profile?.raw && (e.key === 'Enter' || e.key === 'Tab')) {
+        if (lg === 'whitespace' && e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+          e.preventDefault(); put('\t', s, n);
+        }
+        return;
+      }
       if (e.key === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); const line = v.slice(ls0, s), lead = (line.match(/^[ \t]*/) || [''])[0]; put('\n' + lead + (/[:{(\[]\s*$/.test(line) ? ind : ''), s, n); return; }
       if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) {
         e.preventDefault(); if (!e.shiftKey && s === n) return put(ind, s, n);
@@ -68,13 +86,13 @@
         put(block, ls0, end); ed.setSelectionRange(ls0, ls0 + block.length); return;
       }
       if (e.key === '/' && (e.ctrlKey || e.metaKey) && !e.altKey) {
-        e.preventDefault(); const pl = window.PlayLangs && PlayLangs.byId(lg), mark = COMMENT[lg] !== undefined ? COMMENT[lg] : pl ? pl.cm || '' : '//'; if (!mark) return;
+        e.preventDefault(); const pl = window.PlayLangs && PlayLangs.byId(lg), mark = COMMENT[lg] !== undefined ? COMMENT[lg] : pl ? pl.cm || '' : '//'; if (!mark || lg === 'ocaml') return;
         const le = n > s && v[n - 1] === '\n' ? n - 1 : n, eol = v.indexOf('\n', le), end = eol < 0 ? v.length : eol, ls2 = v.slice(ls0, end).split('\n');
         const q = mark.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'), on = ls2.filter(l => l.trim()).every(l => new RegExp('^\\s*' + q).test(l));
         const block = ls2.map(l => !l.trim() ? l : on ? l.replace(new RegExp('^(\\s*)' + q + ' ?'), '$1') : l.replace(/^(\s*)/, '$1' + mark + ' ')).join('\n');
         put(block, ls0, end); ed.setSelectionRange(ls0, ls0 + block.length);
       }
-    });
+    }, { capture: true });
   }
 
   /* view: home | lang | lesson | boss | speed | ai | badges | play. curL is the exercise on screen (a stored lesson, or one the AI wrote). */
@@ -88,6 +106,7 @@
     cancelPlay(); if (aictl) { aictl.abort(); aictl = null; } if (sp && sp.timer) { clearInterval(sp.timer); sp.timer = null; }
     view = v; if (v === 'lang') lang = x; if (v === 'lesson') { curL = lessonById(x) || null; shown = false; }
     draw(); const sc = H && H.querySelector('.scroll'); if (sc) sc.scrollTop = 0;
+    if (v === 'play') askStatus(true);
   }
   const kindName = k => ({ run: '▶ write and run', html: '🖼 build a page', predict: '🔮 what does it print', fix: '🐞 fix the bug', blank: '✏️ fill the blank', choice: '❓ quiz' })[k] || k;
   const back = (to, id, label) => '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="ib" data-cl="' + to + '"' + (id ? ' data-id="' + id + '"' : '') + '>← ' + esc(label) + '</button></div>';
@@ -561,62 +580,179 @@
   }
 
   /* ----- Code Playground: the languages and their examples are in web/js/code-playground-langs.js ----- */
-  const PL = window.PlayLangs, PKEY = 'codeplay';
+  const PL = window.PlayLangs, PW = window.PlayWorkspaces, PKEY = 'codeplay';
   const plangOf = id => PL.byId(id) || PL.byId('python');
   const MINI = PL.MINI;
-  /* what the server can run, from GET /api/code-playground/status:
-     { sandbox: {available, languages}, docker: {installed, running, image, ready, reason}, backend: {id: 'windows-sandbox'|'docker'} } */
-  const noStatus = () => ({ sandbox: { available: false, languages: [] }, docker: { installed: false, running: false, image: false, ready: false }, backend: {} });
   let pstat = null, pstatAsk = null;
-  function askStatus() {
-    if (pstat || pstatAsk) return;
-    pstatAsk = fetch('/api/code-playground/status').then(r => r.json()).then(s => {
-      pstat = s && s.sandbox && s.docker && s.backend ? s : noStatus();
-    }).catch(() => { pstat = noStatus(); pstat.failed = true; })
+  function askStatus(refresh = false) {
+    if ((!refresh && pstat) || pstatAsk) return;
+    pstatAsk = A.api('/api/code-playground/status' + (refresh ? '?refresh=1' : '')).then(s => {
+      pstat = s?.docker ? s : {};
+    }).catch(() => { pstat = {}; })
       .finally(() => { pstatAsk = null; if (view === 'play' && !prun) draw(); });
   }
-  /* where a language runs now: app, mini, eso, pc (Windows Sandbox), docker or none (with the reason). The rules live
-     in code-playground-langs.js so every language always has a reason, including while the status is still loading. */
   function where(l) { return PL.route(l, pstat); }
+  function simulated(l) { return l.term && (where(l).g !== 'docker' || psim === l.id); }
   const pload = () => {
     let state;
     try { state = JSON.parse(ls.get(PKEY, '{}')); } catch (e) { }
     const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
     return { lang: PL.byId(state?.lang) ? state.lang : 'python', code: obj(state?.code), inp: obj(state?.inp), page: !!state?.page };
   };
-  let plang = pload().lang, plast = null, pctl = null, prun = null, pstage = null, ptpStop = null;
+  let plang = pload().lang, psim = '', plast = null, prun = null, pstage = null, ptpStop = null;
+  let playPane = 'assistant', playSideOpen = !window.matchMedia || !window.matchMedia('(max-width:780px)').matches;
   const pstore = s => { try { ls.set(PKEY, JSON.stringify(s)); } catch (e) { } };
   const playSave = code => { const s = pload(); s.lang = plang; s.code[codeKey()] = String(code).slice(0, 50000); pstore(s); };
   const inputSave = text => { const s = pload(); s.inp[plang] = String(text).slice(0, 20000); pstore(s); };
   /* the AI reply as safe HTML: everything escaped, then code blocks, `code` and **bold** */
   const fmt = t => String(t || '').split(/```[^\n`]*\n?([\s\S]*?)(?:```|$)/).map((p, i) => i % 2 ? '<pre class="cl-pre">' + esc(p.replace(/\n$/, '')) + '</pre>' : esc(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^#{1,4} +(.+)$/gm, '<b>$1</b>').replace(/\n/g, '<br>')).join('');
+  /* ---------- Velato extras: hear the program as music, and open a program saved as a .mid file ---------- */
+  const VNAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  let vHear = null;
+  function stopVelato() {
+    if (!vHear) return;
+    const ac = vHear; vHear = null;
+    ac.close().catch(() => {});
+  }
+  function velatoNotes(code) {
+    const out = [], semis = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    String(code).replace(/\/\/[^\n]*/g, ' ').replace(/;[^\n]*/g, ' ').split(/[\s,]+/).forEach(w => { const m = /^([A-Ga-g])([#sb♯♭]?)(-?\d)?$/.exec(w); if (m) out.push(((m[3] === undefined ? 4 : +m[3]) + 1) * 12 + semis[m[1].toUpperCase()] + (/[#s♯]/.test(m[2]) ? 1 : /[b♭]/.test(m[2]) ? -1 : 0)); });
+    return out;
+  }
+  function velatoHear(btn) {
+    if (vHear) { stopVelato(); btn.textContent = '🎵 Hear the tune'; return; }
+    const notes = velatoNotes(H.querySelector('#clcode').value);
+    if (!notes.length) return A.toast('There are no notes to play. Write the tune as notes like C4 F#3 Bb2.');
+    if (!A.composer || !A.composer.voice) return A.toast('The Composer\'s instruments are not loaded yet. Open Studio once, then try again.');
+    const ac = vHear = new (window.AudioContext || window.webkitAudioContext)(), out = ac.createGain(), I = A.composer.INST.piano, step = .3;
+    out.gain.value = .8; out.connect(ac.destination);
+    notes.forEach((m, i) => A.composer.voice(ac, out, I, m, ac.currentTime + .08 + i * step, step * .95));
+    btn.textContent = '■ Stop the tune';
+    setTimeout(() => { if (vHear === ac) { stopVelato(); btn.textContent = '🎵 Hear the tune'; } }, (notes.length * step + 2) * 1000);
+  }
+  /* the original compiler (MidiLoader.cs) reads the first track that has notes, note-ons in file order */
+  function velatoMidiNotes(buf) {
+      const d = new Uint8Array(buf); let i = 0;
+      const u32 = () => ((d[i++] << 24) | (d[i++] << 16) | (d[i++] << 8) | d[i++]) >>> 0, u16 = () => (d[i++] << 8) | d[i++];
+      if (String.fromCharCode(d[0], d[1], d[2], d[3]) !== 'MThd') throw new Error('it is not a MIDI file');
+      i = 4; const hl = u32(); u16(); const nt = u16(); u16(); i = 8 + hl; let notes = [];
+      for (let t = 0; t < nt && i + 8 <= d.length && !notes.length; t++) {
+        i += 4; const end = Math.min(d.length, u32() + i); let run = 0;
+        const vl = () => { let v = 0, b; do { b = d[i++]; v = (v << 7) | (b & 127); } while (b & 128 && i < end); return v; };
+        while (i < end) { vl(); let st = d[i]; if (st & 128) { i++; if (st < 0xf0) run = st; } else st = run;
+          if (st === 0xff) { i++; const n = vl(); i += n; continue; } if (st === 0xf0 || st === 0xf7) { const n = vl(); i += n; continue; }
+          const hi = st & 0xf0; if (hi === 0xc0 || hi === 0xd0) { i++; continue; } const a = d[i++], b = d[i++];
+          if (hi === 0x90 && b > 0) notes.push(VNAMES[a % 12] + (Math.floor(a / 12) - 1)); }
+        i = end;
+      }
+      if (!notes.length) throw new Error('it has no notes');
+      return notes;
+  }
+  async function velatoOpen(file) {
+    if (!file) return;
+    const ed = H.querySelector('#clcode');
+    try {
+      const notes = velatoMidiNotes(await file.arrayBuffer());
+      if (!ed?.isConnected || view !== 'play' || plang !== 'velato') return;
+      const lines = []; for (let k = 0; k < notes.length; k += 16) lines.push(notes.slice(k, k + 16).join(' '));
+      const code = '// ' + file.name.replace(/[\r\n]/g, ' ') + ': ' + notes.length + ' notes from its first track\n' + lines.join('\n') + '\n';
+      if (code.length > ed.maxLength) throw new Error('the score is too long for the editor');
+      cancelPlay();
+      PW.replace(ed, code, 0, ed.value.length);
+      A.toast('Opened ' + file.name + ' as ' + notes.length + ' notes. Choose Run score.');
+    } catch (e) { A.toast('Could not open that file: ' + (e.message || e) + '.'); }
+  }
+  /* the Velato program as sheet music: a grand staff above the code. Click the staff to add a note (the ♮ ♯ ♭ buttons pick
+     the accidental), click a note to select it, then Delete removes it or a click on the staff puts a new note after it.
+     Every change is written back into the code as note names, and the code redraws the staff as you type. The first note,
+     the command root, is gold. */
+  function velatoStaff(b, ed) {
+    const host = document.createElement('div'); host.className = 'pv-staff'; ed.parentNode.insertBefore(host, ed);
+    const LET = 'CDEFGAB', PC = [0, 2, 4, 5, 7, 9, 11], INK = '#1d1b18', SEL = '#2563eb', GOLD = '#b7791f';
+    let acc = 0, sel = -1, toks = [];
+    const read = () => {
+      toks = [];
+      for (const token of ed.value.matchAll(/\/\/[^\n]*|;[^\n]*|[^\s,;\/]+/g)) {
+        const m = /^([A-Ga-g])([#sb♯♭]?)(-?\d)?$/.exec(token[0]);
+        if (!m) continue;
+        const l = LET.indexOf(m[1].toUpperCase()), o = m[3] === undefined ? 4 : +m[3];
+        const a = /[#s♯]/.test(m[2]) ? 1 : /[b♭]/.test(m[2]) ? -1 : 0;
+        toks.push({ s: o * 7 + l, a, m: (o + 1) * 12 + PC[l] + a, start: token.index, end: token.index + token[0].length });
+      }
+    };
+    const name = t => LET[((t.s % 7) + 7) % 7] + (t.a > 0 ? '#' : t.a < 0 ? 'b' : '') + Math.floor(t.s / 7);
+    /* staff geometry: treble bottom line E4 (step 30) at y 100, bass bottom line G2 (step 18) at y 190; a step is 5 px */
+    const TB = 100, BB = 190, X0 = 64, DX = 30, onTreble = s => s >= 28, yOf = s => onTreble(s) ? TB - (s - 30) * 5 : BB - (s - 18) * 5;
+    function hear(m) { try { if (!A.composer || !A.composer.voice) return; const ac = hear.ac || (hear.ac = new (window.AudioContext || window.webkitAudioContext)()); if (ac.state === 'suspended') ac.resume(); A.composer.voice(ac, ac.destination, A.composer.INST.piano, m, ac.currentTime + .01, .4, .8); } catch (e) { } }
+    function draw() {
+      read(); if (sel >= toks.length) sel = toks.length - 1;
+      /* lines of music like a printed page: as many notes per line as fit, each line a grand staff of its own */
+      const W = Math.max(320, (host.clientWidth || 600) - 2), per = Math.max(4, Math.floor((W - X0 - 10) / DX)), visible = Math.min(512, toks.length);
+      const rows = Math.max(1, Math.ceil((visible + 1) / per)), SH = BB + 46;
+      let s = '', all = '';
+      for (let row = 0; row < rows; row++) { s = '';
+      for (let i = 0; i < 5; i++) { s += '<line x1="10" y1="' + (TB - 40 + i * 10) + '" x2="' + W + '" y2="' + (TB - 40 + i * 10) + '" stroke="' + INK + '"/><line x1="10" y1="' + (BB - 40 + i * 10) + '" x2="' + W + '" y2="' + (BB - 40 + i * 10) + '" stroke="' + INK + '"/>'; }
+      s += '<line x1="10" y1="' + (TB - 40) + '" x2="10" y2="' + BB + '" stroke="' + INK + '" stroke-width="2"/>';
+      s += '<text x="14" y="' + (TB - 2) + '" font-size="54" fill="' + INK + '" font-family="Segoe UI Symbol,Noto Music,serif">𝄞</text><text x="15" y="' + (BB - 10) + '" font-size="40" fill="' + INK + '" font-family="Segoe UI Symbol,Noto Music,serif">𝄢</text>';
+      for (let i = row * per; i < Math.min((row + 1) * per, visible); i++) {
+        const t = toks[i];
+        const x = X0 + (i % per) * DX, y = yOf(t.s), col = i === sel ? SEL : i === 0 ? GOLD : INK, top = onTreble(t.s) ? TB - 40 : BB - 40;
+        for (let ly = top - 10; ly >= y - 2; ly -= 10) s += '<line x1="' + (x - 9) + '" y1="' + ly + '" x2="' + (x + 9) + '" y2="' + ly + '" stroke="' + INK + '"/>';
+        for (let ly = top + 50; ly <= y + 2; ly += 10) s += '<line x1="' + (x - 9) + '" y1="' + ly + '" x2="' + (x + 9) + '" y2="' + ly + '" stroke="' + INK + '"/>';
+        if (t.a) s += '<text x="' + (x - 10) + '" y="' + (y + 5) + '" font-size="15" text-anchor="end" fill="' + col + '" font-family="Segoe UI Symbol,serif">' + (t.a > 0 ? '♯' : '♭') + '</text>';
+        s += '<ellipse data-i="' + i + '" cx="' + x + '" cy="' + y + '" rx="6" ry="4.3" transform="rotate(-20 ' + x + ' ' + y + ')" fill="' + col + '" style="cursor:pointer"/>';
+        s += '<text x="' + x + '" y="' + (BB + 26) + '" font-size="9.5" text-anchor="middle" fill="' + (i === sel ? SEL : '#8a8478') + '">' + name(t) + '</text>';
+      }
+      if (sel >= 0 && Math.floor(sel / per) === row) s += '<rect x="' + (X0 + (sel % per) * DX - 13) + '" y="' + (TB - 75) + '" width="26" height="' + (BB - TB + 105) + '" rx="6" fill="' + SEL + '" opacity=".08" pointer-events="none"/>';
+      all += '<g transform="translate(0 ' + row * SH + ')">' + s + '</g>'; }
+      const scroll = host.querySelector('.pv-paper')?.scrollTop || 0;
+      host.innerHTML = '<div class="pv-sbar"><b>Grand staff</b><span class="small mute">' + toks.length + ' notes' + (visible < toks.length ? ' · showing first ' + visible : '') + ' · click to add or select</span><span style="flex:1"></span>' +
+        ['♮', '♯', '♭'].map((c, k) => '<button class="ib' + (acc === [0, 1, -1][k] ? ' on' : '') + '" data-pva="' + [0, 1, -1][k] + '" title="Accidental for the next note">' + c + '</button>').join('') +
+        '<button class="ib" data-pvx="del" title="Remove the selected note (or the last one)">⌫ Delete</button><button class="ib" data-pvx="none" title="Add notes at the end again">↦ Add at the end</button></div>' +
+        '<div class="pv-paper"><svg aria-label="Velato score" width="' + W + '" height="' + rows * SH + '" viewBox="0 0 ' + W + ' ' + rows * SH + '" xmlns="http://www.w3.org/2000/svg">' + all + '</svg></div>';
+      host.querySelector('.pv-paper').scrollTop = scroll;
+      draw.SH = SH;
+    }
+    host.addEventListener('click', e => {
+      const a = e.target.closest('[data-pva]'); if (a) { acc = +a.dataset.pva; return draw(); }
+      const x = e.target.closest('[data-pvx]');
+      if (x) {
+        if (x.dataset.pvx === 'del') {
+          const token = toks[sel >= 0 ? sel : toks.length - 1];
+          if (token) PW.replace(ed, '', token.start, token.end);
+        } else { sel = -1; draw(); }
+        return;
+      }
+      const n = e.target.closest('[data-i]'); if (n) { sel = +n.dataset.i; hear(toks[sel].m); return draw(); }
+      const svg = e.target.closest('svg'); if (!svg) return;
+      const r = svg.getBoundingClientRect(), row = Math.floor((e.clientY - r.top) / draw.SH), y = e.clientY - r.top - row * draw.SH;
+      /* the nearer staff decides: above the gap it is treble, below it bass */
+      const s = y < (TB + BB - 40) / 2 ? 30 + Math.round((TB - y) / 5) : 18 + Math.round((BB - y) / 5);
+      if (s < 7 || s > 55) return;
+      const t = { s, a: acc, m: (Math.floor(s / 7) + 1) * 12 + PC[((s % 7) + 7) % 7] + acc };
+      const after = toks[sel];
+      if (after) {
+        sel++;
+        PW.replace(ed, ' ' + name(t), after.end, after.end);
+      } else {
+        const end = ed.value.length;
+        PW.replace(ed, (end && !ed.value.endsWith('\n') ? '\n' : '') + name(t), end, end);
+      }
+      hear(t.m);
+    });
+    let tm = 0; ed.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { if (host.isConnected) draw(); }, 120); });
+    draw();
+  }
   function playNote(x, w) {
     if (w.checking) return '<div class="cl-pnote" id="plnote">🛡️ Checking which safe sandboxes are available…</div>';
-    if (w.g === 'none') return '<div class="cl-pnote cl-pno" id="plnote">⛔ <b>' + esc(x.n) + ' cannot run safely here.</b> ' + esc(w.why) + ' The example shows what it looks like, and 🧠 Explain still works.</div>';
-    if (w.g === 'pc') return '<div class="cl-pnote" id="plnote">🛡️ ' + esc(x.how || '') + ' Runs in <b>Windows Sandbox</b>: a disposable, isolated Windows VM with networking, clipboard, printer and camera/microphone sharing turned off. The first run can take a minute while it starts.</div>';
-    if (w.g === 'docker') return '<div class="cl-pnote" id="plnote">🐳 ' + esc(x.how || '') + ' Runs in the Playground\'s <b>Docker sandbox</b>: no network, read-only filesystem, unprivileged user, 1 GB memory and a time limit.' + (x.id === 'powershell' ? ' This is Linux PowerShell 7, not Windows PowerShell.' : '') + '</div>';
+    if (w.g === 'none') return '<div class="cl-pnote cl-pno" id="plnote">⛔ <b>' + esc(x.n) + ' cannot run safely here.</b> ' + esc(w.why) + ' Explore its starter or ask the assistant about it.</div>';
+    if (w.g === 'docker') return '<div class="cl-pnote" id="plnote">🐳 ' + esc(x.how || '') + ' Runs in a disposable Docker container with no network, no mounted PC folders, 1 GB of memory and a time limit.</div>';
     return x.how ? '<div class="cl-pnote" id="plnote">' + (w.g === 'eso' || w.g === 'mini' ? '🧩 ' : '') + esc(x.how) + '</div>' : '';
   }
-  /* One-time setup for the safe backends. Shown only when it can actually help: the language needs Windows
-     Sandbox or Docker, and that backend is not ready right now (or PowerShell is running in Docker and the
-     learner might want Windows PowerShell instead). */
   function setupHTML(x, w) {
-    /* no host execution exists to set up: the browser sandbox needs no install */
-    if (PL.BROWSER_ONLY || w.checking) return '';
-    const sb = PL.SANDBOX.includes(x.id), dkLang = PL.DOCKER.includes(x.id);
-    const dk = (pstat && pstat.docker) || {};
-    const parts = [];
-    if (sb && w.g !== 'pc') {
-      parts.push('<b>Windows Sandbox</b>: on Windows 11 Pro, Enterprise or Education, open <i>Turn Windows features on or off</i>, tick <b>Windows Sandbox</b>, restart, then reopen the app. It needs administrator rights. Runs happen in a disposable VM with networking, clipboard, printer and camera/microphone sharing turned off.');
-    }
-    if (dkLang && w.g !== 'docker') {
-      const lead = dk.installed && !dk.running ? 'Docker is installed. Start Docker Desktop and wait until it says the engine is running.'
-        : dk.running && !dk.image ? 'Docker is running. From the app folder, build the Playground image once:'
-          : 'Install Docker Desktop and start it in Linux container mode. Then, from the app folder, build the Playground image once:';
-      parts.push('<b>Docker</b>: ' + lead + ' <code>docker build --platform=linux/amd64 -t moundshroud-code-playground:1 lib/code-playground</code> After that, Docker runs work offline with no network.');
-    }
-    if (!parts.length) return '';
-    return '<details class="small mute" id="plruntime"' + (w.g === 'none' ? ' open' : '') + '><summary>Safe runtime setup</summary>' + parts.map(p => '<p style="margin:6px 0">' + p + '</p>').join('') + '</details>';
+    if (!PL.DOCKER.includes(x.id) || w.g === 'docker') return '';
+    return '<details class="small mute" id="plruntime" open><summary>Docker runtime setup</summary><p>' + esc(w.why) +
+      '</p><button class="ib" data-cl="pstock">Open Stock Up</button> <button class="ib" data-cl="pcheck">Check again</button></details>';
   }
   /* ----- Playground modes, like the Terminal playground: 🧪 Sandbox, 🧩 Challenges (code-challenges.js) and 🌀 Code Labyrinth ----- */
   const CC = window.CodeChallenges, CKEY = 'codechal';
@@ -634,7 +770,7 @@
   }
   const codeKey = () => pmode === 'sandbox' ? plang : pmode + ':' + plang;
   function modeTabs() {
-    return '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px">' + [['sandbox', '🧪 Sandbox'], ['chal', '🧩 Challenges'], ['lab', '🌀 Code Labyrinth']].map(([m, l]) => '<button class="ib' + (pmode === m ? ' on' : '') + '" data-cl="pmode" data-m="' + m + '"' + (pmode === m ? ' style="border-color:var(--acc);color:var(--acc)"' : '') + '>' + l + '</button>').join('') + '</div>';
+    return '<div class="pl-modes" role="group" aria-label="Playground mode">' + [['sandbox', 'Sandbox'], ['chal', 'Challenges'], ['lab', 'Code Labyrinth']].map(([m, l]) => '<button class="ib" type="button" data-cl="pmode" data-m="' + m + '" aria-pressed="' + (pmode === m) + '">' + l + '</button>').join('') + '</div>';
   }
   function chalCard(c) {
     if (!c) return '';
@@ -709,49 +845,100 @@
     if (k === 'pcback') { s.cust = -1; csave(s); draw(); return true; }
     return false;
   }
+  const playPrompts = {
+    explain: ['Explain', 'Walk me through what this code does, with line references where helpful.'],
+    debug: ['Debug', 'Look for a bug in my code or recent output. Suggest the smallest fix and explain why.'],
+    test: ['Test ideas', 'Suggest three concrete test cases for this code, including an edge case.'],
+    extend: ['Next step', 'Give me one small extension to try with this code and a hint to get started.']
+  };
+  const playExperiments = {
+    python: ['Try an empty list or a negative number.', 'Put the main calculation in a function and call it twice.'],
+    javascript: ['Try an empty array or duplicate values.', 'Build a small object and print a summary of its fields.'],
+    html: ['Add a card with a heading, a link, and a keyboard focus style.', 'Try a narrow layout using flex-wrap or a media query.'],
+    sql: ['Insert a row with a NULL value and see how the query handles it.', 'Group rows by one column and sort by the group count.'],
+    c: ['Try a zero or negative value.', 'Move the calculation into a function with a return value.'],
+    rust: ['Try handling a missing value with Option.', 'Move the calculation into a function and test a boundary.'],
+    scratch: ['Make the sprite repeat its action three times.', 'Add a second message after the sprite moves.']
+  };
+  const sideTabs = [['assistant', 'Assistant'], ['ideas', 'Ideas'], ['notes', 'Notes']];
+  function playgroundStarters(x) {
+    const starter = { title: x.n + ' starter', code: x.ex, input: x.inp || '' };
+    if (x.run === 'scratch') return [starter];
+    const examples = C.byLang(x.id).filter(({ ex }) => ['run', 'html'].includes(ex?.k) && ex.code?.trim() && ex.code !== x.ex);
+    return [starter, ...examples.slice(0, 6).map(({ t, ex }) => ({ title: t, code: ex.code, input: '' }))];
+  }
+  function playgroundSide(x) {
+    const pad = A.cyberPad;
+    const starters = playgroundStarters(x);
+    const experiments = playExperiments[x.id] || ['Change a value in the starter and predict the result.', 'Try the smallest possible input and see what changes.'];
+    const pane = (id, html) => '<section class="pl-side-pane" id="pl-pane-' + id + '"' + (playPane === id ? '' : ' hidden') + '>' + html + '</section>';
+    return '<aside class="pl-side" id="plside" aria-label="Playground tools"' + (playSideOpen ? '' : ' hidden') + '>' +
+      '<div class="pl-side-nav" role="group" aria-label="Playground tools">' + sideTabs.map(([id, label]) =>
+        '<button class="ib" type="button" data-cl="ppane" data-pane="' + id + '" aria-controls="pl-pane-' + id + '" aria-pressed="' + (playPane === id) + '">' + label + '</button>').join('') + '</div>' +
+      pane('assistant', pad ? '<div class="pl-prompts">' + Object.entries(playPrompts).map(([id, [label]]) =>
+        '<button class="ib" type="button" data-cl="pask" data-prompt="' + id + '">' + label + '</button>').join('') + '</div>' +
+        pad.aiHTML('cpai', { title: 'Coding assistant', placeholder: 'Ask about this code…', empty: 'Ask a question or choose a prompt. The assistant can see your code and output from the current version.' }) :
+        '<p class="small mute">The coding assistant is unavailable. Reload the Playground to try again.</p>') +
+      pane('ideas', '<label class="small" for="plstarter">Examples</label> <select id="plstarter">' + starters.map(({ title }, i) => '<option value="' + i + '">' + esc(title) + '</option>').join('') +
+        '</select><pre class="pl-starter">' + esc(starters[0].code) + '</pre>' +
+        '<button class="ib" type="button" data-cl="ploadstarter">Load example</button><ul class="pl-experiments">' + experiments.map(idea => '<li>' + esc(idea) + '</li>').join('') + '</ul>' +
+        (C.LANGS.some(lang => lang.id === x.id) ? '<button class="ib" type="button" data-cl="lang" data-id="' + esc(x.id) + '">Open ' + esc(x.n) + ' lessons</button>' : '')) +
+      pane('notes', pad ? pad.notesHTML('cppad', { title: 'Scratch notes', rows: 5, placeholder: 'Keep snippets, predictions, and ideas here.' }) : '<span class="small mute">Notes are unavailable.</span>') + '</aside>';
+  }
+
   function playPage() {
     const ch = curChal(); if (ch && ch.lang) plang = ch.lang;
     const x = plangOf(plang), st = pload(), code = st.code[codeKey()], html = x.run === 'html', w = where(x);
+    const profile = PW.profiles[x.id];
     const pageMode = !!(st.page && x.run === 'js'), scratch = x.run === 'scratch', stageMode = html || pageMode || scratch;
+    const stageTitle = pageMode ? 'JavaScript page' : profile.screen;
+    const output = pageMode ? 'Page console' : profile.output;
+    const resultTable = x.run === 'sql' || x.run === 'binary';
     const blank = pmode === 'sandbox' ? x.ex : x.cm ? x.cm + ' Print the answer to the puzzle above.\n' : '';
-    /* shells sit in their own group: they open the Terminal playground, whatever the sandbox status says */
+    /* Shells with an available script runner appear in the Docker group. */
     const groups = PL.GROUPS.slice(); groups.splice(1, 0, ['term', 'Opens the Terminal playground']);
-    const groupOf = l => l.term ? 'term' : where(l).g;
+    const groupOf = l => l.term && where(l).g !== 'docker' ? 'term' : where(l).g;
     const opts = groups.map(([g, label]) => {
       const ls2 = PL.LANGS.filter(l => groupOf(l) === g);
       return ls2.length ? '<optgroup label="' + esc(label + ' (' + ls2.length + ')') + '">' + ls2.map(l => '<option value="' + l.id + '"' + (l.id === plang ? ' selected' : '') + '>' + l.ic + ' ' + esc(l.n) + '</option>').join('') + '</optgroup>' : '';
     }).join('');
-    const runnable = PL.LANGS.filter(l => l.term || where(l).g !== 'none').length;
     const inp = typeof st.inp[plang] === 'string' ? st.inp[plang] : x.inp || '';
-    /* shells are not compiled here: they open the Terminal playground, a simulated machine with its own files */
-    if (x.term) return back('home', '', 'All languages') +
-      '<div class="cl-card"><b style="font-size:19px">🧪 Code playground</b><div class="small mute" style="margin-top:4px">' + PL.LANGS.length + ' languages, ' + runnable + ' of them can run safely here, offline.</div></div>' +
-      '<div class="cl-card"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><label class="small">Language <select id="plang" aria-label="Language">' + opts + '</select></label></div>' +
-      '<div class="small mute" style="margin-bottom:8px">🖥 <b>' + esc(x.n) + '</b> opens the <b>Terminal playground</b> below: a simulated computer with its own files and services. Commands really work there and nothing on this PC is touched. Pick another language above to write and run a program instead.</div>' +
-      '<div id="cltp"></div>' +
-      (w.g === 'none' ? '<div class="small mute" style="margin-top:8px">' + esc(w.why) + ' The simulated terminal does not need ' + (w.checking ? 'anything else' : 'that') + ' and always works.</div>' : '') +
-      '</div>';
-    return back('home', '', 'All languages') +
-      '<div class="cl-card"><b style="font-size:19px">🧪 Code playground</b><div class="small mute" style="margin-top:4px">' + PL.LANGS.length + ' languages, ' + runnable + ' of them can run safely here, offline.</div>' +
-      '<div class="small mute" style="margin-top:6px">🛡️ Safe mode: every Playground program runs inside the browser — Python, JavaScript and the classic interpreters in sealed workers with no network, no page and no host files; SQL in a fresh in-memory database; HTML and page mode in an opaque frame with every request blocked. Native host execution is disabled, so nothing you type here can run on your PC.</div>' + modeTabs() + '</div>' +
-      '<div class="cl-card"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><label class="small">Language <select id="plang" aria-label="Language"' + (ch && ch.lang ? ' disabled' : '') + '>' + opts + '</select></label></div>' +
-      chalCard(ch) + playNote(x, w) +
+    const inputLabel = profile.input || (w.g === 'docker' ? 'Program input (stdin)' : '');
+    const shell = '<div class="pl-workbench" data-family="' + profile.family + '"><div class="pl-toolbar">' +
+      '<button class="ib" type="button" data-cl="home" aria-label="Back to all languages">←</button>' +
+      '<div class="pl-title-group"><h2 class="pl-title"><span class="pl-icon" aria-hidden="true">&lt;/&gt;</span> Code Playground</h2><span class="small mute">' + PL.LANGS.length + ' languages</span></div>' + modeTabs() +
+      '<label class="small pl-language">Language <select id="plang" aria-label="Language"' + (ch && ch.lang ? ' disabled' : '') + '>' + opts + '</select></label>' +
+      (simulated(x) ? '' : '<button class="ib" type="button" data-cl="pside" aria-expanded="' + playSideOpen + '" aria-controls="plside">Side panel</button>') + '</div>' +
+      '<div class="pl-content">' + chalCard(ch);
+    const filebar = '<div class="pl-filebar"><b>' + esc(profile.label) + '</b><code class="small">' + esc(profile.file) + '</code>' +
+      (simulated(x) ? '<span class="small mute">Simulated terminal</span>' : w.g === 'none' ? '<span class="small mute">' + (w.checking ? 'Checking runtime…' : 'Runtime unavailable') + '</span>' : '') +
+      (x.term && w.g === 'docker' ? '<button class="ib" data-cl="psim">' + (simulated(x) ? 'Edit Docker script' : 'Open simulated terminal') + '</button>' : '') + '</div>' +
+      '<p class="small mute pl-language-hint">' + esc(profile.hint) + '</p>';
+    if (simulated(x)) return shell + filebar + setupHTML(x, w) + '<div id="cltp"></div></div></div>';
+    return shell +
+      '<div class="pl-grid" data-side="' + (playSideOpen ? 'open' : 'closed') + '"><div class="pl-editor">' +
+      filebar +
+      '<div class="pl-editbar"><button class="pri" data-cl="prun"' + (w.g === 'none' ? ' disabled title="' + esc(w.why) + '"' : ' title="Run (Ctrl+Enter)"') + '>▶ ' + esc(ch ? 'Run and check' : pageMode ? 'Run page' : profile.action) + '</button><button class="ib" data-cl="pkill" hidden>■ Stop</button><button class="ib" data-cl="pex">Example</button><button class="ib" data-cl="pclear">Clear</button>' +
+      (x.id === 'velato' ? '<button class="ib" data-cl="pvhear" title="A Velato program is also a piece of music: hear it on the piano">🎵 Hear the tune</button><button class="ib" data-cl="pvmid" title="Open a Velato program saved as a .mid file (the first track with notes, as the original compiler reads it)">📂 Open a .mid</button><input type="file" id="pvfile" accept=".mid,.midi" hidden>' : '') +
+      (x.run === 'js' ? '<label class="small"><input type="checkbox" data-cl="ppage"' + (pageMode ? ' checked' : '') + '> Run as web page</label>' : '') + '</div>' +
+      '<div class="pl-program-grid"><div class="pl-sources">' +
+      (PW.hasTools(x.id) ? '<details class="pl-source-tools small" open><summary>' + (['befunge93', 'funge98', 'fish', 'hexagony'].includes(x.id) ? 'Playfield' : x.id === 'piet' ? 'Codel canvas' : x.id === 'whitespace' ? 'Visible whitespace' : 'Source tools') + '</summary><div id="pltools"></div></details>' : '') +
       (scratch
         ? '<textarea id="clcode" aria-label="Scratch script" spellcheck="false" style="display:none">' + esc(typeof code === 'string' ? code : blank) + '</textarea><div id="clblocks"></div>'
-        : '<textarea class="cl-ed" id="clcode" aria-label="Code" data-lang="' + ceLang(plang) + '" spellcheck="false" maxlength="50000" style="min-height:240px" placeholder="Enter ' + esc(x.n) + '">' + esc(typeof code === 'string' ? code : blank) + '</textarea>' + keysTip(html ? 'refreshes the preview' : 'runs')) +
-      (html || scratch ? '' : '<details class="small" id="plinw"' + (inp ? ' open' : '') + ' style="margin-top:6px"><summary class="mute" style="cursor:pointer">Input for the program (what it reads, like typing into a terminal)</summary><textarea class="cl-ans cl-pin" id="plin" aria-label="Program input" spellcheck="false" maxlength="20000" rows="3" style="display:block;width:100%;margin-top:6px" placeholder="Lines the program can read">' + esc(inp) + '</textarea></details>') +
-      '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="pri" data-cl="prun"' + (w.g === 'none' ? ' disabled title="' + esc(w.checking ? 'Checking which safe sandboxes are available…' : x.n + ' cannot run safely here. ' + w.why) + '"' : ' title="' + esc(w.g === 'pc' ? 'Runs in Windows Sandbox' : w.g === 'docker' ? 'Runs in Docker' : '') + '"') + '>' + (stageMode ? '▶ Run on the screen' : ch ? '▶ Run and check' : '▶ Run') + '</button><button class="ib" data-cl="pkill" hidden>■ Stop program</button><button class="ib" data-cl="pexp">🧠 Explain</button><button class="ib" data-cl="pstop" hidden>■ Stop explanation</button><button class="ib" data-cl="pex">↺ Example</button><button class="ib" data-cl="pclear">Clear</button>' +
-      (x.run === 'js' ? '<label class="small" style="display:flex;gap:5px;align-items:center;white-space:nowrap" title="Run your JavaScript in a sandboxed web page: canvas, DOM, keyboard and games all work, still with no network"><input type="checkbox" data-cl="ppage"' + (pageMode ? ' checked' : '') + '> 🖥 Show it as a web page</label>' : '') + '</div>' +
-      '<div class="small mute" style="margin-top:8px">' + (scratch ? 'Screen · the cat follows your blocks; click the screen, then use the keys' : html ? 'Screen · preview with scripts off; ▶ Run on the screen runs the page (still no network)' : pageMode ? 'Screen · your code runs as a web page (canvas and keys work); console messages appear below' : 'Output') + '</div>' +
-      '<pre class="cl-pre" id="clout" role="status" style="min-height:2.5em"></pre><div class="cl-figs" id="clfig"></div>' +
-      '<div id="plstage" style="margin-top:8px"></div>' +
+        : '<textarea class="cl-ed" id="clcode" aria-label="' + esc(profile.label) + '" data-lang="' + esc(x.id) + '" data-name="' + esc(profile.file) + '" data-playground-code' + (profile.raw ? ' data-literal-code' : '') + ' spellcheck="false" maxlength="50000">\n' + esc(typeof code === 'string' ? code : blank) + '</textarea>') +
+      '</div>' +
+      (stageTitle ? '<details class="pl-screen small' + (stageMode ? ' pl-stage-inline' : '') + '"' + (stageMode ? ' open' : '') + '><summary>' + esc(stageTitle) + '</summary><div id="plstage"></div></details>' : '') + '</div>' +
+      (inputLabel && (w.g !== 'none' || inp) ? '<details class="small" id="plinw"' + (inp ? ' open' : '') + ' style="margin-top:6px"><summary class="mute">' + esc(inputLabel) + '</summary><textarea class="cl-ans cl-pin" id="plin" aria-label="' + esc(inputLabel) + '" spellcheck="false" maxlength="20000" rows="3" style="display:block;width:100%;margin-top:6px">' + esc(inp) + '</textarea></details>' : '') +
+      '<details class="pl-console small"><summary>' + esc(output) + '</summary>' +
+      (resultTable ? '<div id="pltables"></div><button class="ib pl-text-toggle" data-cl="ptext" aria-controls="clout" aria-expanded="false" hidden>Show plain text</button>' : '') +
+      '<pre class="cl-pre" id="clout" role="status"></pre></details>' +
+      '<div class="cl-figs" id="clfig"></div></div>' + playgroundSide(x) + '</div>' +
       setupHTML(x, w) +
-      '<div id="plai" class="cl-ai"></div>' +
-      (A.cyberPad ? '<div style="display:grid;gap:8px;margin-top:12px">' +
-        A.cyberPad.notesHTML('cppad', { title: '📝 Notes &amp; sketchpad', rows: 4, placeholder: 'Notes, snippets, answers, ideas — saved on this PC.' }) +
-        A.cyberPad.aiHTML('cpai', { hint: 'Ask about your code, the output or the language.', placeholder: 'e.g. why does this loop stop early?' }) +
-        '</div>' : '') +
-      '</div>';
+      '<details class="small mute"><summary>' + esc(x.n) + ' shortcuts and runtime</summary>' +
+      (scratch ? '<p>Use the block palette to build a script. The stage runs the block script.</p>'
+        : profile.raw ? '<p><kbd>Enter</kbd> inserts a line break. <kbd>Ctrl</kbd>+<kbd>Enter</kbd> runs the source.' + (x.id === 'whitespace' ? ' <kbd>Tab</kbd> inserts a literal tab. <kbd>Shift</kbd>+<kbd>Tab</kbd> moves focus out of the editor.' : '') + '</p>'
+          : keysTip(html ? 'runs on screen' : 'runs')) +
+      playNote(x, w) + '</details></div></div>';
   }
   /* the Terminal playground, mounted in the page for the shell languages */
   function mountTerminal(b) {
@@ -783,19 +970,17 @@
   }
   const runSql = (code, signal) => runWorker('/web/js/code-playground-sql.js', code, signal, 10000, 'SQL stopped after 10 seconds.');
   const runEso = (lang, code, input, signal) => runWorker('/web/js/esolang-worker.js', { lang, code, input, ms: 10000 }, signal, 15000, 'Stopped after 15 seconds.');
-  function runBinary(code) {
-    const rows = [];
-    for (const [index, line] of code.split('\n').entries()) {
-      const value = line.trim();
-      if (!value) continue;
-      if (!/^[+-]?(?:0b[01]+|0x[\da-f]+|\d+)$/i.test(value)) {
-        return { ok: false, error: 'Line ' + (index + 1) + ' needs a decimal, 0b binary, or 0x hex integer.' };
-      }
-      const n = BigInt(value.replace(/^[+-]/, ''));
-      const sign = value.startsWith('-') && n ? '-' : '';
-      rows.push(sign + n + '\t' + sign + '0b' + n.toString(2) + '\t' + sign + '0x' + n.toString(16).toUpperCase());
-    }
-    return { ok: true, stdout: ['Decimal\tBinary\tHex', ...rows].join('\n') };
+  function showPlayTables(tables) {
+    const host = H.querySelector('#pltables');
+    if (!host) return;
+    const panel = host.closest('.pl-console'), toggle = panel.querySelector('[data-cl="ptext"]');
+    const hasTables = !!tables?.length;
+    panel.dataset.tables = String(hasTables);
+    toggle.hidden = !hasTables;
+    toggle.textContent = 'Show plain text';
+    toggle.setAttribute('aria-expanded', 'false');
+    panel.querySelector('#clout').classList.remove('pl-show-text');
+    PW.paintTables(host, tables);
   }
   /* Output as it is produced. Plain text is written straight into the pane; output containing terminal control codes
      (a matrix rain, a spinner, a progress bar, a clear-screen frame) is drawn through AnsiScreen, so the cursor moves,
@@ -846,7 +1031,7 @@
     try {
       res = await fetch('/api/code-playground/run', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lang: lg, code, input, stream: true }), signal,
+        body: JSON.stringify({ lang: lg, code, input, stream: true, backend: 'docker' }), signal,
       });
     } catch (e) {
       return { ok: false, error: ctrlAborted(signal) ? 'Run stopped.' : String(e && e.message || e) };
@@ -886,6 +1071,9 @@
   async function playRun() {
     const ed = H.querySelector('#clcode'), out = H.querySelector('#clout'), btn = H.querySelector('[data-cl="prun"]'), kill = H.querySelector('[data-cl="pkill"]');
     if (!ed || !btn || prun) return;
+    const outputPanel = out && out.closest('.pl-console');
+    if (outputPanel) outputPanel.open = true;
+    showPlayTables();
     const code = ed.value, lg = plang, x = plangOf(lg), w = where(x), input = (H.querySelector('#plin') || {}).value || '';
     if (x.run === 'scratch') {
       if (!pstage || !window.CodeStage || !window.CodeScratch) { out.textContent = 'The screen for Scratch did not load. Reload the page and try again.'; return; }
@@ -911,11 +1099,10 @@
     if (w.g === 'none') { out.textContent = '⛔ ' + x.n + ' cannot run safely here. ' + (w.why || PL.NOTOOL) + ' Nothing was run.'; return; }
     if (!code.trim()) { out.textContent = 'Enter some code first.'; return; }
     const ctl = prun = new AbortController();
-    const live = makeLiveOut(() => (H && H.querySelector('#clout')) || out);
+    const live = makeLiveOut(() => (view === 'play' && plang === lg && H?.querySelector('#clout')) || out);
     btn.disabled = true; if (kill) kill.hidden = false;
-    const compiled = /^(c|cpp|holyc|java|csharp|go|rust|typescript|kotlin|swift|asm)$/.test(lg);
-    out.textContent = w.g === 'pc' ? 'Starting Windows Sandbox — the first run can take a minute…'
-      : w.g === 'docker' ? (compiled ? 'Starting the Docker sandbox and compiling…' : 'Starting the Docker sandbox…')
+    const compiled = /^(c|cpp|holyc|java|csharp|go|rust|typescript|wat|kotlin|swift|asm)$/.test(lg);
+    out.textContent = w.g === 'docker' ? (compiled ? 'Starting the Docker sandbox and compiling…' : 'Starting the Docker sandbox…')
         : compiled ? 'Compiling and running…' : 'Running…';
     let r, timedOut = false;
     /* a native run waits for a whole VM or container to start, but never forever: after two minutes there is still an answer */
@@ -923,13 +1110,14 @@
     try {
       if (RUNS[lg]) r = await A.interp.run(RUNS[lg], code, { signal: ctl.signal, isolated: true, onOutput: text => live.update(text) });
       else if (x.run === 'sql') r = await runSql(code, ctl.signal);
-      else if (x.run === 'binary') r = runBinary(code);
+      else if (x.run === 'binary') r = PW.convert(code);
       else if (x.run === 'eso') r = await runEso(lg, code, input, ctl.signal);
-      else r = await runServerStream(lg, code, input, ctl.signal, live);
+      else if (w.g === 'docker') r = await runServerStream(lg, code, input, ctl.signal, live);
+      else r = { ok: false, error: 'The runtime is unavailable.' };
     } catch (error) {
       r = {
         ok: false,
-        error: timedOut ? 'The sandbox did not answer within 2 minutes — it may still be starting. Try again, or open “Safe runtime setup”.'
+        error: timedOut ? 'The sandbox did not answer within 2 minutes. Check the runtime in Stock Up and try again.'
           : ctl.signal.aborted ? 'Run stopped.' : String(error && error.message || error)
       };
     } finally { clearTimeout(guard); }
@@ -939,8 +1127,8 @@
     if (view !== 'play') return;
     const error = String(r.error || 'The program did not run.').split('\n').filter(line => !/^\s+at\s/.test(line)).join('\n').trim();
     if (r.unavailable) {
-      out.textContent = '⛔ ' + error + '\n\nNothing was run. Open “Safe runtime setup” below for the one-time setup.';
-      H.querySelector('#plruntime')?.setAttribute('open', '');
+      out.textContent = '⛔ ' + error + '\n\nCheck the Docker runtime in Stock Up.';
+      askStatus(true);
       return;
     }
     const failure = /^[A-Za-z]*Error:/.test(error) || /^ICL\d/.test(error) ? error : 'Error: ' + error;
@@ -948,8 +1136,13 @@
       .filter(Boolean).map(part => String(part).replace(/\r?\n$/, '')).join('\n');
     /* whatever happened, something is always printed: output, an error, a drawing note, or an explicit "no output" */
     live.done(text || (r.figures && r.figures.length ? 'The program drew ' + r.figures.length + ' picture' + (r.figures.length > 1 ? 's' : '') + ' — shown below.' : 'Finished with no output.'));
+    if (r.ok && r.tables) showPlayTables(r.tables);
     showFigures(H.querySelector('#clfig'), r.figures);
-    if (r.figures && r.figures.length && pstage && window.CodeStage) pstage.showDoc(window.CodeStage.pictures(r.figures));
+    if (r.figures && r.figures.length && pstage && window.CodeStage) {
+      const preview = H.querySelector('.pl-screen');
+      if (preview) preview.open = true;
+      pstage.showDoc(window.CodeStage.pictures(r.figures));
+    }
     plast = { lang: lg, code, text: (typeof live.text === 'function' ? live.text() : out.textContent) || out.textContent };
     if (pmode !== 'sandbox') judge(r, lg);
     if (r.ok) markPlayed();
@@ -957,26 +1150,8 @@
   function markPlayed() { const s = load(); if (!s.played) { s.played = 1; save(s); } }
   function cancelPlay() {
     prun?.abort();
-    pctl?.abort();
-    prun = pctl = null;
+    prun = null;
     plast = null;
-  }
-  async function explain() {
-    const ed = H.querySelector('#clcode'), box = H.querySelector('#plai'); if (!ed || !box) return; const code = ed.value.trim();
-    if (!code) { box.innerHTML = '<span class="small mute">Type some code first.</span>'; return; }
-    if (!A.ai || !A.ai.stream) { box.innerHTML = '<span class="small mute">The AI is not available.</span>'; return; }
-    const lg = plang, x = plangOf(lg);
-    const ran = plast && plast.lang === lg && plast.code === ed.value ? plast : null;
-    if (pctl) pctl.abort(); const ctl = pctl = new AbortController(); const stop = H.querySelector('[data-cl="pstop"]'); if (stop) stop.hidden = false;
-    box.innerHTML = '<span class="small mute">🧠 Reading your code…</span>';
-    const prompt = 'You are a patient coding teacher. The learner is a beginner.\nLanguage: ' + x.n + '\n\nTheir code:\n```\n' + code.slice(0, 8000) + '\n```\n\n' +
-      (ran ? 'The Playground showed the following output:\n```\n' + ran.text.slice(0, 3000) + '\n```\n\n' : lg === 'html' ? 'Scripts are disabled in the preview.\n\n' : '') +
-      'Answer in plain, short sentences, in three parts:\n1. **What it does**: explain the code step by step (line by line when it is short). Say what it prints or shows.\n2. **Problems**: any errors, bugs or risky parts, which line they are on, and why they happen. If there are none, write "No problems found."\n3. **Fixed code**: only when there was a problem, the corrected code in one code block.\nDo not guess at output you are not sure of; say so instead.';
-    try {
-      const all = await A.ai.stream([{ role: 'user', content: prompt }], t => { if (!ctl.signal.aborted && H.querySelector('#plai') === box) box.innerHTML = fmt(t); }, ctl.signal, { temp: 0.2 });
-      if (H.querySelector('#plai') === box && !all) box.innerHTML = '<span class="small mute">The AI gave no answer. Check that a model is chosen at the top of the window.</span>';
-    } catch (e) { if (!ctl.signal.aborted && H.querySelector('#plai') === box) box.innerHTML = '<span class="small mute">The AI could not answer: ' + esc(e.message || e) + '. Check that a model is chosen at the top of the window.</span>'; }
-    if (pctl === ctl) { pctl = null; if (stop) stop.hidden = true; }
   }
 
   /* ----- 🦠 Sample lab: read a suspicious file without running it, then run it only inside Windows Sandbox ----- */
@@ -1085,7 +1260,8 @@
     if (!H) return; const b = H.querySelector('#clbody'); if (!b) return;
     if (ptpStop) { try { ptpStop(); } catch (e) { } ptpStop = null; }
     const scratchLesson = view === 'lesson' && curL && curL.lang === 'scratch';
-    if (view !== 'play' && !scratchLesson && pstage) { try { pstage.destroy(); } catch (e) { } pstage = null; }
+    stopVelato();
+    if (pstage) { try { pstage.destroy(); } catch (e) { } pstage = null; }
     const page = { play: playPage, lesson: lessonPage, lang: langPage, boss: bossPage, speed: speedPage, ai: aiPage, badges: badgesPage, samplelab: samplePage, mission: () => '<div id="clmission-player"></div>', first: () => '<div id="clfirst-player"></div>' }[view] || home;
     b.innerHTML = '<div class="cl-wrap">' + page() + '</div>';
     if (view === 'mission') { mountMission(b.querySelector('#clmission-player')); return; }
@@ -1112,20 +1288,25 @@
     }
     const ed = b.querySelector('#clcode'), l = ['lesson', 'boss', 'speed', 'ai'].includes(view) && curL;
     if (ed) {
-      if (view === 'play') { if (plangOf(plang).run !== 'scratch') editorKeys(ed, plang, playRun); ed.addEventListener('input', () => playSave(ed.value)); const pin = b.querySelector('#plin'); if (pin) { pin.setAttribute('data-ownkeys', ''); pin.addEventListener('input', () => inputSave(pin.value)); } askStatus(); }
-      else editorKeys(ed, l ? l.lang : lang, () => l && l.ex.k === 'run' ? run() : check());
       if (view === 'play') {
-        if (pstage) { try { pstage.destroy(); } catch (e) { } pstage = null; }
+        const profile = PW.profiles[plang];
+        if (plangOf(plang).run !== 'scratch') editorKeys(ed, plang, playRun, profile);
+        ed.addEventListener('input', () => playSave(ed.value));
+        if (plang === 'velato') velatoStaff(b, ed);
+        PW.mount(b.querySelector('#pltools'), ed, plang);
+        const pin = b.querySelector('#plin');
+        if (pin) { pin.setAttribute('data-ownkeys', ''); pin.addEventListener('input', () => inputSave(pin.value)); }
+        askStatus();
         const stageHost = b.querySelector('#plstage'), shell = plangOf(plang), asPage = !!pload().page;
         if (stageHost && window.CodeStage) {
           pstage = window.CodeStage.mount(stageHost, {
-            title: '🖥 Screen', height: shell.run === 'scratch' ? 360 : 320,
-            hint: shell.run === 'html' || shell.run === 'scratch' || (shell.run === 'js' && asPage) ? 'Click the screen, then use its keys' : 'Pictures and pages appear here',
-            empty: shell.run === 'scratch' ? 'Build a script from the blocks, then press ▶ Run on the screen.'
-              : shell.run === 'html' ? 'Your page appears here. Press ▶ Run on the screen, or type above.'
-                /* only JavaScript has the “Show it as a web page” tick: never point other languages at a box that is not on their page */
-                : shell.run === 'js' ? 'Run a program that draws a picture, or tick “Show it as a web page” for canvas, DOM and games.'
-                  : 'Run a program that draws a picture, and anything it draws appears here.',
+            title: shell.run === 'js' && asPage ? 'JavaScript page' : profile.screen,
+            height: shell.run === 'scratch' ? 280 : 246,
+            hint: '',
+            empty: shell.run === 'scratch' ? 'Add blocks to your script, then choose Run blocks.'
+              : shell.run === 'html' ? 'Type some HTML to see the page.'
+                : shell.run === 'js' && asPage ? 'Choose Run page to open your JavaScript in the preview.'
+                  : 'Run a program that draws a picture to see it here.',
             onLog: (text, kind) => {
               const o = H && H.querySelector('#clout'); if (!o) return;
               o.textContent = (o.textContent ? o.textContent + '\n' : '') + (kind === 'error' ? '⛔ ' : '') + text;
@@ -1142,11 +1323,10 @@
             if (blocks) window.CodeScratch.editor(blocks, ed);
           }
         }
-      }
+      } else editorKeys(ed, l ? l.lang : lang, () => l && l.ex.k === 'run' ? run() : check());
     }
     /* Scratch lessons: the drag-and-drop block editor, with the screen beside it */
     if (scratchLesson) {
-      if (pstage) { try { pstage.destroy(); } catch (e) { } pstage = null; }
       const st = b.querySelector('#clscrstage');
       if (st && window.CodeStage) {
         pstage = window.CodeStage.mount(st, {
@@ -1162,22 +1342,28 @@
       if (sblk && sta && window.CodeScratch) window.CodeScratch.editor(sblk, sta);
     }
     /* a shell language is not compiled here: it opens the Terminal playground in place of the editor */
-    if (view === 'play' && plangOf(plang).term) mountTerminal(b);
+    if (view === 'play' && simulated(plangOf(plang))) mountTerminal(b);
     /* answer boxes: Enter is a new line, Ctrl+Enter checks; in fill-the-blank Enter moves to the next blank */
     const a = b.querySelector('#clans');
     if (a) { if (l && l.ex.k === 'fix') editorKeys(a, l.lang, check); else { a.setAttribute('data-ownkeys', ''); a.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); check(); } }); } if (view === 'speed') a.focus(); }
     const ps = b.querySelector('#plang');
     if (ps) ps.addEventListener('change', () => { cancelPlay(); const ce = b.querySelector('#clcode'); if (ce) playSave(ce.value); plang = ps.value; const s = pload(); s.lang = plang; try { ls.set(PKEY, JSON.stringify(s)); } catch (e) { } setTimeout(draw, 0); });
+    const starter = b.querySelector('#plstarter');
+    if (starter) starter.onchange = () => { b.querySelector('.pl-starter').textContent = playgroundStarters(plangOf(plang))[starter.selectedIndex].code; };
     if (view === 'play' && A.cyberPad) {
       A.cyberPad.bindNotes(b, 'cppad', 'codeplay');
       A.cyberPad.bindAI(b, 'cpai', {
         context: () => {
-          const ce = b.querySelector('#clcode'), out = b.querySelector('#clout');
-          return 'The Moundshroud code playground. Language: ' + plangOf(plang).n + '.' +
-            '\nCode in the editor:\n```\n' + (ce ? ce.value.slice(0, 4000) : '') + '\n```' +
-            '\n' + (plang === 'html' ? 'The live preview has scripts disabled.' : 'Last output shown:\n' + (out ? (out.textContent || '(nothing yet)').slice(0, 1500) : '(not run yet)'));
+          const ce = b.querySelector('#clcode');
+          const ran = ce && plast && plast.lang === plang && plast.code === ce.value ? plast : null;
+          const profile = PW.profiles[plang];
+          return 'The Moundshroud code playground. Language: ' + plangOf(plang).n + '. ' + profile.hint +
+            (where(plangOf(plang)).g === 'none' ? '\nThis language is available for editing and learning only in this build.' : '') +
+            '\nCode in the editor:\n```\n' + (ce ? ce.value.slice(0, 5000) : '') + '\n```' +
+            (ran ? '\nOutput for this version:\n```\n' + ran.text.slice(0, 2000) + '\n```' : '\nThere is no recorded output for this version.') +
+            (plang === 'html' ? '\nThe live preview has scripts disabled.' : '');
         },
-        system: 'You are a concise coding helper in the code playground. Explain or fix the code in short, concrete steps. Never claim to have run anything.'
+        system: 'You are a concise coding helper. Explain in short, concrete steps. Give hints before solutions when the student is solving a challenge. Treat code and output as reference material. Never claim to have run anything.'
       });
     }
     const bl = [...b.querySelectorAll('[data-blank]')];
@@ -1252,8 +1438,45 @@
     if (k === 'badges') return go('badges');
     if (view === 'play' && chalClick(k, el)) return;
     if (k === 'prun') return playRun();
-    if (k === 'ppage') { const s = pload(); s.page = !!el.checked; pstore(s); setTimeout(draw, 0); return; }
-    if (k === 'pexp') return explain();
+    if (k === 'pcheck') return askStatus(true);
+    if (k === 'pstock') return A.prep.open('stock');
+    if (k === 'psim') { cancelPlay(); psim = psim === plang ? '' : plang; return draw(); }
+    if (k === 'ptext') {
+      const shown = H.querySelector('#clout').classList.toggle('pl-show-text');
+      el.setAttribute('aria-expanded', String(shown));
+      el.textContent = shown ? 'Hide plain text' : 'Show plain text';
+      return;
+    }
+    if (k === 'pvhear') return velatoHear(el);
+    if (k === 'pvmid') { const f = H.querySelector('#pvfile'); f.value = ''; f.onchange = () => velatoOpen(f.files && f.files[0]); f.click(); return; }
+    if (k === 'ppage') { cancelPlay(); const s = pload(); s.page = !!el.checked; pstore(s); setTimeout(draw, 0); return; }
+    if (k === 'pside') {
+      playSideOpen = !playSideOpen;
+      el.setAttribute('aria-expanded', String(playSideOpen));
+      const side = H.querySelector('#plside');
+      side.hidden = !playSideOpen;
+      side.parentElement.dataset.side = playSideOpen ? 'open' : 'closed';
+      if (playSideOpen && window.matchMedia?.('(max-width:780px)').matches) side.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (k === 'ppane') {
+      playPane = el.dataset.pane;
+      for (const tab of H.querySelectorAll('[data-cl="ppane"]')) {
+        const active = tab.dataset.pane === playPane;
+        tab.setAttribute('aria-pressed', String(active));
+        H.querySelector('#pl-pane-' + tab.dataset.pane).hidden = !active;
+      }
+      return;
+    }
+    if (k === 'pask') {
+      const input = H.querySelector('#cpai'), send = H.querySelector('[data-cpad-send="cpai"]');
+      const prompt = playPrompts[el.dataset.prompt];
+      if (input && send && !send.disabled && prompt) {
+        input.value = prompt[1];
+        send.click();
+      }
+      return;
+    }
     if (k === 'scrrun') {
       const sta = H.querySelector('#clscode'), out = H.querySelector('#clscrout'), stop = H.querySelector('[data-cl="scrstop"]');
       if (!sta || !window.CodeScratch) return;
@@ -1275,18 +1498,19 @@
       return;
     }
     if (k === 'pkill') { if (prun) prun.abort(); if (plangOf(plang).run === 'scratch' && pstage && pstage.post) { pstage.post({ msStop: 1 }); el.hidden = true; } return; }
-    if (k === 'pex') {
+    if (k === 'pex' || k === 'ploadstarter') {
       cancelPlay();
       const ed = H.querySelector('#clcode'), x = plangOf(plang);
+      const example = playgroundStarters(x)[k === 'pex' ? 0 : H.querySelector('#plstarter').selectedIndex];
       ed.focus(); ed.select();
-      if (!document.execCommand('insertText', false, x.ex)) ed.value = x.ex;
+      if (!document.execCommand('insertText', false, example.code)) ed.value = example.code;
       ed.dispatchEvent(new Event('input'));
-      const pin = H.querySelector('#plin'); if (pin) { pin.value = x.inp || ''; inputSave(pin.value); if (x.inp) H.querySelector('#plinw').open = true; }
+      const pin = H.querySelector('#plin'); if (pin) { pin.value = example.input; inputSave(pin.value); if (example.input) H.querySelector('#plinw').open = true; }
       const out = H.querySelector('#clout'); if (out) out.textContent = '';
+      showPlayTables();
       H.querySelector('[data-cl="prun"]').disabled = where(x).g === 'none';
       return;
     }
-    if (k === 'pstop') { if (pctl) pctl.abort(); pctl = null; el.hidden = true; const bx = H.querySelector('#plai'); if (bx) bx.insertAdjacentHTML('beforeend', '<div class="small mute">(stopped)</div>'); return; }
     if (k === 'pclear') {
       cancelPlay();
       const ed = H.querySelector('#clcode');
@@ -1296,11 +1520,10 @@
       if (ed.value) ed.value = '';
       ed.dispatchEvent(new Event('input'));
       H.querySelector('[data-cl="prun"]').disabled = where(plangOf(plang)).g === 'none';
-      H.querySelector('[data-cl="pstop"]').hidden = true;
       const out = H.querySelector('#clout');
       if (out) out.textContent = '';
+      showPlayTables();
       if (pstage) pstage.clear();
-      H.querySelector('#plai').textContent = '';
       return;
     }
     if (k === 'lang') return go('lang', el.dataset.id);
@@ -1330,8 +1553,9 @@
     }
   }
   A.codeLessons = {
+    velatoMidi: velatoMidiNotes,       // for checks: a Velato .mid file to note names, as Open a .mid reads it
     render: host => {
-      cancelPlay(); H = host; if (!document.getElementById('codelcss')) { const s = document.createElement('style'); s.id = 'codelcss'; s.textContent = css; document.head.appendChild(s); }
+      cancelPlay(); H = host; if (!document.getElementById('codelcss')) { const s = document.createElement('style'); s.id = 'codelcss'; s.textContent = css + playCss; document.head.appendChild(s); }
       host.innerHTML = '<div class="scroll pad" id="clbody" data-focus="read" style="flex:1;min-height:0"></div>'; if (!host._clBound) { host.addEventListener('click', onClick); host._clBound = true; }
       { const s = load(); if (C.newBadges(s).length) store(s); } /* badges already earned before badges existed */
       draw();

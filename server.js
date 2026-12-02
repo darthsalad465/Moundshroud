@@ -1,7 +1,7 @@
 // Offline assistant suite - local server. Talks only to Ollama and Kiwix on this PC. No outside connections.
 // Lifecycle: started by the hotkey listener when you open the window; shuts itself (and everything it started) down when the window closes.
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), crypto = require('crypto');
-const U = require('./lib/util'), docs = require('./lib/docs'), kiwix = require('./lib/kiwix'), websearch = require('./lib/websearch'), voice = require('./lib/voice'), store = require('./lib/store'), extra = require('./lib/extra'), thesaurus = require('./lib/thesaurus'), rhyme = require('./lib/rhyme'), spell = require('./lib/spell'), pcmod = require('./lib/pc'), office = require('./lib/office'), prep = require('./lib/prep'), appfiles = require('./lib/appfiles'), webpages = require('./lib/webpages'), refs = require('./lib/refs'), embed = require('./lib/embed'), cams = require('./lib/cams'), safety = require('./lib/safety'), appedit = require('./lib/appedit'), codeWorkspace = require('./lib/code-workspace'), localrepos = require('./lib/localrepos');
+const U = require('./lib/util'), docs = require('./lib/docs'), kiwix = require('./lib/kiwix'), greatbooks = require('./lib/greatbooks'), websearch = require('./lib/websearch'), voice = require('./lib/voice'), store = require('./lib/store'), extra = require('./lib/extra'), thesaurus = require('./lib/thesaurus'), rhyme = require('./lib/rhyme'), spell = require('./lib/spell'), pcmod = require('./lib/pc'), office = require('./lib/office'), prep = require('./lib/prep'), appfiles = require('./lib/appfiles'), webpages = require('./lib/webpages'), refs = require('./lib/refs'), embed = require('./lib/embed'), cams = require('./lib/cams'), safety = require('./lib/safety'), appedit = require('./lib/appedit'), codeWorkspace = require('./lib/code-workspace'), localrepos = require('./lib/localrepos');
 
 const safe = require('./lib/safe');
 const problems = require('./lib/problems');
@@ -23,6 +23,7 @@ const offline = require('./lib/offline');
 const secGuard = require('./lib/sec-guard');
 offline.installGuard();
 const markets = require('./lib/markets');
+const kronos = require('./lib/kronos');                          /* Markets > Kronos forecast: the candle forecasting model in engines\kronos */
 const inventory = require('./lib/inventory');
 const toolbox = require('./lib/toolbox');
 const vault = require('./lib/vault');
@@ -90,6 +91,7 @@ function cleanup() {
   try { pcshell.stopAll(); } catch (e) {}    // and any Whole-PC moundshell command
   try { lmstudioSync.stopWatcher(); } catch (e) {} // and the Ollama -> LM Studio model sync watcher
   try { require('./lib/fianchetto').stop(); } catch (e) {} // and Fianchetto mode's child server, with the Stockfish it started
+  try { kronos.stopAll(); } catch (e) {}     // and a Kronos forecast, if one is running
 }
 try { require('./lib/chess-sf').setActive(() => Date.now() - lastPing < 90000); } catch (e) { }
 const EMBEDDED = process.env.MOUNDSHROUD_EMBEDDED === '1' || require.main !== module;
@@ -603,7 +605,16 @@ async function handleAppRequest(req, res) {
       if (!ctl.signal.aborted) return json(res, 200, result);
       return;
     }
-    if (url === '/api/code-playground/status' && req.method === 'GET') return json(res, 200, require('./lib/code-playground').status());
+    if (url === '/api/code-playground/status' && req.method === 'GET') return json(res, 200, require('./lib/code-playground').status(q.get('refresh') === '1'));
+    if (url === '/api/code-playground/setup' && req.method === 'POST') {
+      if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+        return json(res, 415, { ok: false, error: 'Expected a JSON request.' });
+      }
+      if (offline.isAppOffline()) return json(res, 400, { ok: false, error: 'Turn off App Offline Lockdown to download the Docker image.' });
+      await jbody(req, 1024);
+      const result = require('./lib/code-playground').setupDocker();
+      return json(res, result.ok ? 200 : 400, result);
+    }
     /* Sample lab: reading a sample never executes it; running one needs Windows Sandbox, and the refusal says so. */
     if ((url === '/api/sample-lab/analyze' || url === '/api/sample-lab/run') && req.method === 'POST') {
       if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
@@ -1028,6 +1039,11 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/mk/geocode') return json(res, 200, await markets.geocode(q.get('q')));
     if (url === '/api/mk/weather') return json(res, 200, await markets.weather(q.get('lat'), q.get('lon'), q.get('u')));
     if (url === '/api/mk/macro') return json(res, 200, await markets.macro());
+    /* ---- Kronos forecasts (engines\kronos, runs on this PC with no internet) ---- */
+    if (url === '/api/kronos/status') return json(res, 200, kronos.status());
+    if (url === '/api/kronos/job') return json(res, 200, kronos.view());
+    if (url === '/api/kronos/forecast' && req.method === 'POST') { const b = await jbody(req, 4e6); return json(res, 200, kronos.start(b)); }
+    if (url === '/api/kronos/cancel' && req.method === 'POST') return json(res, 200, kronos.cancel());
     if (url === '/api/news/research' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await news.research(b.q)); }
     if (url === '/api/news/search') return json(res, 200, news.search(q.get('q') || ''));
     if (url === '/api/news/img') return news.image(new URL(req.url, 'http://x').searchParams.get('u') || '', res);
@@ -1110,6 +1126,8 @@ if (url === '/api/chat' && req.method === 'POST') {
     }
     /* ---- offline library ---- */
     if (url === '/api/lib/classics') return kiwix.classics().then(d => json(res, 200, d)).catch(e => json(res, 200, { shelves: [], items: [], error: String(e.message || e) }));
+    /* the bundled Great Books shelf (lib/greatbooks.js): one reading page per book, built from its gzipped text */
+    if (url.startsWith('/api/lib/greatbook/')) { const hit = /^\/api\/lib\/greatbook\/(gb-\d{1,6})\.html$/.exec(url); if (!hit) return json(res, 404, { error: 'not found' }); return greatbooks.serve(res, hit[1]); }
     if (url === '/api/lib/wikibooks') return kiwix.wikibooks(q.get('q') || '').then(d => json(res, 200, d)).catch(e => json(res, 200, { books: [], error: String(e.message || e) }));
     if (url === '/api/lib/books') return json(res, 200, { available: kiwix.available(), books: kiwix.books() });
     /* ---- libraries you import yourself, by their page source (lib/mylibrary.js) ---- */

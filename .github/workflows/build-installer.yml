@@ -45,13 +45,18 @@ jobs:
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$ver") { throw "Tag must match VERSION ($ver)" }
           $pkgPath = "desktop/package.json"
           $pkg = Get-Content $pkgPath -Raw | ConvertFrom-Json
-          $pkg.version = $ver
+          $pkg.version = ($ver.Split('.') | Select-Object -First 3) -join '.'
+          $pkg.build.buildVersion = $ver
           $pkg | ConvertTo-Json -Depth 10 | Set-Content $pkgPath -Encoding UTF8
           "APP_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append
 
       - name: Install desktop packager dependencies
         working-directory: desktop
         run: npm ci --no-audit --no-fund
+
+      - name: Fetch MoundShell tools
+        shell: pwsh
+        run: ./scripts/install-micro-repos.ps1 -NativeOnly
 
       - name: Build Moundshroud-Setup.exe & Portable.exe
         working-directory: desktop

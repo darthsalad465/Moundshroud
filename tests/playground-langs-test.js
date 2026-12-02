@@ -5,13 +5,27 @@ const path = require('path');
 
 module.exports = async ok => {
   const P = require('../web/js/code-playground-langs.js');
+  const W = require('../web/js/code-playground-workspaces.js');
   require('../web/js/esolangs.js'); require('../web/js/esolangs-words.js');
   const E = require('../web/js/minilangs.js');
   const local = require('../lib/code-playground-local.js');
   const ids = P.LANGS.map(l => l.id);
+  ok('playground: every language has its own workspace profile',
+    ids.length === Object.keys(W.profiles).length && ids.every(id => {
+      const p = W.profiles[id];
+      return p?.id === id && p.file && p.label && p.hint && p.family;
+    }));
+  const converted = W.convert('-0x2A\n0b101010\n9007199254740993');
+  ok('playground: base conversion tables preserve signs and large integers',
+    converted.ok && converted.tables[0].rows[0].join(' ') === '-42 -0b101010 -0x2A' &&
+    converted.tables[0].rows[1][0] === '42' && converted.tables[0].rows[2][0] === '9007199254740993' &&
+    /Line 2/.test(W.convert('42\n0b12').error));
+  const codels = W.sourceRows('// A comment\nR#  \n\nG\n', 'piet');
+  ok('playground: codel source coordinates skip comments and blank lines', codels.length === 2 &&
+    codels[0].line === 'R#' && codels[0].start === 13 && codels[1].start === 19);
   ok('playground: at least 80 languages with unique ids', ids.length >= 80 && new Set(ids).size === ids.length, ids.length + ' languages');
   ok('playground: every language has a name, an icon, a run type and an example',
-    P.LANGS.every(l => l.n && l.ic && ['py', 'js', 'html', 'sql', 'scratch', 'binary', 'eso', 'local', 'docker', 'none'].includes(l.run) && typeof l.ex === 'string' && l.ex.trim()),
+    P.LANGS.every(l => l.n && l.ic && ['py', 'js', 'typescript', 'wat', 'html', 'sql', 'scratch', 'binary', 'eso', 'local', 'docker', 'none'].includes(l.run) && typeof l.ex === 'string' && l.ex.trim()),
     P.LANGS.filter(l => !(l.ex && l.ex.trim())).map(l => l.id).join(', '));
   const asked = ['bf', 'malbolge', 'befunge93', 'piet', 'chicken', 'intercal', 'spl', 'chef', 'whitespace', 'haskell', 'rust', 'masm', 'c',
     'ook', 'unlambda', 'lolcode', 'arnoldc', 'rockstar', 'emojicode', 'false', 'thue', 'underload', 'deadfish', 'slashes', 'fish', 'funge98', 'hexagony', 'velato', 'whenever', 'brainflak',
@@ -23,7 +37,7 @@ module.exports = async ok => {
     bf: 'Hello, Moundshroud!', ook: 'Ook!', cow: 'Moo!', befunge93: 'Lift off!', funge98: 'Hello, Funge-98!\n*****', fish: 'Hello, Fish!', malbolge: 'Hi!', piet: 'Hi!', chicken: 'Hi',
     intercal: 'Hello, INTERCAL!\nMMXXVI', spl: 'Hi', chef: 'Hi!', whitespace: 'Hi, Whitespace!', unlambda: 'Hello, Unlambda!', lolcode: '7 SQUARED IZ 49', arnoldc: 'Liftoff!',
     rockstar: 'Seven squared is 49', emojicode: 'The total is 15', false: '1 4 9 16 25', thue: 'Hello\nfrom Thue!', underload: 'lalalala', deadfish: '4\n16\n0', slashes: 'Hello, slashes!',
-    brainflak: '45', hq9: 'Hello, world!', fractran: '243 = 3^5', bct: '(empty)', whenever: 'Hip\nHip\nHooray!',
+    brainflak: '45', hq9: 'Hello, world!', fractran: '243 = 3^5', bct: '(empty)', whenever: 'Hip\nHip\nHooray!', velato: 'Hello, World!',
     scheme: '(1 2 6 24 120 720)', prolog: '1 + 2 + 3 + 4 + 5 = 15', forth: '1 4 9 16 25', basic: 'Moundshroud has 11 letters',
   };
   for (const l of P.LANGS.filter(x => x.run === 'eso')) {
@@ -69,7 +83,7 @@ module.exports = async ok => {
   const st = local.status();
   ok('playground: the PC tool check answers for every local language', P.LANGS.filter(l => l.run === 'local').every(l => typeof st[l.id] === 'boolean'), JSON.stringify(st));
   const hello = { c: 'Hello from C!', cpp: 'Sum of squares 1..5 = 55', masm: 'Hello from x64 assembly!', rust: '[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]', csharp: 'Longest: Grace', fsharp: 'Sum of squares: 55', vbnet: '5 squared is 25',
-    typescript: 'Jupiter has 95 moons', nodejs: 'Hello from Node.js', powershell: '5 squared is 25', batch: '6 times 7 is 42', vbscript: '5 cubed is 125', jscript: '5 doubled is 10', bash: 'Moundshroud has 11 letters',
+    nodejs: 'Hello from Node.js', powershell: '5 squared is 25', batch: '6 times 7 is 42', vbscript: '5 cubed is 125', jscript: '5 doubled is 10', bash: 'Moundshroud has 11 letters',
     perl: 'ehT kciuq nworb xof', awk: 'Average: 85.3', sed: '> A color' };
   for (const l of P.LANGS.filter(x => x.run === 'local')) {
     if (!st[l.id]) { ok('playground: ' + l.n + ' is reported as not installed (skipped)', true); continue; }

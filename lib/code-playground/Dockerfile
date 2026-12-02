@@ -9,7 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* /tmp/microsoft.deb
 
 RUN curl -fsSLo /tmp/kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.1.21/kotlin-compiler-2.1.21.zip \
-    && echo '1ba08a8b45da99339a0601134cc037b54cf85e9bc0edbe19e  /tmp/kotlin.zip' | sha256sum -c - \
+    && echo '1ba08a8b45da99339a0601134cc037b54cf85e9bc0edbe76dcbd27c2d684a977  /tmp/kotlin.zip' | sha256sum -c - \
     && unzip -q /tmp/kotlin.zip -d /opt && rm /tmp/kotlin.zip
 
 RUN git init /tmp/holyc \

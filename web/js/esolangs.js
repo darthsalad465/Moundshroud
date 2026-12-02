@@ -1,7 +1,7 @@
 // Coding › Playground: interpreters for esoteric languages, written for Moundshroud and run offline in a Web Worker
 // (web/js/esolang-worker.js) or in the tests. Brainfuck, Ook!, COW, Befunge-93, Befunge-98 (core), ><> (Fish), Malbolge,
 // Piet (as a grid of colour letters), Chicken, Whitespace, Unlambda, FALSE, Thue, Underload, Deadfish, ///, Brain-Flak,
-// HQ9+, FRACTRAN and Bitwise Cyclic Tag. Each interpreter reads the program and an io object (out, byte, getc, getb,
+// HQ9+, FRACTRAN, Bitwise Cyclic Tag and Velato (programs written as tunes). Each interpreter reads the program and an io object (out, byte, getc, getb,
 // getn, getline, tick). tick() stops a run after its time limit; out() stops it at 64 KB of output. Word-based languages
 // are in esolangs-words.js, small practical languages (Scheme, Prolog, Forth, BASIC) in minilangs.js.
 (function (root) {
@@ -774,7 +774,164 @@
     }
   };
 
+  /* ---------- Velato: a program is a tune, and the intervals between its notes are the instructions ----------
+     Daniel Temkin's Velato (2009) compiles MIDI files. The first note is the command root; every later note is read as
+     its interval above that root, which names a command, an expression, an operator or a digit. This is a port of the
+     original parser and code generator, with the tune written as note names (C4 F#3 Bb2) instead of a .mid file, so the
+     Playground can hold a program as text. Octave, rhythm and tempo do not matter: only the pitch classes do.       */
+  const VNOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const vName = n => VNOTE[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+  function velatoScore(code) {
+    const words = String(code).replace(/\/\/[^\n]*/g, ' ').replace(/;.*$/gm, ' ').split(/[\s,]+/).filter(Boolean), out = [];
+    const letters = 'CDEFGAB', semis = [0, 2, 4, 5, 7, 9, 11];
+    for (const w of words) {
+      const m = /^([A-Ga-g])([#sb♯♭]?)(-?\d)?$/.exec(w);
+      if (!m) {
+        if (/^[rR]$/.test(w)) continue;
+        throw new Error('"' + w + '" is not a note. Write the tune as notes: C4 F#3 Bb2 (and r for a rest).');
+      }
+      const pc = letters.indexOf(m[1].toUpperCase()), acc = /[#s♯]/.test(m[2]) ? 1 : /[b♭]/.test(m[2]) ? -1 : 0;
+      const oct = m[3] === undefined ? 4 : +m[3];
+      out.push((oct + 1) * 12 + semis[pc] + acc);
+    }
+    return out;
+  }
+  function velato(notes, io) {
+    if (notes.length < 2) throw new Error('A Velato program needs at least two notes: the first is the command root.');
+    const N = notes.map(n => ({ n, v: vName(n).replace('#', 's') + n }));
+    let base = notes[0], i = 0;
+    const at = k => { if (k < 0 || k >= N.length) throw new Error('The tune ended in the middle of an instruction.'); return N[k]; };
+    /* the interval of the note at k above the current command root, as 0-11 semitones */
+    const iv = k => { const t = at(k).n; let r = base; while (r > t) r -= 12; return (((t - r) % 12) + 12) % 12; };
+    const join = a => a.map(x => x.v || '').join('');
+    /* one note per digit, ending on a perfect fifth; a unison is skipped and a diminished fifth counts as 5 */
+    const digits = () => { let s = ''; for (;;) { const c = iv(i); i++; if (c === 0) continue; if (c === 7) break; s += c < 7 ? c - 1 : c - 2; } return s; };
+    const parseType = k => { const c = iv(k); if (c === 1 || c === 2) return 'Int'; if (c === 3 || c === 4) return 'Char'; if (c === 5) return 'Double'; throw new Error('A declaration needs a type: a second (Int), a third (Char) or a fourth (Double).'); };
+
+    function exprBlock(implied) {
+      const list = []; let depth = implied ? 1 : 0;
+      do { const e = parseExpr(); if (e.k === 'CloseParanthesis') depth--; if (e.k === 'OpenParanthesis') depth++; list.push(e); } while (depth > 0);
+      return list;
+    }
+    function parseExpr() {
+      const c = iv(i);
+      if (c === 1 || c === 2) { i++; const d = iv(i); i++; return { k: d <= 2 ? 'Equal' : d <= 4 ? 'GreaterThan' : d === 5 ? 'LessThan' : d === 6 || d === 7 ? 'Not' : d === 8 || d === 9 ? 'And' : 'Or' }; }
+      if (c === 3 || c === 4) {
+        i++; const d = iv(i); i++;
+        if (d === 1 || d === 2) { const name = at(i).v; i++; return { k: 'Variable', name }; }
+        if (d === 3 || d === 4) { const v = +digits(); return { k: 'Value', v: -v }; }
+        if (d === 5) { const v = +digits(); return { k: 'Value', v, ch: 1 }; }
+        if (d === 6 || d === 7) return { k: 'Value', v: +digits() };
+        if (d === 8 || d === 9) { const a = digits(), b = digits(); return { k: 'Value', v: +(a + '.' + (b || '0')), dbl: 1 }; }
+        const a = digits(), b = digits(); return { k: 'Value', v: -(+(a + '.' + (b || '0'))), dbl: 1 };
+      }
+      if (c === 7) {
+        i++; const d = iv(i);
+        if (d !== 7) throw new Error('A maths instruction is two perfect fifths followed by a second (minus), third (plus), fourth (divide), fifth (multiply) or sixth (remainder).');
+        i++; const e = iv(i); i++;
+        return { k: e <= 2 ? 'Minus' : e <= 4 ? 'Plus' : e === 5 ? 'Divide' : e <= 7 ? 'Multiply' : 'Mod' };
+      }
+      if (c === 8 || c === 9) {
+        i++; const d = iv(i);
+        if (d !== 8 && d !== 9) throw new Error('A sixth must be followed by another sixth before a bracket.');
+        i++; const e = iv(i); i++;
+        return { k: e <= 2 ? 'CloseParanthesis' : e === 8 || e === 9 ? 'OpenParanthesis' : (() => { throw new Error('A bracket is opened with two sixths and a second, and closed with two sixths and a seventh.'); })() };
+      }
+      throw new Error('The note ' + at(i).v + ' does not start a valid expression.');
+    }
+    function parseCommand() {
+      const c = iv(i);
+      if (c === 0) { i++; return null; }                                  // a unison is just a rest in the code
+      if (c === 2) { i++; base = at(i).n; i++; return null; }             // a new command root
+      if (c === 3) { i++; const name = at(i).v; i++; return { k: 'Let', name, ex: exprBlock(false) }; }
+      if (c === 4) { i++; return parseBlock(); }
+      if (c === 8) { const name = at(i + 1).v, type = parseType(i + 2); i += 3; return { k: 'Declare', name, type }; }
+      if (c === 9) { i++; return parseSpecial(); }
+      throw new Error('The note ' + at(i).v + ' (interval ' + c + ') is not a command.');
+    }
+    function parseSpecial() {
+      const c = iv(i) % 12;
+      if (c === 5 || c === 9) { i++; const name = at(i).v; i++; return { k: 'Input', name }; }
+      if (c === 7) { i++; return { k: 'Print', ex: exprBlock(false) }; }
+      throw new Error('A sixth is followed by a fourth or sixth (input) or a fifth (print).');
+    }
+    function parseBlock() {
+      const c = iv(i);
+      if (c === 4) { i++; const cond = exprBlock(true); return { k: 'While', ex: cond, kids: blockUntil('EndWhile') }; }
+      if (c === 5) { i++; return { k: 'EndWhile' }; }
+      if (c === 7) { i++; return { k: 'If', ex: exprBlock(true), kids: blockUntil('EndIf') }; }
+      if (c === 9) { i++; return { k: 'Else', kids: blockUntil('EndIf') }; }
+      if (c === 11) { i++; return { k: 'EndIf' }; }
+      throw new Error('A block starts with a third (while), a fourth (end while), a fifth (if), a sixth (else) or a seventh (end if).');
+    }
+    /* the notes of an if or a while body, up to the closing note */
+    function blockUntil(end) {
+      const kids = [];
+      for (;;) {
+        const t = parseCommand(); if (!t) continue;
+        if (t.k === end) return kids;
+        kids.push(t);
+      }
+    }
+
+    const PREC = { Or: 1, And: 2, Equal: 3, GreaterThan: 3, LessThan: 3, Plus: 4, Minus: 4, Multiply: 5, Divide: 5, Mod: 5 };
+    const env = {};
+    function value(list) {
+      let p = 0;
+      const atom = () => {
+        const t = list[p++]; if (!t) throw new Error('An expression ended too early.');
+        if (t.k === 'Value') return { v: t.v, ch: t.ch ? 1 : 0 };
+        if (t.k === 'Variable') { if (!(t.name in env)) throw new Error('The variable ' + t.name + ' is used before it is declared. A declaration is a sixth, the variable, then the type.'); return { v: env[t.name].v, ch: env[t.name].ch }; }
+        if (t.k === 'OpenParanthesis') { const e = expr(0); const close = list[p++]; if (!close || close.k !== 'CloseParanthesis') throw new Error('A bracket is opened but never closed.'); return e; }
+        if (t.k === 'Not') { const e = atom(); return { v: e.v ? 0 : 1 }; }
+        throw new Error('"' + t.k + '" is where a value belongs.');
+      };
+      const apply = (op, a, b) => {
+        switch (op) {
+          case 'Plus': return { v: a.v + b.v };
+          case 'Minus': return { v: a.v - b.v };
+          case 'Multiply': return { v: a.v * b.v };
+          case 'Divide': if (!b.v) throw new Error('A division by zero stopped the program.'); return { v: !a.dbl && !b.dbl && Number.isInteger(a.v) && Number.isInteger(b.v) ? Math.trunc(a.v / b.v) : a.v / b.v };
+          case 'Mod': if (!b.v) throw new Error('A remainder by zero stopped the program.'); return { v: a.v % b.v };
+          case 'Equal': return { v: a.v === b.v ? 1 : 0 };
+          case 'GreaterThan': return { v: a.v > b.v ? 1 : 0 };
+          case 'LessThan': return { v: a.v < b.v ? 1 : 0 };
+          case 'And': return { v: a.v && b.v ? 1 : 0 };
+          case 'Or': return { v: a.v || b.v ? 1 : 0 };
+        }
+        throw new Error('Unknown operator ' + op);
+      };
+      const expr = min => {
+        let left = atom();
+        while (p < list.length) { const t = list[p], pr = PREC[t.k]; if (!pr || pr < min) break; p++; left = apply(t.k, left, expr(pr + 1)); }
+        return left;
+      };
+      return expr(0);
+    }
+    const show = v => (v.ch ? String.fromCodePoint(Math.max(0, Math.round(v.v))) : Number.isInteger(v.v) ? String(v.v) : String(Math.round(v.v * 1e6) / 1e6));
+
+    const run = cmds => {
+      for (const c of cmds) {
+        io.tick();
+        switch (c.k) {
+          case 'Declare': env[c.name] = { v: c.type === 'Char' ? 0 : 0, ch: c.type === 'Char' ? 1 : 0 }; break;
+          case 'Let': { const r = value(c.ex), was = env[c.name]; env[c.name] = { v: r.v, ch: was ? was.ch : (r.ch || 0) }; break; }
+          case 'Print': io.out(show(value(c.ex))); break;
+          case 'Input': { const g = io.getc(); env[c.name] = { v: g < 0 ? 0 : g, ch: 1 }; break; }
+          case 'While': { let n = 0; while (value(c.ex).v) { run(c.kids); if ((++n & 0x3ff) === 0) io.tick(); } break; }
+          case 'If': if (value(c.ex).v) run(c.kids); break;
+          case 'Else': run(c.kids); break;
+        }
+      }
+    };
+    const program = []; i = 1;
+    while (i < N.length) { const c = parseCommand(); if (c) program.push(c); }
+    run(program);
+  }
+  L.velato = (code, io) => velato(velatoScore(code), io);
+
   const api = Object.assign(root.Esolangs || {}, { L: Object.assign((root.Esolangs && root.Esolangs.L) || {}, L), makeIO, Stop, chr, crazy, rotr, XLAT });
+  api.velatoScore = velatoScore;
   api.run = (id, code, input, opts) => {
     const f = api.L[id];
     const io = makeIO(input, opts && opts.ms);

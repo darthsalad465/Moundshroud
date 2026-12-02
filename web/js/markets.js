@@ -40,7 +40,7 @@
   function vwap(b) { const o = []; let pv = 0, vv = 0, day = ''; b.forEach(x => { const d = new Date(x.t).toDateString(); if (d !== day) { day = d; pv = 0; vv = 0; } const tp = (x.h + x.l + x.c) / 3; pv += tp * (x.v || 0); vv += x.v || 0; o.push(vv ? pv / vv : null); }); return o; }
 
   /* ---------- shell ---------- */
-  const TABS = [['overview', '🌐 Overview'], ['watch', '👁 Watchlist'], ['chart', '📈 Chart & company'], ['tools', '🧮 Trade tools'], ['port', '💼 Portfolio & journal'], ['macro', '🏦 Rates & economy']];
+  const TABS = [['overview', '🌐 Overview'], ['watch', '👁 Watchlist'], ['chart', '📈 Chart & company'], ['kronos', '🔮 Kronos forecast'], ['tools', '🧮 Trade tools'], ['port', '💼 Portfolio & journal'], ['macro', '🏦 Rates & economy']];
   const css = `.mk{display:flex;flex-direction:column;flex:1;min-height:0}.mk-top{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
 .mk-body{flex:1;min-height:0;overflow:auto;padding:14px 18px 40px}.mk-g{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 .mk-tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer}.mk-tile:hover{border-color:var(--acc)}.mk-tile b{display:block;font-size:12px;color:var(--mute);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mk-tile .p{font-size:17px;font-weight:700}.mk-tile .c{font-size:12px}
@@ -84,6 +84,7 @@
       if (S.tab === 'overview') await overview(b);
       else if (S.tab === 'watch') await watchlist(b);
       else if (S.tab === 'chart') await company(b, quiet);
+      else if (S.tab === 'kronos') { if (A.kronosPage) await A.kronosPage(b, { sym: S.sym }); else b.innerHTML = '<div class="mk-card">The Kronos page did not load.</div>'; }
       else if (S.tab === 'tools') tools(b);
       else if (S.tab === 'port') await portfolio(b);
       else if (S.tab === 'macro') await macro(b);
@@ -418,5 +419,5 @@
     b.querySelectorAll('[data-sr]').forEach(cv => { const r = S2[cv.dataset.sr].rows; plot(cv, [{ v: r.map(x => x.v), c: '#8b7cff' }], { labels: r.map(x => x.d.slice(0, 4)) }); });
   }
 
-  A.markets = { render, open: sym => { S.sym = sym; S.tab = 'chart'; keep(); }, stop: () => { clearInterval(timer); host = null; } };
+  A.markets = { render, open: sym => { S.sym = sym; S.tab = 'chart'; keep(); }, stop: () => { clearInterval(timer); host = null; if (A.kronosPage) A.kronosPage.stop(); } };
 })();

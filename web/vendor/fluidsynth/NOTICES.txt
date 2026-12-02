@@ -1,0 +1,9 @@
+Sampled instruments for MIDI playback (web/js/midi-synth.js).
+
+js-synthesizer.min.js, js-synthesizer.worklet.min.js: js-synthesizer 1.13.0 by jet, BSD-3-Clause (LICENSE.js-synthesizer.txt).
+libfluidsynth-2.4.6.js: FluidSynth 2.4.6 compiled to WebAssembly by the fluidsynth-emscripten project, GNU LGPL 2.1
+(LICENSE.fluidsynth.txt). It is an unmodified separate file loaded at run time, and can be replaced with another build.
+All three files come unchanged from the js-synthesizer package on npm.
+
+The SoundFont is web/data/soundfont/GeneralUser-GS.sf2: GeneralUser GS v2.0.3 by S. Christian Collins,
+https://www.schristiancollins.com, used under its licence (web/data/soundfont/GeneralUser-GS-LICENSE.txt).

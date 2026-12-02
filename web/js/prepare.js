@@ -156,6 +156,41 @@
   }
   P.sections.stock = async function (b, my) {
     b.innerHTML = '<div class="scroll pad" style="flex:1"><h2>Stock up while the internet works</h2><div class="mute small">Everything Moundshroud can download is here: offline libraries, AI models, voices, the voice-typing model, the chess engine, the picture and music makers, tools and music, plus a curated <b>open-source toolbox</b> (WinRAR, yt-dlp, Wireshark, Ghidra, VeraCrypt and dozens more) fetched from each project’s own release. Downloads keep going in the background and appear where they belong when finished. Everything already on this PC is listed first, with its size, and can be removed (you are asked first, and told what stops working and whether it can be downloaded again).</div><div id="smsg" class="card" style="margin-top:10px"></div><div id="sinv"></div><h3 style="margin:22px 0 4px">Download more</h3><div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="pri" id="sgetall" title="Download all core tools: chess engine, CyberChef, library engine, Tor Browser, picture maker, music maker">⬇ Download all core tools</button><span class="small mute" id="sgetallst" style="align-self:center"></span></div><div id="slist"></div><div id="sbundle"></div><div id="smod"></div><div id="smodname"></div><div id="smnew"></div><div id="svoice"></div><div id="stools"></div><div class="small mute" style="margin:10px 0">Any other Kiwix library (.zim file) dropped into <b>nomad\\library</b> is picked up automatically. Browse more at library.kiwix.org. The chess engine is checked against the size and SHA-256 published with the Stockfish release before it is unpacked, and the source is written into <b>engines\\stockfish\\ENGINE-SOURCE.txt</b>.</div></div>';
+    $('sbundle').insertAdjacentHTML('afterend', '<div id="sdocker"></div>');
+    const dockerCard = async (refresh = false) => {
+      const el = $('sdocker');
+      if (!el || my !== tok) return;
+      let docker;
+      try { docker = (await A.api('/api/code-playground/status' + (refresh ? '?refresh=1' : ''))).docker; } catch (e) { }
+      if (my !== tok || $('sdocker') !== el) return;
+      const job = docker?.job;
+      const count = window.PlayLangs?.DOCKER.length || 15;
+      const status = job?.running ? 'Building the image. You can leave this page while it finishes.'
+        : docker?.ready ? count + ' languages ready to run offline.'
+          : docker?.reason || 'Docker status could not be read.';
+      const showLog = !!el.querySelector('details[open]');
+      el.innerHTML = '<div class="grp">Language runtimes</div><div class="card">' +
+        '<b>Docker Playground image</b><p class="small mute">Adds ' + count + ' languages to the Code Playground. Setup requires a running Linux Docker engine and downloads several gigabytes.</p>' +
+        '<p class="small" role="status">' + esc(status) + '</p>' +
+        (job?.error && !docker.ready ? '<p class="small bad">' + esc(job.error) + '</p>' : '') +
+        (job?.log && !docker.ready ? '<details' + (showLog ? ' open' : '') + '><summary>Build output</summary><pre class="small" style="white-space:pre-wrap">' + esc(job.log) + '</pre></details>' : '') +
+        (!docker?.ready && !job?.running && docker?.linux ? '<button class="ib" data-docker-build>Build Docker image</button> ' : '') +
+        (!docker?.installed ? '<a href="https://docs.docker.com/desktop/setup/install/windows-install/" target="_blank" rel="noopener noreferrer">Docker setup for Windows</a> ' : '') +
+        (!job?.running ? '<button class="ib" data-docker-refresh>Check again</button>' : '') + '</div>';
+      const build = el.querySelector('[data-docker-build]');
+      if (build) build.onclick = async () => {
+        build.disabled = true;
+        const result = await fetch('/api/code-playground/setup', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+        }).then(r => r.json()).catch(e => ({ error: e.message }));
+        if (result.error) { A.toast(result.error, 6000); build.disabled = false; }
+        else dockerCard();
+      };
+      const check = el.querySelector('[data-docker-refresh]');
+      if (check) check.onclick = () => { check.disabled = true; dockerCard(true); };
+      if (job?.running) setTimeout(dockerCard, 3000);
+    };
+    dockerCard();
     /* the AI engine and the small Qwen family that come with the app */
     const bundleCard = async my => {
       const el = $('sbundle'); if (!el) return;

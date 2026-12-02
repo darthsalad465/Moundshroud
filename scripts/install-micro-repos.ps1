@@ -2,7 +2,7 @@
 #   - 15 tiny JS drop-in libraries -> web\vendor\micro\
 #   - 4 single-file native tools (sqlite-vec, fd, jq, ripgrep) -> engines\micro\
 # Safe to run again; skips files already present unless -Force is passed.
-param([switch]$Force)
+param([switch]$Force, [switch]$NativeOnly)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -33,7 +33,8 @@ function Get-File($url, $dest, $label) {
   }
 }
 
-Write-Host '=== 1. Downloading 15 micro JS libraries -> web\vendor\micro\ ==='
+if (-not $NativeOnly) {
+Write-Host '=== 1. Downloading micro JS libraries -> web\vendor\micro\ ==='
 
 $jsList = @(
   @{ name = 'suncalc.min.js';    url = 'https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js' },
@@ -125,7 +126,9 @@ if (Test-Path $frEsm) {
   Write-Host "  [wrap] franc.min.js ($([math]::Round((Get-Item $frUmd).Length / 1KB, 1)) KB)"
 }
 
-Write-Host "`n=== 2. Downloading 5 single-file native tools -> engines\micro\ ==="
+}
+
+Write-Host "`n=== 2. Downloading single-file native tools -> engines\micro\ ==="
 
 function Get-GitHubRelease($repo, $assetRegex, $extractFile, $destName) {
   $dest = Join-Path $binDir $destName
@@ -162,11 +165,19 @@ function Get-GitHubRelease($repo, $assetRegex, $extractFile, $destName) {
   }
 }
 
-Get-GitHubRelease 'asg017/sqlite-vec' 'loadable-windows-x86_64\.(tar\.gz|zip)$' 'vec0.dll' 'vec0.dll'
+if (-not $NativeOnly) { Get-GitHubRelease 'asg017/sqlite-vec' 'loadable-windows-x86_64\.(tar\.gz|zip)$' 'vec0.dll' 'vec0.dll' }
 Get-GitHubRelease 'sharkdp/fd' 'x86_64-pc-windows-msvc\.zip$' 'fd.exe' 'fd.exe'
 Get-GitHubRelease 'jqlang/jq' 'jq-windows-amd64\.exe$' '' 'jq.exe'
 Get-GitHubRelease 'BurntSushi/ripgrep' 'x86_64-pc-windows-msvc\.zip$' 'rg.exe' 'rg.exe'
 Get-GitHubRelease 'chmln/sd' 'x86_64-pc-windows-msvc\.zip$' 'sd.exe' 'sd.exe'
+
+if ($NativeOnly) {
+  foreach ($tool in 'rg', 'fd', 'jq', 'sd') {
+    if (-not (Test-Path -LiteralPath (Join-Path $binDir "$tool.exe") -PathType Leaf)) {
+      throw "$tool.exe is required for the MoundShell tool bundle."
+    }
+  }
+}
 
 Write-Host "`n=== Summary ==="
 Get-ChildItem $jsDir, $binDir -File | Sort-Object Length | ForEach-Object {

@@ -62,6 +62,7 @@
     if (A.vm && A.vm.on) return A.vm.end();
     if (A.tv && A.cur === 'tv' && A.tv.escape && A.tv.escape()) return;          // TV: leave full screen, then close the player
     if (A.godotPlayer && A.cur === 'studio' && A.godotPlayer.escape()) return;    // a Godot game playing in Studio: leave full screen, then close it
+    if (A.sheetmusic && A.sheetmusic.isOpen()) return A.sheetmusic.escape();     // Sheet music: leave the wide score, then close the shelf
     if (A.play && A.cur === 'play' && A.play.active()) return A.play.exit();
     if (A.library && A.cur === 'lib' && A.library.reading()) return A.library.home();
     if (A.classics && A.cur === 'lib' && A.classics.isOpen()) return A.classics.close();

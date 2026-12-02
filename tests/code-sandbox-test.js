@@ -3,6 +3,7 @@
 // native language from quietly falling back to running as the signed-in Windows user.
 const fs = require('fs');
 const path = require('path');
+const vm = require('node:vm');
 
 module.exports = async ok => {
   const root = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -39,7 +40,9 @@ module.exports = async ok => {
     playground.LANGS.has('c') && playground.LANGS.has('rust') && playground.SANDBOX.has('powershell') &&
     playground.SANDBOX.has('batch') && !playground.SANDBOX.has('c') && !playground.LANGS.has('nodejs'));
   ok('playground: validation accepts a safe language and refuses unknown, empty and oversized programs',
-    playground.validate({ lang: 'bash', code: 'echo Hello' }) &&
+    playground.validate({ lang: 'bash', code: 'echo Hello', backend: 'docker' }) &&
+    !playground.validate({ lang: 'batch', code: 'echo Hello', backend: 'docker' }) &&
+    !playground.validate({ lang: 'bash', code: 'echo Hello', backend: 'host' }) &&
     !playground.validate({ lang: 'unknown', code: 'echo Hello' }) &&
     !playground.validate({ lang: 'bash', code: '  ' }) &&
     !playground.validate({ lang: 'bash', code: 'x'.repeat(200001) }));
@@ -60,6 +63,29 @@ module.exports = async ok => {
 
   /* ----- HTML previews ----- */
   const PLAY = require('../web/js/code-playground-langs.js');
+  async function runCompiled(lang, code) {
+    const entry = path.join(root, 'web/js/code-runtime-worker.js');
+    let result;
+    const worker = vm.createContext({
+      TextDecoder, TextEncoder, URL,
+      importScripts: url => vm.runInContext(fs.readFileSync(path.resolve(path.dirname(entry), url), 'utf8'), worker),
+      postMessage: data => { result = data; },
+    });
+    worker.self = worker;
+    vm.runInContext(fs.readFileSync(entry, 'utf8'), worker);
+    await worker.onmessage({ data: { lang, code } });
+    return result;
+  }
+  const ts = PLAY.byId('typescript'), wat = PLAY.byId('wat');
+  const compiledTs = await runCompiled(ts.id, ts.ex);
+  const output = [];
+  if (compiledTs.ok) vm.runInNewContext(compiledTs.code, { console: { log: line => output.push(line) } });
+  ok('playground: bundled TypeScript compiles its starter and reports syntax locations', PLAY.route(ts).g === 'app' &&
+    output.join('\n').includes('Jupiter has 95 moons') && /Line 1, column/.test((await runCompiled(ts.id, 'const x: = 42;')).error));
+  const wasm = await runCompiled(wat.id, wat.ex);
+  const forbidden = await runCompiled(wat.id, '(module (import "wasi_snapshot_preview1" "fd_write" (func)))');
+  ok('playground: bundled WAT runs its starter and only exposes the print import', PLAY.route(wat).g === 'app' &&
+    wasm.ok && wasm.stdout === '49' && !forbidden.ok && /wasi_snapshot_preview1/.test(forbidden.error), wasm.error);
   const plain = PLAY.previewDoc('<!doctype html><html><body><script>alert(1)</script></body></html>');
   ok('preview: the no-script CSP is injected after the doctype and blocks every network request',
     plain.indexOf('<!doctype') === 0 && plain.indexOf('Content-Security-Policy') > 0 &&
@@ -70,11 +96,10 @@ module.exports = async ok => {
   const runnerUi = rd('web/js/code-runner.js');
   ok('code runner: the HTML frame cannot open popups and uses the no-network preview',
     !/allow-popups/.test(runnerUi) && /previewDoc\(r\.html\)/.test(runnerUi) && /sandbox', 'allow-scripts allow-modals'/.test(runnerUi));
-  const lessonsUi = rd('web/js/code-lessons.js'), langsUi = rd('web/js/code-playground-langs.js');
-  ok('coding: the Playground promises nothing runs as the Windows user and previews use the CSP',
-    !/runs on this PC as your Windows user/.test(lessonsUi) && /no program you type here can reach your PC/.test(langsUi) &&
-    /BROWSER_ONLY = true/.test(langsUi) &&
-    /CodeStage\.(mount|doc|pictures|page)/.test(lessonsUi) && /PL\.SANDBOX/.test(lessonsUi));
+  const lessonsUi = rd('web/js/code-lessons.js');
+  ok('coding: the Playground opts into Docker explicitly and previews use the CSP',
+    /backend: 'docker'/.test(lessonsUi) && /w\.g === 'docker'\) r = await runServerStream/.test(lessonsUi) &&
+    /CodeStage\.(mount|doc|pictures|page)/.test(lessonsUi));
 
   /* ----- the worker seal ----- */
   const interp = rd('web/js/interp.js');
@@ -99,22 +124,19 @@ module.exports = async ok => {
       !/undefined|null|NaN/.test(r.why))), JSON.stringify(routes.filter(({ r }) => r.g === 'none' && !(r.why && r.why.trim().length > 12)).slice(0, 3)));
   ok('playground: nothing is silently unrunnable — every language runs in a sealed route or says why it cannot',
     PLAY.LANGS.every(l => { const r = PLAY.route(l, noStatus); return sealed.has(r.g) || !!r.why; }));
-  ok('playground: this browser-only build never routes a native language to the PC, whatever the status says',
-    PLAY.LANGS.filter(l => ['docker', 'local'].includes(l.run)).every(l => statuses.every(s => {
-      const r = PLAY.route(l, s); return r.g === 'none' && /disabled in this build/.test(r.why);
-    })) &&
-    PLAY.LANGS.some(l => l.run === 'local') && PLAY.LANGS.some(l => l.run === 'docker'));
+  ok('playground: exactly 15 entries use Docker, and only while the image is ready',
+    PLAY.DOCKER.length === 15 && PLAY.DOCKER.every(id => playground.LANGS.has(id)) &&
+    statuses.every(s => PLAY.LANGS.filter(l => PLAY.route(l, s).g === 'docker').length === (s?.docker.ready ? 15 : 0)));
   ok('playground: a failed status call never leaves a language with a blank or "undefined" reason',
     [null, Object.assign({}, noStatus, { failed: true })].every(s => PLAY.LANGS.every(l => {
       const r = PLAY.route(l, s);
       return sealed.has(r.g) || (r.g === 'none' && typeof r.why === 'string' && r.why.trim().length > 12 && !/undefined|null|NaN/.test(r.why));
     })));
-  ok('playground: even with Docker ready, a container language is refused rather than run on this PC',
-    PLAY.route(PLAY.byId('c'), dockerReady).g === 'none' && /browser sandbox/.test(PLAY.route(PLAY.byId('c'), dockerReady).why) &&
-    PLAY.route(PLAY.byId('batch'), dockerReady).g === 'none');
-  ok('playground: even with Windows Sandbox ready, a Windows script is refused rather than run on this PC',
-    PLAY.route(PLAY.byId('powershell'), sandboxReady).g === 'none' && /browser sandbox/.test(PLAY.route(PLAY.byId('powershell'), sandboxReady).why) &&
-    PLAY.route(PLAY.byId('c'), sandboxReady).g === 'none');
+  ok('playground: Docker Bash and PowerShell use the container while TypeScript stays in the browser',
+    ['bash', 'powershell'].every(id => PLAY.route(PLAY.byId(id), dockerReady).sandbox === 'docker') &&
+    PLAY.route(ts, dockerReady).g === 'app' && PLAY.route(wat, dockerReady).g === 'app');
+  ok('playground: Windows-only execution routes stay out of the editor',
+    ['powershell', 'batch', 'vbscript', 'jscript'].every(id => PLAY.route(PLAY.byId(id), sandboxReady).g === 'none'));
 
   /* output that never stops is capped while it is produced, so a run always ends with a readable result */
   ok('interp: Python output is capped at 200 KB per stream with a truncation note',
@@ -185,7 +207,7 @@ module.exports = async ok => {
       /S_api2/.test(page) && /requestFullscreen|keydown/.test(page));
     ok('scratch: the playground shows blocks for Scratch and the Terminal playground for a shell, and keeps the editor otherwise',
       /CodeScratch\.editor/.test(lessonsUi) && /id="clblocks"/.test(lessonsUi) && /mountTerminal/.test(lessonsUi) &&
-      /terminal_playground/.test(lessonsUi) && /x\.term/.test(lessonsUi) && /editorKeys\(ed, plang, playRun\)/.test(lessonsUi));
+      /terminal_playground/.test(lessonsUi) && /simulated\(x\)/.test(lessonsUi) && /editorKeys\(ed, plang, playRun, profile\)/.test(lessonsUi));
   }
 
   /* ----- the Sample lab: a sample is read without running, and run only inside Windows Sandbox ----- */
