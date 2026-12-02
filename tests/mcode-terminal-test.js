@@ -560,7 +560,7 @@ async function run(ok) {
     try { saved = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { }
     ok('mcode swarm: the real mcode CLI creates, describes, removes and lists roles, saves them, and lists /swarm in help',
       /Added role reviewer/.test(out) && /Removed role planner/.test(out) && /swarm roles[\s\S]*reviewer · default · reads the diff/.test(out) &&
-      /Enter picks its model/.test(out) && /No swarm question is waiting/.test(out) && /\/swarm\s+several local agents at once/.test(out) &&
+      /Enter picks its model/.test(out) && /No swarm approval is waiting/.test(out) && /\/swarm\s+local and hosted models/.test(out) &&
       saved?.roles.map(role => role.name).join() === 'coder,tester,reviewer', out.slice(-1500));
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
   }
