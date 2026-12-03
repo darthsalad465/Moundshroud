@@ -564,7 +564,7 @@ const CyberPcs = (function () {
             if (target === 'root/flag.txt' && !rooted) return 'cat: /root/flag.txt: Permission denied';
             return text == null ? 'cat: ' + name + ': No such file or directory' : text;
           }
-          case 'open': case 'xdg-open': case 'bat': case 'view': case 'less': {
+          case 'open': case 'xdg-open': case 'bat': case 'view': {
             if (!name) return 'usage: ' + cmd + ' <file>';
             if (target === 'root/flag.txt' && !rooted) return cmd + ': /root/flag.txt: Permission denied';
             const text = pc.files[target];

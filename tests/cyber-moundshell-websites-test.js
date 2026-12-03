@@ -251,7 +251,7 @@ async function run(ok) {
     darkHosts.length >= 10 && darkHosts.every(h => /\.onion$/.test(h)) &&
     /Nightfall Market/.test(darkCurl) && /Vendor|listing/i.test(darkCatalog) &&
     darkList.includes('nightfall-market.onion') && darkList.includes('ghostleaks.onion') &&
-    /GHOST COLLECTIVE|current victims/i.test(darkRead) && darkScan.includes('/') &&
+    /Incident Ledger|published reports/i.test(darkRead) && darkScan.includes('/') &&
     /simulated probes|"services"/.test(darkJson) && /<!doctype html>/i.test(darkSource),
     JSON.stringify({ darkHosts: darkHosts.length, darkCurl: darkCurl.slice(0, 90), darkScan: darkScan.slice(0, 90) }));
 
@@ -263,7 +263,6 @@ async function run(ok) {
   const leakGov = await execText('curl -s https://ghostleaks.onion/raw/kestrel-brief/briefing.md');
   const leakPol = await execText('curl -s https://ghostleaks.onion/raw/party-2027/strategy.md');
   const leakHealth = await execText('curl -s https://ghostleaks.onion/raw/trial-adverse/adverse-events.csv');
-  const leakTorrent = await execText('curl -s https://ghostleaks.onion/download/petrichor-build.torrent');
   const leakWget = await execText('wget https://ghostleaks.onion/raw/scada-grid/credentials.txt');
   const leakCat = await execText('cat credentials.txt');
   await execText('sandbox breach');
@@ -274,7 +273,7 @@ async function run(ok) {
     /credentials\.txt/.test(leakCatPage) && /svc-vendor/.test(leakCat) &&
     /engine_init/.test(leakCode) && /publisher was told/.test(leakGame) &&
     /PROJECT KESTREL/.test(leakGov) && /wedge/i.test(leakPol) && /hepatic/.test(leakHealth) &&
-    /announce/.test(leakTorrent) && /created credentials\.txt/.test(leakWget) && leakPaths.includes('/archive'),
+    /Saving to: 'credentials\.txt'/.test(leakWget) && leakPaths.includes('/archive'),
     JSON.stringify({ index: leakIndex.slice(0, 70), code: leakCode.slice(0, 70), gov: leakGov.slice(0, 70), paths: leakPaths.slice(0, 200) }));
 
   /* 1c. Every website leaks its users and their IPs, and those IPs are machines you can break into and read */

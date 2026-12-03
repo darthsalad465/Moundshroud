@@ -6,6 +6,7 @@ const PORT0 = +process.env.CHESSAPP_PORT || 47260, OLLAMA = { host: '127.0.0.1',
 const ROOT = path.resolve(__dirname);  /* canonical path at startup */
 const WEB = path.join(ROOT, 'web'), BOOKS = process.env.CHESSAPP_BOOKS || path.join(ROOT, 'books');   // CHESSAPP_BOOKS: another books folder (tools/reader-check.js works on a throwaway copy)
 const MUSIC = path.join(ROOT, 'music');   /* background music: music/<world id>/ and music/any/, see web/js/music.js */
+try { fs.mkdirSync(BOOKS, { recursive: true }); } catch (e) { }   /* a fresh install has no books folder yet: start with an empty shelf */
 const BOOKS_REAL = fs.realpathSync(BOOKS);  /* actual storage location */
 let lastPing = 0; const pages = new Map(); let pagesSeen = false, emptySince = 0, spaceJob = null;   /* spaceJob: the Library's "make books smaller" run, one at a time */
 
