@@ -208,6 +208,34 @@ That launcher starts the local server if needed and opens the app window. To sta
 5. Press **Ctrl+K** to search chats, notes, files, library content, app pages, and commands.
 6. Press **F1** to open the Guide or use the walkthroughs in Settings.
 
+## Moundshroud Code swarm
+
+Launch `mcode --dir C:\work\your-project` from a terminal. A swarm can mix installed local models with hosted models that support tool calling.
+
+Set your provider API keys in the terminal environment before launching `mcode`. Run `/swarm providers` to check which keys are configured.
+
+| Provider | Environment variable | Model prefix |
+| --- | --- | --- |
+| OpenAI | `OPENAI_API_KEY` | `openai/` |
+| Anthropic | `ANTHROPIC_API_KEY` | `anthropic/` |
+| Google AI Studio | `GEMINI_API_KEY` or `GOOGLE_API_KEY` | `google/` |
+| OpenRouter | `OPENROUTER_API_KEY` | `openrouter/` |
+
+The terminal can also use Anthropic, Google, and OpenRouter keys already saved in Moundshroud. Hosted roles send prompts, tool results, and relevant team reports to their configured APIs, which can incur provider charges.
+
+```text
+/swarm set planner openai/<model-id>
+/swarm set coder anthropic/<model-id>
+/swarm set tester google/<model-id>
+/swarm job tester Run the regression checks and report any failures
+/swarm lead planner
+/swarm board
+```
+
+Replace each `<model-id>` with a model available to your API account. Type the task into the board, or use `/swarm run <task>` from the regular prompt. The orchestrator drafts a plan, the other roles work in parallel, and the orchestrator integrates and verifies their reports. With `/swarm lead off`, the roles start together and review one another’s reports.
+
+Each card shows the role, model, status, and latest activity. Click a card or use `/swarm view <role>` to inspect one role. Click it again or use `/swarm view all` to return to the overview. Use `/swarm approvals` to review pending tool actions before responding with `/swarm yes <id>` or `/swarm no <id>`. Ctrl+C stops the run. `mcode --demo-swarm` previews the board without calling an API.
+
 ## Useful keyboard shortcuts
 
 | Shortcut | Action |

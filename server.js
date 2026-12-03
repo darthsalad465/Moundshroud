@@ -1,7 +1,7 @@
 // Offline assistant suite - local server. Talks only to Ollama and Kiwix on this PC. No outside connections.
 // Lifecycle: started by the hotkey listener when you open the window; shuts itself (and everything it started) down when the window closes.
 const http = require('http'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), crypto = require('crypto');
-const U = require('./lib/util'), docs = require('./lib/docs'), kiwix = require('./lib/kiwix'), greatbooks = require('./lib/greatbooks'), websearch = require('./lib/websearch'), voice = require('./lib/voice'), store = require('./lib/store'), extra = require('./lib/extra'), thesaurus = require('./lib/thesaurus'), rhyme = require('./lib/rhyme'), spell = require('./lib/spell'), pcmod = require('./lib/pc'), office = require('./lib/office'), prep = require('./lib/prep'), appfiles = require('./lib/appfiles'), webpages = require('./lib/webpages'), refs = require('./lib/refs'), embed = require('./lib/embed'), cams = require('./lib/cams'), safety = require('./lib/safety'), appedit = require('./lib/appedit'), codeWorkspace = require('./lib/code-workspace'), localrepos = require('./lib/localrepos');
+const U = require('./lib/util'), docs = require('./lib/docs'), kiwix = require('./lib/kiwix'), greatbooks = require('./lib/greatbooks'), websearch = require('./lib/websearch'), voice = require('./lib/voice'), quantum = require('./lib/quantum'), store = require('./lib/store'), extra = require('./lib/extra'), thesaurus = require('./lib/thesaurus'), rhyme = require('./lib/rhyme'), spell = require('./lib/spell'), pcmod = require('./lib/pc'), office = require('./lib/office'), prep = require('./lib/prep'), appfiles = require('./lib/appfiles'), webpages = require('./lib/webpages'), refs = require('./lib/refs'), embed = require('./lib/embed'), cams = require('./lib/cams'), safety = require('./lib/safety'), appedit = require('./lib/appedit'), codeWorkspace = require('./lib/code-workspace'), localrepos = require('./lib/localrepos');
 
 const safe = require('./lib/safe');
 const problems = require('./lib/problems');
@@ -70,7 +70,7 @@ let kiwixWarm = false, incoming = null, spawnedOllama = null, lastPing = 0, seen
 function killTree(pid) { try { cp.spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch (e) {} }
 function cleanup() {
   if (spawnedOllama && spawnedOllama.pid) { killTree(spawnedOllama.pid); spawnedOllama = null; }
-  kiwix.stop(); voice.stop(); docs.close(); try { office.stop(); } catch (e) {}
+  kiwix.stop(); voice.stop(); try { quantum.stop(); } catch (e) {} docs.close(); try { office.stop(); } catch (e) {}
   try { gateway.stop(); } catch (e) {}
   try { harnesses.claude.stop(); } catch (e) {}   // the hidden Claude Code process of the in-app agent
   try { harnesses.jcode.stop(); jcodeLib.stopDaemon(); } catch (e) {}   // and jcode, with its background server
@@ -81,6 +81,7 @@ function cleanup() {
   try { bibleLib.close(); } catch (e) {}     // and the Bible Expert's index builder, if it is running
   try { require('./lib/opsec-bible').stop(); } catch (e) {}   // and the OPSEC Bible's hidden Tor, if a download is running
   try { longvideo.shutdown(); } catch (e) {} // and a long video's shot (its finished shots are kept; Resume carries on)
+  try { codeTeam?.close(); } catch (e) {}
   try { artexmod.stopAll(); } catch (e) {}   // and ARTEX with its database, if they were started
   try { juiceshop.stopAll(); } catch (e) {}  // and the Juice Shop practice target, if it was started
   try { finetune.stopAll(); } catch (e) {}   // and any fine-tune setup or training run
@@ -271,12 +272,17 @@ function cmdNote(text) {
   return CMDNOTE.seq;
 }
 const cmdNotes = since => { const n = +since || 0; return { seq: CMDNOTE.seq, notes: CMDNOTE.list.filter(x => x.seq > n) }; };
-/* three agent harnesses: Claude Code (default), jcode, and Moundshroud Code, the one built into this app;
+/* three agent harnesses: Claude Code, jcode, and Moundshroud Code, the default built into this app;
    Settings picks one and every /api/harness route uses it */
 const harnesses = { claude: harnessLib.create({ save: rec => harnessStore.save(rec) }), jcode: jcodeLib.create({ save: rec => harnessStore.save(rec) }), native: nativeLib.create({ save: rec => harnessStore.save(rec), dataDir: DATA }) };
 const HKIND_FILE = path.join(DATA, 'harness-kind.json');
-let harnessKind = (() => { try { const k = JSON.parse(fs.readFileSync(HKIND_FILE, 'utf8')).kind; return harnesses[k] ? k : 'claude'; } catch (e) { return 'claude'; } })();
+let harnessKind = (() => { try { const k = JSON.parse(fs.readFileSync(HKIND_FILE, 'utf8')).kind; return harnesses[k] ? k : 'native'; } catch (e) { return 'native'; } })();
 const harness = ['start', 'send', 'answer', 'stop', 'state', 'show', 'clear'].reduce((o, k) => { o[k] = (...a) => { const r = harnesses[harnessKind][k](...a); if (k === 'state' && r && !r.harness) r.harness = 'claude'; return r; }; return o; }, {});
+let codeTeam;
+const appCodeTeam = () => codeTeam ||= require('./lib/mcode-app').create({
+  dataDir: DATA, isOffline: () => offline.isAppOffline(),
+  busy: () => { const state = harness.state(1e12); return !!(state.busy || state.preparing); },
+});
 function setHarnessKind(k) {
   if (!harnesses[k]) return { ok: false, error: 'Unknown harness.' };
   if (k === 'jcode' && !jcodeLib.installed()) return { ok: false, error: 'jcode is not installed in runtime\\jcode.' };
@@ -315,6 +321,7 @@ function startHarness(b, internal) {
     } else dir = sd.dir;
     if (appIntegration && c.chat) return done({ ok: false, error: 'Choose a model that can use tools before integrating a repository.' });
     const r = await harness.start({ check: c, dir, resume: b.resume, mode: c.chat ? 'chat' : undefined });
+    if (r?.ok && typeof b.think === 'boolean') harnesses[harnessKind].setThink?.(b.think);
     if (r && r.ok) r.model = c.model;
     done(r);
   }));
@@ -564,6 +571,7 @@ function allowedCaller(req) {
   const h = req.headers, host = String(h.host || '').toLowerCase(), org = h.origin, sfs = h['sec-fetch-site'];
   return SELF.has(host) && (!org || SELF_ORIGIN.has(String(org).toLowerCase())) && (!sfs || sfs === 'same-origin' || sfs === 'none');
 }
+const formaStudio = require('./lib/forma-studio').create(DATA);
 async function handleAppRequest(req, res) {
   const u = new URL(req.url, 'http://127.0.0.1'); const url = u.pathname, q = u.searchParams;
   const host = String(req.headers.host || '').toLowerCase();
@@ -571,6 +579,16 @@ async function handleAppRequest(req, res) {
   if (!guestAsset && !allowedCaller(req)) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end('Blocked: this request did not come from the Moundshroud window.'); }
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); res.setHeader('X-Frame-Options', 'SAMEORIGIN'); res.setHeader('Cross-Origin-Resource-Policy', 'same-origin'); res.setHeader('Permissions-Policy', 'geolocation=(), camera=(), usb=(), payment=()'); res.setHeader('Content-Security-Policy', offline.isAppOffline() ? CSP_OFFLINE : CSP);
   try {
+    if (url === '/api/studio/forma/status' && req.method === 'GET') return json(res, 200, formaStudio.status());
+    if (url === '/api/studio/forma/install' && req.method === 'POST') {
+      if (offline.isAppOffline() && !formaStudio.status().installed) return json(res, 200, { ok: false, error: 'App Offline Lockdown is on. Forma needs one download before it can work offline.' });
+      return json(res, 200, await formaStudio.install());
+    }
+    if (url.startsWith('/api/studio/forma/assets/') && req.method === 'GET') {
+      const name = url.slice('/api/studio/forma/assets/'.length);
+      if (formaStudio.hasAsset(name)) return serveFile(res, formaStudio.root, name, req);
+      return json(res, 404, { error: 'Forma engine asset unavailable.' });
+    }
     if (guestAsset) {
       for (const [name, value] of Object.entries(cyberDesktopAssets.assetHeaders)) res.setHeader(name, value);
       return serveFile(res, WEB, guestAsset, req);
@@ -1390,13 +1408,31 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/docs/open' && req.method === 'POST') { const b = await jbody(req, 1e5); if (!allowedPath(b.path)) return json(res, 403, { error: 'not allowed' }); cp.spawn('explorer.exe', [b.path], { detached: true, stdio: 'ignore' }).unref(); return json(res, 200, { ok: true }); }
     /* ---- the local coding agent (Gemma in Ollama): report whether it is set up, open it in its own window ---- */
     /* ---- the in-app agent: Claude Code runs hidden and the Agent tab shows the conversation (lib/harness.js) ---- */
+    if (url.startsWith('/api/mcode-team/')) {
+      const team = appCodeTeam();
+      const action = url.slice('/api/mcode-team/'.length);
+      if (req.method === 'GET') {
+        if (action === 'settings') return json(res, 200, await team.settings());
+        if (action === 'state') return json(res, 200, team.state(q.get('since')));
+        if (action === 'pc') return json(res, 200, await team.pc());
+      }
+      if (req.method === 'POST' && ['start', 'save', 'tell', 'answer', 'stop', 'provider', 'thinking'].includes(action)) {
+        const body = (await jbody(req, action === 'start' || action === 'save' ? 1e6 : 5e4)) || {};
+        return json(res, 200, action === 'stop' ? team.stop() : await team[action](body));
+      }
+      return json(res, 404, { ok: false, error: 'No such team operation.' });
+    }
     if (url === '/api/harness/kind' && req.method === 'POST') { const b = await jbody(req, 1e3); return json(res, 200, setHarnessKind(String((b || {}).kind || ''))); }
     if (url === '/api/harness/kind') return json(res, 200, { kind: harnessKind, jcode: jcodeLib.installed(), native: true, name: nativeLib.NAME });
     if (url === '/api/harness/state') return json(res, 200, harness.state(q.get('since')));
     if (url === '/api/harness/sessions') return json(res, 200, { sessions: harnessStore.list() });
     if (url === '/api/harness/record') { const rec = harnessStore.get(String(q.get('id') || '')); return json(res, 200, rec ? { ok: true, record: rec } : { ok: false, error: 'That conversation is no longer kept.' }); }
     /* a message may carry a reference picture, sent as base64, so this one route takes a large body */
-    if (url === '/api/harness/send' && req.method === 'POST') { const b = await jbody(req, 20e6); return json(res, 200, harness.send(b.text, b.photo)); }
+    if (url === '/api/harness/send' && req.method === 'POST') {
+      const b = await jbody(req, 20e6);
+      if (typeof b.think === 'boolean') harnesses[harnessKind].setThink?.(b.think);
+      return json(res, 200, harness.send(b.text, b.photo));
+    }
     if (url === '/api/harness/whip' && req.method === 'POST') {
       const b = await jbody(req, 4e3).catch(() => ({}));
       const ow = require('./lib/openwhip');
@@ -1518,6 +1554,8 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/notes') return json(res, 200, { folder: store.NOTES, notes: store.notesList() });
     if (url === '/api/notes/get') { const n = store.noteGet(q.get('id') || ''); return n ? json(res, 200, n) : json(res, 404, { error: 'not found' }); }
     if (url === '/api/notes/save' && req.method === 'POST') return json(res, 200, store.noteSave(await jbody(req, 4e6)));
+    /* ---- Studio > Sketchpad: a finished picture saved as a file in Pictures\Moundshroud Sketches ---- */
+    if (url === '/api/sketch/save' && req.method === 'POST') return json(res, 200, require('./lib/sketch-save').save(await jbody(req, 60e6)));
     if (url === '/api/notes/rename' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, store.noteRename(b.id, b.title)); }
     if (url === '/api/notes/delete' && req.method === 'POST') return json(res, 200, { ok: store.noteDelete((await jbody(req, 1e5)).id) });
     /* ---- prompts, flashcards, reminders, briefing ---- */
@@ -1537,6 +1575,9 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/ocr' && req.method === 'POST') return json(res, 200, await ocrImage(await bodyBuf(req, 25e6)));
     /* ?model=<catalog id> picks any whisper.cpp model found on this PC; the ordinary voice model otherwise */
     if (url === '/api/transcribe' && req.method === 'POST') { const mp = q.get('model') ? await modelUses.listenPath(q.get('model')) : ''; return json(res, 200, await voice.transcribe(await bodyBuf(req, 40e6), mp)); }
+    /* ---- Quantum tab: circuits run on Qiskit Aer in a local Python worker (lib/quantum.js) ---- */
+    if (url === '/api/quantum/status') return json(res, 200, quantum.status());
+    if (url === '/api/quantum/run' && req.method === 'POST') { let b; try { b = await jbody(req, 2e5); } catch (e) { return json(res, 400, { ok: false, error: 'bad request' }); } return json(res, 200, await quantum.run(b)); }
     /* ---- extras: quick capture, system stats, dropped files, backup ---- */
     if (url === '/api/quick' && req.method === 'POST') return json(res, 200, extra.quick((await jbody(req, 1e5)).text));
     if (url === '/api/sys') return ollamaUp(up => extra.sysinfo({ ollama: up, uptimeApp: Math.round((Date.now() - started) / 60000) }).then(v => json(res, 200, v)));
@@ -1951,6 +1992,10 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/heretic/installlog') return json(res, 200, { log: heretic.installLog() });
     if (url === '/api/heretic/progress') return json(res, 200, heretic.progress(q.get('id') || ''));
     if (url === '/api/heretic/install' && req.method === 'POST') return json(res, 200, heretic.install());
+    if (url === '/api/heretic/pick-gguf' && req.method === 'POST') {
+      const ps = "Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Title='Choose a GGUF language model'; $f.Filter='GGUF models (*.gguf)|*.gguf'; if($f.ShowDialog() -eq 'OK'){ [Console]::Out.Write($f.FileName) }";
+      return cp.execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: false, timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
+    }
     if (url === '/api/heretic/start' && req.method === 'POST') { const b = await jbody(req, 5e5).catch(() => ({})); return json(res, 200, heretic.start(b || {})); }
     if (url === '/api/heretic/stop' && req.method === 'POST') return json(res, 200, heretic.stop());
     if (url === '/api/heretic/import' && req.method === 'POST') { const b = await jbody(req, 1e4).catch(() => ({})); return json(res, 200, heretic.convertAndImport((b || {}).id, b || {})); }
@@ -2190,6 +2235,7 @@ if (!EMBEDDED) {
   setInterval(() => {
     const now = Date.now();
     if (routines.busy()) return;                 // a routine is running: stay up until it ends, then idle out as usual
+    if (codeTeam?.busy()) return;
     if (longvideo.busy()) return;                // a long video is being made: stay up until it is done
     if (remote.on() && !outdated()) return;      // phone access is on: stay up for the phone (Quit in the tray still stops everything), unless this copy is out of date and no window is using it
     if (closingAt && now > closingAt) shutdown();

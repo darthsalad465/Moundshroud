@@ -382,6 +382,8 @@
     lang: 'lang', languages: 'lang', language: 'lang', translate: 'lang',
     studio: 'studio', hotbox: 'studio', 'ai hotbox': 'studio',
     lab: 'lab',
+    quantum: 'quantum',
+    qiskit: 'quantum',
     tools: 'tools', converter: 'tools', timer: 'tools',
     calc: 'calc', calculator: 'calc',
     rem: 'rem', reminders: 'rem', timers: 'rem', alarm: 'rem',

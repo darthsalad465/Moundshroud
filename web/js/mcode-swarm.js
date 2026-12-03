@@ -14,9 +14,9 @@
   const cleanName = text => String(text || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 16);
 
   // Roles live in a plain object so callers can save it as JSON.
-  function createState(saved) {
+  function createState(saved, maxRoles = MAX_ROLES) {
     const roles = Array.isArray(saved?.roles) && saved.roles.length
-      ? saved.roles.slice(0, MAX_ROLES).map(role => ({ name: cleanName(role.name) || 'role', job: String(role.job || '').slice(0, 200), model: String(role.model || '') }))
+      ? saved.roles.slice(0, maxRoles).map(role => ({ name: cleanName(role.name) || 'role', job: String(role.job || '').slice(0, 200), model: String(role.model || '') }))
       : DEFAULT_ROLES.map(role => ({ ...role, model: '' }));
     return { roles };
   }
@@ -50,7 +50,7 @@
   }
 
   // Commands: /swarm, /swarm run [task], /swarm add <role> [job], /swarm rm <role>, /swarm set <role> <model|n>, /swarm job <role> <text>, /swarm reset.
-  function command(state, arg, models) {
+  function command(state, arg, models, maxRoles = MAX_ROLES) {
     const words = String(arg || '').trim().split(/\s+/).filter(Boolean);
     const verb = (words[0] || '').toLowerCase();
     const find = name => state.roles.find(role => role.name === cleanName(name));
@@ -62,7 +62,7 @@
       const name = cleanName(words[1]);
       if (!name) return { action: 'error', text: 'Usage: /swarm add <role> [what it does]' };
       if (find(name)) return { action: 'error', text: 'There is already a ' + name + ' role.' };
-      if (state.roles.length >= MAX_ROLES) return { action: 'error', text: 'A swarm has at most ' + MAX_ROLES + ' roles.' };
+      if (state.roles.length >= maxRoles) return { action: 'error', text: 'A swarm has at most ' + maxRoles + ' roles.' };
       state.roles.push({ name, job: words.slice(2).join(' ').slice(0, 200) || 'Helps with the task as a ' + name + '.', model: '' });
       return { action: 'changed', text: 'Added role ' + name + '.' };
     }

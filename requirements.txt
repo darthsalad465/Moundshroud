@@ -8,3 +8,7 @@
 #   .\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
 #
 respan-gateway==0.3.0
+
+# The Quantum tab (Education > Quantum) runs circuits on Qiskit Aer in the app's own Python (pyenv), installed by
+# install-quantum.ps1:   pyenv\Scripts\python.exe -m pip install --only-binary=:all: "qiskit>=1.2,<3" "qiskit-aer>=0.15"
+# Tested with qiskit 2.6.3 and qiskit-aer 0.18.4. Not needed in .venv.

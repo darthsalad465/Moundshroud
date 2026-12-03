@@ -544,6 +544,7 @@ try {
     ok('a page becomes readable text', /Chess/.test(t) && /King & pawn\./.test(t), JSON.stringify(t).slice(0, 90));
     ok('...with no script, style or tags left in it', !/bad\(\)|color:red|<[a-z]/i.test(t), JSON.stringify(t).slice(0, 90));
     await require('./mail-test.js')(ok);
+    try { await require('./quantum-test.js')(ok); } catch (e) { ok('the Quantum tab loads', false, e.message); }
     await require('./gateway-test.js')(ok);
     require('./layout-css-test.js')(ok);
     require('./moundshell-view-test.js')(ok);
@@ -607,6 +608,7 @@ try {
     try { await require('./cyber-moundshell-websites-test.js')(ok); } catch (e) { ok('the cyber moundshell websites test loads', false, e.message); }
     try { await require('./notes-safety-test.js')(ok); } catch (e) { ok('the notes safety test loads', false, e.message); }
     try { await require('./mcode-terminal-test.js')(ok); } catch (e) { ok('the mcode simulated terminal test loads', false, e.message); }
+    try { await require('./mcode-swarm-test.js')(ok); } catch (e) { ok('the mcode swarm test loads', false, e.message); }
     try { await require('./repos-test.js')(ok); } catch (e) { ok('the repositories test loads', false, e.message); }
     try { await require('./pt-test.js')(ok); } catch (e) { ok('the Packet Tracer simulator test loads', false, e.message); }
     try { await require('./fianchetto-mode-test.js')(ok); } catch (e) { ok('the Fianchetto mode test loads', false, e.message); }

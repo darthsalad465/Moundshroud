@@ -103,6 +103,18 @@ module.exports = async ok => {
     /* 6. removeModel cleans LM Studio link without touching Ollama blob */
     const rm = LS.removeModel('gemma4:12b', { lmModelsDir });
     ok('lmstudio-sync: removeModel deletes LM Studio folder and keeps Ollama blob', rm.ok && !fs.existsSync(g1Dest) && fs.existsSync(gguf1New.path));
+
+    writeManifest('manifests', 'registry.ollama.ai', 'library', 'compact-heretic', 'latest', {
+      layers: [{ mediaType: 'application/vnd.ollama.image.model', digest: gguf1.digest }],
+    });
+    fs.writeFileSync(path.join(dataDir, 'lmstudio-sync.json'), '{"linkOnly":["compact-heretic-latest"]}');
+    const link = fs.linkSync, symlink = fs.symlinkSync;
+    try {
+      fs.linkSync = fs.symlinkSync = () => { throw Object.assign(new Error('Links unavailable'), { code: 'EXDEV' }); };
+      LS.syncAll({ ollamaDir, lmModelsDir, dataDir, force: true });
+      ok('lmstudio-sync: link-only models do not get duplicate weights when links are unavailable',
+        !fs.existsSync(path.join(lmModelsDir, 'ollama', 'compact-heretic-latest', 'compact-heretic-latest.gguf')));
+    } finally { fs.linkSync = link; fs.symlinkSync = symlink; }
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

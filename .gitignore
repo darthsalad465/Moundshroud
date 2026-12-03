@@ -39,6 +39,7 @@
 !/install-godot.ps1
 !/install-godot-templates.ps1
 !/install-mcode.ps1
+!/install-quantum.ps1
 !/requirements.txt
 !/lib/
 !/agent/
@@ -57,6 +58,9 @@
 !/scripts/check-github-safety.js
 !/scripts/install-git-safety.ps1
 !/scripts/install-micro-repos.ps1
+!/scripts/heretic-setup.ps1
+!/scripts/heretic_cli.py
+!/scripts/heretic_prepare.py
 !/scripts/opsec-bible-mirror.js
 !/scripts/build-sheetmusic.js
 !/scripts/chessbooks-upgrade.js

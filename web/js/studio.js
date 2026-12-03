@@ -3,11 +3,56 @@
 (() => {
   const root = document.getElementById('p-studio'); if (!root) return;
   const esc2 = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const groups = [
+    { id: 'images', label: 'Drawing & Images', tools: ['pixel', 'paint', 'photoed', 'gen', 'art'] },
+    { id: 'cad', label: '3D & Games', tools: ['forma', 'godot', 'games'] },
+    { id: 'audio', label: 'Music & Audio', tools: ['music', 'composer', 'aimusic'] },
+    { id: 'media', label: 'Video & Stories', tools: ['video', 'storybook', 'medialab', 'inspiration'] },
+    { id: 'models', label: 'AI Models', tools: ['modellab', 'forge', 'heretic', 'modelnames', 'modelsuite', 'hotbox'] },
+    { id: 'other', label: 'Other Tools', tools: [] },
+  ];
+  const groupFor = id => groups.find(g => g.tools.includes(id)) || groups.at(-1);
   const tools = []; let sub = ls.get('studio_sub', 'pixel'), tok = 0;
-  root.innerHTML = '<div class="row" id="ssub" style="padding:8px 12px;gap:6px;border-bottom:1px solid var(--line);flex-wrap:wrap"></div><div id="sbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
-  const bar = () => { root.querySelector('#ssub').innerHTML = tools.map(t => '<button class="ib' + (sub === t.id ? ' on' : '') + '" data-s="' + t.id + '">' + t.label + '</button>').join(''); };
-  function go(id) { const t = tools.find(x => x.id === id) || tools[0]; if (!t) return; sub = t.id; ls.set('studio_sub', sub); bar(); const b = root.querySelector('#sbody'); try { A.speech && A.speech.stop && A.speech.stop(); } catch (e) { } A.keep(b, t.id, el => t.render(el, ++tok)); }      // kept alive: switching away never loses work in progress
-  root.querySelector('#ssub').onclick = e => { const b = e.target.closest('[data-s]'); if (b) go(b.dataset.s); };
+  root.innerHTML = '<nav id="studio-categories" class="studio-categories" aria-label="Studio categories"></nav><nav id="ssub" class="studio-tools" aria-label="Studio tools"></nav><div id="sbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
+  const categoryBar = root.querySelector('#studio-categories');
+  const toolBar = root.querySelector('#ssub');
+  const members = group => tools.filter(t => groupFor(t.id) === group)
+    .sort((a, b) => group.tools.indexOf(a.id) - group.tools.indexOf(b.id));
+  function bar() {
+    const active = groupFor(sub);
+    categoryBar.innerHTML = groups.filter(g => members(g).length).map(g =>
+      '<button type="button" class="ib' + (active === g ? ' on' : '') + '" data-category="' + g.id +
+      '" aria-pressed="' + (active === g) + '" aria-controls="ssub">' + g.label + '</button>').join('');
+    toolBar.innerHTML = members(active).map(t => '<button type="button" class="ib' + (sub === t.id ? ' on' : '') +
+      '" data-s="' + esc2(t.id) + '" aria-pressed="' + (sub === t.id) + '">' + esc2(t.label) + '</button>').join('');
+  }
+  function go(id) {
+    const t = tools.find(tool => tool.id === id) || tools[0];
+    if (!t) return;
+    sub = t.id;
+    ls.set('studio_sub', sub);
+    ls.set('studio_category_' + groupFor(sub).id, sub);
+    bar();
+    try { A.speech?.stop?.(); } catch (e) { }
+    A.keep(root.querySelector('#sbody'), sub, el => t.render(el, ++tok));
+  }
+  categoryBar.onclick = e => {
+    const button = e.target.closest('[data-category]');
+    if (!button) return;
+    const group = groups.find(g => g.id === button.dataset.category);
+    const options = members(group);
+    const last = ls.get('studio_category_' + group.id, '');
+    const selected = options.find(t => t.id === last) || options[0];
+    if (selected && group !== groupFor(sub)) go(selected.id);
+    categoryBar.querySelector('[data-category="' + group.id + '"]')?.focus();
+  };
+  toolBar.onclick = e => {
+    const button = e.target.closest('[data-s]');
+    if (!button) return;
+    const id = button.dataset.s;
+    go(id);
+    [...toolBar.querySelectorAll('[data-s]')].find(item => item.dataset.s === id)?.focus();
+  };
   /* tools that moved to tabs of their own (Writing, Practice and Teach me to Education, Albums to Personal) are taken out
      of Studio with take(); A.studio.go() still finds them there */
   const away = {};

@@ -15,6 +15,8 @@ module.exports = async ok => {
   ok('heretic: refuses newline injection in model name', !bad2.ok);
 
   const mod = H.buildArgs({ mode: 'modify', model: 'Qwen/Qwen3-4B-Instruct-2507', quantization: 'bnb_4bit', nTrials: 40, nStartupTrials: 12, exportStrategy: 'merge', seed: '42' }, 'C:\\tmp\\j1');
+  ok('heretic: uses the Windows-compatible CLI wrapper', path.basename(mod.args[1]) === 'heretic_cli.py' &&
+    /DummyInput\(\).*DummyOutput\(\)/.test(fs.readFileSync(mod.args[1], 'utf8')));
   ok('heretic: modify args include non-interactive save flags', mod.ok && mod.args.includes('--model') && mod.args.includes('Qwen/Qwen3-4B-Instruct-2507') && mod.args.includes('--model-action') && mod.args.includes('save') && mod.args.includes('--trial-index') && mod.args.includes('--export-strategy') && mod.args.includes('merge') && mod.args.includes('--seed') && mod.args.includes('42'), JSON.stringify(mod.args));
 
   const rep = H.buildArgs({ mode: 'reproduce', reproduce: 'https://example.com/reproduce.json', exportStrategy: 'adapter' }, 'C:\\tmp\\j2');
@@ -60,6 +62,59 @@ module.exports = async ok => {
     const found = H.downloadedModels({ ollamaDir: oDir, lmModelsDir: lmDir, hfHubDir: hfDir, dataDir });
     eq('heretic: downloadedModels discovers Ollama + LM Studio + HF cache sorted largest first (skipping agent/embed)',
       found.map(m => m.name).join(','), 'gemma4:12b,my-custom,Qwen/Qwen2.5-0.5B-Instruct,gemma3:270m');
+    const gguf = path.join(lmDir, 'community', 'custom', 'my-custom.gguf');
+    eq('heretic: browsing a standalone GGUF uses the GGUF preparation path', H.resolveSelection({ model: gguf }).gguf?.ggufPath, gguf);
+    eq('heretic: a selected safetensors file resolves to its model folder', H.resolveSelection({ model: path.join(snap, 'model.safetensors') }).directModel, snap);
+    const split = path.join(tmp, 'model-00001-of-00002.gguf');
+    fs.copyFileSync(gguf, split);
+    ok('heretic: split GGUF files are rejected before processing an incomplete model', /Split GGUF/.test(H.resolveSelection({ model: split }).error));
+
+    const jobs = path.join(tmp, 'jobs');
+    const sync = require('../lib/lmstudio-sync');
+    const cp = require('node:child_process'), { EventEmitter } = require('node:events');
+    const originalSpawn = cp.spawn, originalStore = process.env.OLLAMA_MODELS;
+    const originalData = process.env.MOUNDSHROUD_DATA || path.join(__dirname, '..', 'data');
+    H.setJobsDir(jobs);
+    sync.setData(dataDir);
+    process.env.OLLAMA_MODELS = oDir;
+    fs.writeFileSync(path.join(dataDir, 'lmstudio-sync.json'), '{"enabled":false}');
+    try {
+      for (const success of [true, false]) {
+        const id = success ? 'compact-ok' : 'compact-failed';
+        const run = path.join(jobs, id), weights = path.join(run, 'output');
+        fs.mkdirSync(weights, { recursive: true });
+        fs.writeFileSync(path.join(run, 'job.json'), JSON.stringify({ id, model: 'gemma3', keepIntermediates: false }));
+        fs.writeFileSync(path.join(weights, 'config.json'), '{}');
+        fs.writeFileSync(path.join(weights, 'model.safetensors'), 'test weights');
+        fs.writeFileSync(path.join(run, 'model.gguf'), 'stale intermediate');
+        const launched = [];
+        let complete;
+        const done = new Promise(resolve => { complete = resolve; });
+        cp.spawn = (exe, args) => {
+          const child = new EventEmitter();
+          launched.push(args);
+          queueMicrotask(() => {
+            child.emit('close', success ? 0 : 1);
+            if (!H.progress(id).job.converting) complete();
+          });
+          return child;
+        };
+        mkM('library', 'gemma3', 'latest', smallB);
+        const result = H.convertAndImport(id, { name: 'gemma3' });
+        if (result.ok) await done;
+        const job = H.progress(id).job;
+        ok('heretic: compact import ' + (success ? 'cleans scratch weights after success' : 'keeps merged weights for retry'),
+          result.ok && result.modelName === 'gemma3-2' && launched[0]?.includes('--quantize') &&
+          job.convertStatus === (success ? 'done' : 'failed') && fs.existsSync(weights) !== success &&
+          !fs.existsSync(path.join(run, 'model.gguf')) && fs.existsSync(gguf), JSON.stringify(job));
+      }
+    } finally {
+      cp.spawn = originalSpawn;
+      if (originalStore === undefined) delete process.env.OLLAMA_MODELS;
+      else process.env.OLLAMA_MODELS = originalStore;
+      sync.setData(originalData);
+      H.setJobsDir(path.join(originalData, 'heretic'));
+    }
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
   /* preset TOML loading when repo is cloned */
@@ -76,4 +131,8 @@ module.exports = async ok => {
   ok('heretic: web/index.html loads /web/js/heretic.js', html.includes('/web/js/heretic.js'));
   ok('heretic: UI registers in Studio with A.studio.reg and includes downloaded model dropdown', ui.includes("A.studio.reg('heretic'") && ui.includes('id="hrlocal"'));
   ok('heretic: server wires /api/heretic/status, /api/heretic/models, and /api/heretic/start', srv.includes('/api/heretic/status') && srv.includes('/api/heretic/models') && srv.includes('/api/heretic/start'));
+  const pack = require('../desktop/package.json').build.extraResources.find(entry => entry.to === 'app-core');
+  ok('heretic: the Windows installer includes the setup and model-processing scripts',
+    ['heretic-setup.ps1', 'heretic_cli.py', 'heretic_prepare.py', 'ft-setup.ps1'].every(name =>
+      pack?.filter.includes('scripts/' + name) && fs.existsSync(path.join(root, 'scripts', name))));
 };

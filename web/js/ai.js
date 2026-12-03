@@ -29,10 +29,35 @@
   async function stream(messages, onText, signal, opts) {
     opts = opts || {};
     const route = opts.localOnly ? '/api/chat?surface=playground' : '/api/chat';
-    const r = await fetch(route, { method: 'POST', signal, body: JSON.stringify({ model: await pick(opts), stream: true, think: false, keep_alive: '5m', options: { temperature: opts.temp == null ? .7 : opts.temp }, messages }) });
+    const r = await fetch(route, { method: 'POST', signal, body: JSON.stringify({ model: await pick(opts), stream: true, think: false, keep_alive: '5m', options: { temperature: opts.temp == null ? .7 : opts.temp, num_predict: opts.maxTokens }, messages }) });
+    if (opts.reportErrors && !r.ok) {
+      const failure = await r.json().catch(() => ({}));
+      throw new Error(failure.error || 'The model request failed (HTTP ' + r.status + ').');
+    }
     if (opts.localOnly && !r.ok) throw new Error('Local chat unavailable');
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', all = '';
-    for (; ;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; try { const j = JSON.parse(ln); if (j.message && j.message.content) { all += j.message.content; if (onText) onText(all); } } catch (e) { } } }
+    function consume(line) {
+      let data;
+      try { data = JSON.parse(line); } catch (error) { return; }
+      if (opts.reportErrors && data?.error) throw new Error(data.error.message || data.error);
+      if (data?.message?.content) {
+        all += data.message.content;
+        onText?.(all);
+      }
+    }
+    try {
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          consume(buf.slice(0, i).trim());
+          buf = buf.slice(i + 1);
+        }
+      }
+      consume((buf + dec.decode()).trim());
+    } finally { await rd.cancel().catch(() => {}); }
     return all;
   }
   /* the first JSON object or array found in a model reply, or null */

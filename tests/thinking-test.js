@@ -8,8 +8,29 @@ module.exports = async ok => {
   ok('show thinking: it asks the model to think even when Think harder is off', /think = opts\.voice \? false : \(showTh \|\| \$\('think'\)\.checked\)/.test(chat));
   ok('show thinking: thinking is only switched off for the faster retry, which drops the flag by name', /body\.think = false;/.test(chat) && /delete body\.think;/.test(chat));
   ok('show thinking: the reasoning is a dropdown in the bubble that says Thinking', /function thinkingHtml\(text, open\)/.test(chat) && /'<details class="think"' \+ \(open \? ' open' : ''\) \+ '><summary>Thinking<\/summary>/.test(chat));
-  ok('show thinking: the live dropdown opens only when the switch is on', /thinkingHtml\('', showTh\)/.test(chat));
-  ok('show thinking: a thinking model may send its working-out as thinking, reasoning or reasoning_content', /typeof mm\.thinking === 'string'/.test(chat) && /typeof mm\.reasoning === 'string'/.test(chat) && /mm\.reasoning_content/.test(chat));
+  ok('show thinking: live and saved reasoning open when the shared option is on', /thinkingHtml\('', \$\('showthink'\)\.checked\)/.test(chat) && /thinkingHtml\(m.thinking, \$\('showthink'\)\.checked\)/.test(chat));
+  ok('show thinking: a thinking model may send reasoning under any supported field', /\[mm.thinking, mm.reasoning, mm.reasoning_content\]/.test(chat));
   ok('show thinking: the choice is remembered', /ls\.get\('showthink', '0'\)/.test(chat) && /ls\.set\('showthink'/.test(chat));
   ok('show thinking: a model that cannot think is told so', /cannot show its thinking/.test(chat));
+  const { createAsk, modelRef } = require('../lib/mcode-providers');
+  const frames = [
+    { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'Provider summary' } },
+    { type: 'content_block_delta', index: 0, delta: { type: 'signature_delta', signature: 'opaque-signature' } },
+    { type: 'content_block_start', index: 1, content_block: { type: 'text', text: 'Final answer' } },
+    { type: 'message_stop' },
+  ];
+  let sent, live;
+  const ask = createAsk(modelRef('anthropic/claude-opus-5-5'), 'fixture-key', async (_, request) => {
+    sent = JSON.parse(request.body);
+    return new Response(frames.map(frame => 'data: ' + JSON.stringify(frame) + '\n\n').join(''));
+  });
+  const state = { showThink: true };
+  const result = await ask([{ role: 'user', content: 'Test reply' }], [], state, () => {}, thought => { live = thought; });
+  ok('show thinking: the Agent streams a hosted summary separately from the answer and preserves its signature',
+    result.ok && sent.thinking?.display === 'summarized' && live === 'Provider summary' && result.text === 'Final answer' &&
+      result.providerParts[0]?.signature === 'opaque-signature');
+  await ask([{ role: 'user', content: 'Test reply' }, { role: 'assistant', content: result.text, providerParts: result.providerParts },
+    { role: 'user', content: 'Follow-up' }], [], state, () => {});
+  ok('show thinking: signed provider sections are carried forward intact', sent.messages[1]?.content[0]?.signature === 'opaque-signature');
 };

@@ -51,16 +51,16 @@
       '<div class="hr-hero"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="flex:1">\u2697\uFE0F Heretic</h2>' +
       '<button class="ib2" id="hrtut" type="button" title="Step-by-step interactive guide">\uD83C\uDF93 Guide</button>' +
       '<a class="ib2" href="https://github.com/p-e-w/heretic" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub: p-e-w/heretic \u2197</a></div>' +
-      '<div class="mute">Pick any model you already have downloaded (Ollama, LM Studio, or Hugging Face) and turn it into a Heretic model in one click. Runs directional ablation (ARA) + Optuna TPE locally on your GPU and automatically adds the finished model to Moundshroud, Ollama, and LM Studio.</div></div>' +
+      '<div class="mute">Make a separate Heretic version of a supported language model. Choose a downloaded model, a GGUF file, or a Hugging Face model folder or ID.</div></div>' +
       '<div id="hrsetup"></div>' +
       '<div class="hr-grid">' +
         '<div>' +
           '<div class="hr-card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><b>Runs</b><button class="ib2" id="hrnew" type="button">+ New run</button></div><div id="hrjobs"></div></div>' +
           '<div class="hr-card"><b>How it works</b><ol style="padding-left:18px;margin:8px 0 0;font-size:12.5px;color:var(--mute);line-height:1.55">' +
-            '<li><b>Pick any downloaded model</b> from your PC (or enter a Hugging Face ID). Local GGUF models are unpacked automatically.</li>' +
+            '<li><b>Pick your model.</b> Heretic must support its architecture, and it must fit your hardware. Compatible GGUF files can be unpacked locally.</li>' +
             '<li><b>Choose a preset</b> (Decensor, Reduce AI slop, Reduce sycophancy, Make terse, or custom TOML).</li>' +
             '<li><b>Optuna TPE optimizes</b> the steering parameters while preserving model intelligence (low KL divergence).</li>' +
-            '<li><b>Auto-adds to Ollama &amp; LM Studio</b> so your new <code>-heretic</code> model appears in every dropdown immediately.</li>' +
+            '<li><b>Save a separate version.</b> A merged model uses disk space for its changed weights and needs temporary workspace. An adapter uses less space and depends on its base model.</li>' +
           '</ol></div>' +
         '</div>' +
         '<div id="hrmain"></div>' +
@@ -160,14 +160,14 @@
 
     const modelPickerHtml = () => {
       const opts = downloaded.map(m => '<option value="' + esc(m.id) + '">' + esc(fmtOpt(m)) + '</option>').join('') +
-        '<option value="__custom__">\u2014 Enter a Hugging Face model ID or browse a folder \u2014</option>';
+        '<option value="__custom__">\u2014 Browse for a model or enter an ID \u2014</option>';
       return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><label style="margin:0">Downloaded model to turn into a Heretic model</label>' +
         '<button type="button" class="ib2" id="hrrefm" style="padding:3px 9px;font-size:11.5px" title="Rescan Ollama, LM Studio and Hugging Face models">\u21BB Refresh models</button></div>' +
         '<select id="hrlocal" style="margin-top:4px">' + opts + '</select>' +
         '<div class="mute" id="hrlocalnote" style="margin-top:4px"></div>' +
         '<div id="hrcustomwrap" style="margin-top:6px;' + (firstModel ? 'display:none' : '') + '">' +
-          '<label>Hugging Face model ID or local model folder</label>' +
-          '<div style="display:flex;gap:6px"><input id="hrmodel" value="Qwen/Qwen2.5-1.5B-Instruct" placeholder="e.g. Qwen/Qwen3-4B-Instruct-2507 or C:\\path\\to\\model" spellcheck="false" style="flex:1"><button type="button" class="ib2" id="hrpick">Browse folder\u2026</button></div>' +
+          '<label>Hugging Face model ID, model folder or GGUF file</label>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap"><input id="hrmodel" value="Qwen/Qwen2.5-1.5B-Instruct" placeholder="e.g. Qwen/Qwen3-4B-Instruct-2507 or C:\\path\\to\\model.gguf" spellcheck="false" style="flex:1"><button type="button" class="ib2" id="hrpick">Browse folder\u2026</button><button type="button" class="ib2" id="hrpickgguf">Browse GGUF\u2026</button></div>' +
           '<div class="hr-chips">' + (st.suggestedModels || []).map(m => '<button type="button" class="hr-chip" data-pickm="' + esc(m.id) + '" title="' + esc(m.name) + '">' + esc(m.id.split('/').pop()) + '</button>').join('') + '</div>' +
         '</div>';
     };
@@ -189,11 +189,11 @@
           '<div class="mute" id="hrpdesc" style="margin-top:4px"></div>'
         : '') +
       (mode !== 'evaluate'
-        ? '<label class="hr-chk"><input type="checkbox" id="hrautoimp" checked> Automatically convert to GGUF &amp; add to Moundshroud, Ollama, and LM Studio when done</label>' +
+        ? '<label class="hr-chk"><input type="checkbox" id="hrautoimp" checked> Import merged output into Ollama when done</label>' +
           '<div id="hrautobox" class="row2">' +
             '<div><label>New Heretic model name</label><input id="hroutname" value="' + esc(slugify(firstModel ? firstModel.name : 'Qwen2.5-1.5B-Instruct')) + '" spellcheck="false"></div>' +
-            '<div><label>GGUF precision</label><select id="hrouttype"><option value="q8_0" selected>q8_0 (near-lossless, smaller — falls back to f16)</option><option value="f16">f16 (full 16-bit)</option><option value="bf16">bf16 (bfloat16)</option></select></div>' +
-          '</div>'
+            '<div><label>Output precision</label><select id="hrouttype"><option value="q8_0" selected>8-bit (smaller, falls back to f16)</option><option value="f16">f16 (full 16-bit)</option><option value="bf16">bf16 (bfloat16)</option></select></div>' +
+          '</div><label class="hr-chk"><input type="checkbox" id="hrkeepexport"> Keep the intermediate model files after a successful import</label>'
         : '') +
       '<div class="row3" style="margin-top:6px">' +
         '<div><label>Quantization (while running)</label><select id="hrquant"><option value="bnb_4bit" selected>4-bit (bnb_4bit, best for 8 GB VRAM)</option><option value="none">None (full bf16/fp16)</option></select></div>' +
@@ -208,7 +208,7 @@
           '</div>' +
           '<details style="margin-top:10px"><summary class="mute" style="cursor:pointer;font-weight:600">More options (export strategy, batch size, seed, HF weights)</summary>' +
             '<div class="row3" style="margin-top:6px">' +
-              '<div><label>Export strategy</label><select id="hrexp"><option value="merge" selected>Merge full model (needed for Ollama/LM Studio)</option><option value="adapter">LoRA adapter only (low RAM)</option></select></div>' +
+              '<div><label>Export strategy</label><select id="hrexp"><option value="merge" selected>Standalone model (Ollama)</option><option value="adapter">LoRA adapter only (less disk space)</option></select></div>' +
               '<div><label>Batch size (0 = auto)</label><input id="hrbatch" type="number" min="0" max="256" value="0"></div>' +
               '<div><label>Max response tokens</label><input id="hrlen" type="number" min="16" max="1024" value="100"></div>' +
             '</div>' +
@@ -217,7 +217,7 @@
               '<div><label>Checkpoint</label><select id="hrckpt"><option value="continue" selected>Continue if present</option><option value="restart">Start fresh</option></select></div>' +
               '<div><label>Seed (optional)</label><input id="hrseed" placeholder="random"></div>' +
             '</div>' +
-            '<label class="hr-chk" style="margin-top:8px"><input type="checkbox" id="hrprefhf"> Prefer clean unquantized Hugging Face base weights when mapped (higher quality; uses internet on first run)</label>' +
+            '<label class="hr-chk" style="margin-top:8px"><input type="checkbox" id="hrprefhf"> Use a mapped Hugging Face base instead of the selected GGUF. This can download different weights.</label>' +
           '</details>'
         : mode === 'reproduce'
           ? '<div class="row2" style="margin-top:6px"><div><label>Export strategy</label><select id="hrexp"><option value="merge" selected>Merge full model (for Ollama/LM Studio)</option><option value="adapter">LoRA adapter only</option></select></div><div></div></div>'
@@ -253,10 +253,11 @@
         if (note) {
           note.textContent = hit.source === 'hf-cache'
             ? 'Ready in local Hugging Face cache (no unpacking needed).'
-            : 'Downloaded ' + srcTag(hit.source) + ' GGUF — will unpack automatically for Heretic' + (hit.hfFallback ? ' (with automatic fallback to ' + hit.hfFallback + ' if needed).' : '.');
+            : hit.hasProjector ? 'This model has separate vision weights. Use the complete Hugging Face model.'
+              : 'Heretic will try to unpack this ' + srcTag(hit.source) + ' GGUF locally.';
         }
       } else if (note) {
-        note.textContent = downloaded.length ? 'Enter any Hugging Face model ID or browse to a local model folder below.' : 'No downloaded local models detected yet — enter any Hugging Face model ID below.';
+        note.textContent = 'Enter a Hugging Face model ID or browse for a local model.';
       }
     };
     /* another screen (Model Monsters' Model Maker) can ask for a model to be preselected: A.heretic.want = 'ollama:name' */
@@ -269,8 +270,17 @@
     if (q('#hrlocal')) { q('#hrlocal').onchange = syncLocalSelection; syncLocalSelection(); }
     if (q('#hrrefm')) q('#hrrefm').onclick = async () => { await refresh(el); A.toast('Refreshed downloaded models.'); };
 
-    const autoChk = q('#hrautoimp'), autoBox = q('#hrautobox');
-    if (autoChk && autoBox) autoChk.onchange = () => { autoBox.style.display = autoChk.checked ? '' : 'none'; };
+    const autoChk = q('#hrautoimp'), autoBox = q('#hrautobox'), exportSelect = q('#hrexp');
+    if (autoChk && autoBox) {
+      const syncExport = () => {
+        autoChk.disabled = exportSelect?.value === 'adapter';
+        autoBox.style.display = autoChk.disabled || !autoChk.checked ? 'none' : '';
+        q('#hrkeepexport').disabled = autoChk.disabled;
+      };
+      autoChk.onchange = syncExport;
+      if (exportSelect) exportSelect.onchange = syncExport;
+      syncExport();
+    }
 
     const pickDir = async inp => {
       A.toast('Choose a model folder in the window that opened.');
@@ -279,6 +289,12 @@
     };
     if (q('#hrpick')) q('#hrpick').onclick = () => pickDir(q('#hrmodel'));
     if (q('#hrpick2')) q('#hrpick2').onclick = () => pickDir(q('#hreval'));
+    if (q('#hrpickgguf')) q('#hrpickgguf').onclick = async () => {
+      const r = await A.api('/api/heretic/pick-gguf', {}).catch(() => null);
+      if (!r?.path || !q('#hrmodel')) return;
+      q('#hrmodel').value = r.path;
+      if (outNameInp && !outNameInp.dataset.edited) outNameInp.value = slugify(r.path.replace(/\.gguf$/i, ''));
+    };
 
     const loadPreset = async id => {
       const p = (st.presets || []).find(x => x.id === id);
@@ -311,6 +327,7 @@
         seed: q('#hrseed') ? q('#hrseed').value.trim() : '',
         preferHf: !!(q('#hrprefhf') && q('#hrprefhf').checked),
         autoImport: !!(q('#hrautoimp') && q('#hrautoimp').checked),
+        keepIntermediates: !!q('#hrkeepexport')?.checked,
         outputName: q('#hroutname') ? q('#hroutname').value.trim() : '',
         outtype: q('#hrouttype') ? q('#hrouttype').value : 'q8_0',
         customToml: (q('#hrtoml') && q('#hrtomlbox') && q('#hrtomlbox').open) ? q('#hrtoml').value : '',
@@ -353,21 +370,24 @@
         ? '<div class="hr-card"><b>\u2B07 Use in Moundshroud, Ollama &amp; LM Studio</b>' +
           (j.hasAdapterOnly
             ? '<div class="mute" style="margin-top:4px">This run exported a LoRA adapter only (in <code>output/</code>). Re-run with <b>Merge full model</b> to convert to GGUF for Ollama &amp; LM Studio.</div>'
-            : '<div class="mute" style="margin-top:4px">Converts the modified Hugging Face model in <code>output/</code> to GGUF, registers it in Ollama, and automatically links it into LM Studio.</div>' +
+            : '<div class="mute" style="margin-top:4px">Imports the merged weights into Ollama. LM Studio can use a link where available.</div>' +
               '<div class="row2" style="margin-top:8px">' +
                 '<div><label>Ollama model name</label><input id="hrolname" value="' + esc(savedName) + '" spellcheck="false"></div>' +
-                '<div><label>GGUF precision</label><select id="hroltype">' +
+                '<div><label>Output precision</label><select id="hroltype">' +
                   [['q8_0', 'q8_0 (smaller, near-lossless — recommended)'], ['f16', 'f16 (full 16-bit)'], ['bf16', 'bf16 (bfloat16)']].map(o => '<option value="' + o[0] + '"' + (savedType === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
                 '</select></div>' +
               '</div>' +
               '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
                 '<button class="btn" id="hrimp"' + (active ? ' disabled' : '') + '>' + (j.converting ? '\u23F3 Converting &amp; importing\u2026' : (j.convertStatus === 'done' ? '\u21BB Re-convert / Rename in Ollama' : '\u2B07 Convert to GGUF &amp; Add to Ollama')) + '</button>' +
-                (j.convertStatus === 'done' ? '<span class="hr-badge ok">\u2705 Ready as ' + esc(j.ollamaModel) + ' (Moundshroud + Ollama + LM Studio)</span>' : '') +
+                (j.convertStatus === 'done' ? '<span class="hr-badge ok">\u2705 Ready in Ollama as ' + esc(j.ollamaModel) + '</span>' : '') +
                 (j.convertError ? '<span style="color:var(--bad,#e5484d);font-size:12px">' + esc(j.convertError) + '</span>' : '') +
               '</div>' +
               (r.convLog ? '<pre id="hrconvlog">' + esc(r.convLog) + '</pre>' : '')) +
         '</div>'
-        : '');
+        : j.convertStatus === 'done'
+          ? '<div class="hr-card"><b>Ready in Ollama as ' + esc(j.ollamaModel) + '</b><div class="mute">Open the model in Moundshroud or Ollama. LM Studio can use a link where available.</div>' +
+            (r.convLog ? '<pre id="hrconvlog">' + esc(r.convLog) + '</pre>' : '') + '</div>'
+          : '');
 
       const pre = main.querySelector('#hrlog');
       if (pre && wasAtBottom) pre.scrollTop = pre.scrollHeight;
@@ -413,5 +433,5 @@
 
   A.heretic = { render };
   if (A.studio && A.studio.reg) A.studio.reg('heretic', '\u2697\uFE0F Heretic', body => A.heretic.render(body), 31.5);
-  if (A.cmd && A.cmd.reg) A.cmd.reg({ title: 'Open Heretic (Studio)', sub: 'Turn any downloaded model into a Heretic model', icon: '\u2697\uFE0F', group: 'Studio', tags: 'heretic abliteration decensor slop sycophancy steering model studio gguf ollama', run: () => A.studio && A.studio.go('heretic') });
+  if (A.cmd && A.cmd.reg) A.cmd.reg({ title: 'Open Heretic (Studio)', sub: 'Make a Heretic version of a supported language model', icon: '\u2697\uFE0F', group: 'Studio', tags: 'heretic abliteration decensor slop sycophancy steering model studio gguf ollama', run: () => A.studio && A.studio.go('heretic') });
 })();

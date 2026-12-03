@@ -116,8 +116,8 @@
       S('Studio: make art and music', ['tab:studio'], 'A workshop for making things: pixel art, drawing, generative art and music, plus the Teach me course builder. Everything runs on this PC.', [], []),
       S('🎨 Pixel art', ['tab:studio', 'text:#p-studio|🎨 Pixel art'], 'Draw sprites and animations one square at a time.',
         ['Pick a tool on the left (pencil, eraser, fill, line, rectangle, circle, picker, shift), a colour or palette, and draw. Right-click a pixel to pick its colour. Mirror drawing makes symmetrical art quickly.', 'Press <b>＋</b> under Frames to add an animation frame; <b>Play</b> shows it, onion skin shows the previous frame faintly.', 'Export a PNG, a sprite sheet or an animated GIF. <b>Pixelate a picture</b> converts a photo. Press <b>💾 Save</b> to keep it in the gallery.'], []),
-      S('🖌️ Sketchpad and 🌀 Generative art', ['tab:studio', 'text:#p-studio|🖌️ Sketchpad'], 'Freehand drawing and seed-based generated patterns.',
-        ['Sketchpad: pick pen, marker, spray, eraser or rainbow, tick <b>Symmetry</b> for mandala drawing, then save or download.', 'Generative art: choose a pattern and palette, then <b>🎲 New seed</b> for another picture. Type a seed to return to one you liked.'], []),
+      S('🖌️ Sketchpad and 🌀 Generative art', ['tab:studio', 'text:#p-studio|🖌️ Sketchpad'], 'A layered painting app and seed-based generated patterns.',
+        ['Sketchpad: pick a brush on the right (ink, pencil, marker, airbrush, watercolour and more), add layers for line art, colour and shading, use the fill bucket and selections, then <b>💾 Save</b> (keeps the layers) or <b>🖼️ Save PNG to PC</b>. Press <b>?</b> for shortcuts.', 'Generative art: choose a pattern and palette, then <b>🎲 New seed</b> for another picture. Type a seed to return to one you liked.'], []),
       S('🎹 Music studio', ['tab:studio', 'text:#p-studio|🎹 Music studio'], 'Compose a song from drums, bass and lead.',
         ['Click cells on the grid: Drums, Bass and Lead tabs. Bass and Lead use the scale you choose, so notes always fit. Try <b>🎲 Surprise me</b> for a starting idea.', 'Fill patterns A to D and type an order such as <b>AABA</b> to build a whole song. <b>▶ Play</b>, loop it, or play the keyboard live.', '<b>⬇ WAV</b> saves the audio; <b>➕ Add to My songs</b> puts it in the Music tab.'], ['Your speakers matter: the sounds are synthesized, so they are simple by design.']),
       S('🖼️ Photo Editor (miniPaint + AI)', ['studio:photoed'], 'A full Photoshop-style layered photo editor fused with three one-click offline GPU AI tools: <b>✨ AI Magic Eraser</b> (LaMa), <b>✂️ AI Remove BG</b> (rembg), and <b>🔍 2×/4× AI Upscale</b> (Real-ESRGAN).',
@@ -267,6 +267,9 @@
     ] },
     { id: 'lab', icon: '🔬', t: 'Lab', steps: [
       S('Lab: periodic table and simulators', ['tab:lab'], 'Click any of the 118 elements for its configuration and a note. Then try projectiles (even on the Moon), a pendulum, orbits and circuit calculators.', ['Orbit speed 1.0 is a perfect circle; above 1.41 the planet escapes.'], []),
+    ] },
+    { id: 'quantum', icon: '⚛️', t: 'Quantum', steps: [
+      S('Quantum: circuits on Qiskit', ['tab:quantum'], 'Pick a gate and click a qubit wire to place it; the probabilities and Bloch spheres update live. <b>Run on Qiskit Aer</b> gives real shots, the Python code and what a real chip would run. The <b>Course</b> teaches it all in 24 lessons, and <b>Games</b> has four quantum games.', ['Load an example such as the Bell pair or Grover search from the Examples menu.', 'Qubit 0 is the rightmost bit in every result.'], []),
     ] },
     { id: 'timeline', icon: '🏛️', t: 'Timeline', steps: [
       S('Timeline: history you can zoom', ['tab:lib', 'click:#lytl'], 'Drag to move, scroll to zoom, click an event for a note and a link to the library. <b>Deep time</b> runs from the Big Bang to today.', ['Use the era buttons to jump, and the coloured chips to filter by kind.'], []),

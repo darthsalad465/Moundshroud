@@ -1,8 +1,7 @@
 // Agent (Chat > Agent): the second tab of the Chat page, with Moundshroud's own visual style. A list of sessions on
 // the left (switch between them, search, forget), the conversation in the middle with each tool step as a short line, and
-// a message box with the folder, model and reach underneath. The agent is Claude Code's tools driven by a model in Ollama
-// (lib/harness.js), so nothing leaves this PC. One session runs at a time, because the graphics card holds one model:
-// looking at an earlier session never stops the running one; typing in it does, after asking.
+// a message box with the folder, model and reach underneath. The conversation uses the selected harness.
+// The Team workspace uses the same multi-agent runner as Moundshroud Code in a terminal.
 // Routines (lib/routines.js) live here too: the agent does a task on a schedule and leaves the result in an inbox.
 (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -12,6 +11,8 @@
   const get = () => lsGet(KEY, ''), put = v => lsPut(KEY, v);
   const gb = n => n ? (n / 1073741824).toFixed(1) + ' GB' : '';
   const bare = m => String(m || '').replace(/:latest$/, '');
+  const showThinking = () => lsGet('oa_showthink', '0') === '1';
+  const thoughtHtml = (text, open) => '<details class="think"' + (open ? ' open' : '') + '><summary>Thinking</summary><div>' + esc(text) + '</div></details>';
   const base = p => String(p || '').split(/[\\/]/).filter(Boolean).pop() || String(p || '');
   const plain = t => String(t || '').replace(/[*`#_>]+/g, '').replace(/\s+/g, ' ').trim();      // a title without markdown marks
   const mdx = t => typeof md === 'function' ? md(String(t || '')) : esc(t).replace(/\n/g, '<br>');
@@ -31,16 +32,17 @@
       /* ---- the main column ---- */
       '<section class="agmain"><div class="aghead"><button class="ib agtog" id="agtog" title="Show or hide the session list">☰</button>' +
       '<div class="aghtitle"><button class="collection-title" id="agtitle" title="Rename session" disabled>New session</button><span class="small mute" id="agsub"></span></div>' +
-      '<span class="agstat" id="hline"></span><button class="ib" id="hcont" style="display:none" title="Pick this conversation up where it stopped">↻ Continue</button><button class="ib dang" id="hstop" style="display:none">■ Stop</button></div>' +
+      '<span class="agstat" id="hline"></span><button type="button" class="ib" id="agteam" aria-pressed="false" title="Open the Moundshroud Code team workspace">◈ Team workspace</button><button class="ib" id="hcont" style="display:none" title="Pick this conversation up where it stopped">↻ Continue</button><button class="ib dang" id="hstop" style="display:none">■ Stop</button></div>' +
+      '<div id="agteamview" class="agteam" style="display:none"></div>' +
       '<div id="hconv" class="scroll agconv"><div id="hmsgs" class="agtx"></div></div>' +
       '<div class="agcomp" id="hcomp"><div class="agshot" id="agshot" style="display:none"><img id="agshotimg" alt=""><span id="agshotname"></span><button class="agshotx" id="agshotx" title="Remove the picture">✕</button></div><div class="agbox"><textarea id="hin" rows="2" placeholder="Tell the agent what to build or fix…"></textarea>' +
-      '<input type="file" id="agfile" accept="image/*" style="display:none">' +
+      '<input type="file" id="agfile" accept="image/*" style="display:none"><label class="agchip agshowthink"><input type="checkbox" id="agshowthink"> Show thinking</label>' +
       '<div class="agchips"><button class="agchip" id="agphoto" title="Give it a picture to look at or work from — you can also paste one straight into the box">📎 Picture</button><button class="agchip" id="agcdir"></button><select class="agchip" id="agcmod" aria-label="Model" title="Every AI model on this PC, grouped by what it does: chat and agent models drive the session; the others make pictures, video, speech or music, search by meaning, or turn speech into text"></select><button class="agchip" id="agmic" style="display:none" title="Talk: the chosen speech-to-text model writes it in the box">🎙 Talk</button><button class="agchip" id="agcreach"></button><button class="agchip" id="agceng" title="The engine running the agent. Click to switch."></button><button class="agchip" id="agwhip" title="OpenWhip (Alt+W) — Crack the whip to interrupt slow turns & engage Turbo speed! Right-click for options.">🪢 Whip</button><span style="flex:1"></span><span class="small mute agkeys">Enter to send · Shift+Enter new line</span><button class="agsend" id="hsend" title="Send (Enter)">↑</button></div></div></div>' +
       '<div id="agrout" class="scroll pad" style="flex:1;min-height:0;display:none"></div>' +
       '<div id="agset" class="scroll pad" style="flex:1;min-height:0;display:none"><div style="max-width:760px">' +
       '<h2>⚙ Agent settings</h2>' +
       '<div class="mute small" style="margin:2px 0 14px">A free coding helper that runs on this PC. Tell it what to build or fix; it reads, writes and edits files and runs commands. It uses a model in Ollama, so nothing leaves this PC. These choices are used by the next session you start, and are also under the message box.</div>' +
-      '<div class="card" id="ageng"><div style="font-weight:600;margin-bottom:6px">Agent engine</div><div class="small mute" style="margin-bottom:8px">The program that runs the agent. Every session in this tab uses the one picked here. Switching stops a session that is running.</div><div class="ageng" id="agengs"></div></div>' +
+      '<div class="card" id="ageng"><div style="font-weight:600;margin-bottom:6px">Conversation engine</div><div class="small mute" style="margin-bottom:8px">Switching the engine stops the current conversation. The team workspace uses Moundshroud Code.</div><div class="ageng" id="agengs"></div></div>' +
       '<div class="card" id="agst" style="margin-top:10px"><div class="mute small">Checking...</div></div>' +
       '<div class="card" style="margin-top:10px"><div style="font-weight:600;margin-bottom:6px">Model</div>' +
       '<select id="agmodel" style="max-width:100%"></select><div class="small mute" id="agmnote" style="margin-top:6px"></div>' +
@@ -66,6 +68,15 @@
     const selection = collections.bind($('agside'), { forget: forgetGroup });
 
     const post = async (u, body) => { try { return await A.api(u, body || {}); } catch (e) { return { ok: false, error: String(e.message || e) }; } };
+    $('agshowthink').checked = showThinking();
+    const changeThinking = on => { lsPut('oa_showthink', on ? '1' : '0'); A.emit('show-thinking', on); };
+    $('agshowthink').onchange = () => changeThinking($('agshowthink').checked);
+    const offThinking = A.on('show-thinking', on => {
+      $('agshowthink').checked = on;
+      $('hmsgs').querySelectorAll('.think').forEach(details => { details.open = on; });
+      if (H?.running) post('/api/harness/control', { cmd: 'think', value: on });
+      teamView?.setThinking(on);
+    });
     /* a line of the conversation that is the agent talking to you about itself, not the model talking */
     const say = html => { const d = document.createElement('div'); d.className = 'agnote'; d.innerHTML = html; $('hmsgs').appendChild(d); toEnd(); };
 
@@ -324,12 +335,19 @@
     /* ---------- the pages of the main column: the live conversation, an earlier one, a routine running, routines, settings ---------- */
     let seq = 0, starting = false, view = 'live', recId = '', rec = null, rseq = 0, SESS = [], RT = null, rform = null, NS = 0;
     const timers = [];
-    b._cleanup = () => { alive = false; selection.destroy(); timers.forEach(clearInterval); ro && ro.disconnect(); if (shot && shot.url) URL.revokeObjectURL(shot.url); };
+    let teamView;
+    b._cleanup = () => { alive = false; selection.destroy(); timers.forEach(clearInterval); offThinking(); teamView?.destroy(); ro && ro.disconnect(); if (shot && shot.url) URL.revokeObjectURL(shot.url); };
     function show(v, opts) {
       view = v; opts = opts || {};
       const conv = v === 'live' || v === 'rec' || v === 'rlive';
       $('hconv').style.display = conv ? '' : 'none'; $('hcomp').style.display = v === 'live' || v === 'rec' ? '' : 'none';
       $('agset').style.display = v === 'set' ? '' : 'none'; $('agrout').style.display = v === 'routines' ? '' : 'none';
+      $('agteamview').style.display = v === 'team' ? '' : 'none';
+      $('agteam').textContent = v === 'team' ? '← Conversation' : '◈ Team workspace';
+      $('agteam').setAttribute('aria-pressed', String(v === 'team'));
+      if (v === 'team' && !teamView) teamView = A.agentTeam.render($('agteamview'), { dir: get, model: () => chosen()?.name,
+        ctx: () => Number($('agctx').value), guard: () => $('agguard').checked, close: showConversation, think: showThinking, changeThinking });
+      teamView?.show(v === 'team');
       $('hset').classList.toggle('on', v === 'set'); $('agrbtn').classList.toggle('on', v === 'routines');
       if (v === 'routines') { drawRoutines(); post('/api/routines/seen', {}).then(loadRoutines); }
       if (!opts.keep && conv) $('hmsgs').innerHTML = '';
@@ -337,6 +355,8 @@
       head(); drawList();
     }
     $('hset').onclick = () => show(view === 'set' ? 'live' : 'set'); $('hback').onclick = () => show('live');
+    function showConversation() { show('live'); seq = 0; tick(); }
+    $('agteam').onclick = () => { if (view === 'team') showConversation(); else show('team'); };
     $('agrbtn').onclick = () => show('routines');
     const nearEnd = () => { const c = $('hconv'); return c.scrollHeight - c.scrollTop - c.clientHeight < 140; };
     const toEnd = () => { const c = $('hconv'); c.scrollTop = c.scrollHeight; };
@@ -358,6 +378,7 @@
       const el = document.createElement('div'); el.dataset.seq = e.seq;
       if (e.kind === 'user') el.innerHTML = '<div class="aguser">' + esc(e.text) + '</div>' + (e.photo ? '<div class="agshotline">🖼 ' + esc(e.photo) + '</div>' : '');
       else if (e.kind === 'text') el.innerHTML = '<div class="agtext">' + mdx(e.text) + '</div>';
+      else if (e.kind === 'thought') el.innerHTML = thoughtHtml(e.text, showThinking());
       /* a step the agent took: one line to read the gist, click it to open the whole command, file and answer, click again to put it away */
       else if (e.kind === 'tool') {
         el.dataset.tool = e.toolId || ''; el.className = 'agtool';
@@ -416,6 +437,16 @@
     const SPIN = ['✻', '✶', '✳', '✢', '·', '✢', '✳', '✶']; let spinI = 0;
     function liveFoot(s, box) {
       let live = box.querySelector('[data-live]'), sp = box.querySelector('[data-spin]');
+      let thought = box.querySelector('[data-thought]');
+      if (s?.thinkText && showThinking()) {
+        if (!thought) {
+          thought = document.createElement('div');
+          thought.dataset.thought = '1';
+          thought.innerHTML = thoughtHtml('', true);
+        }
+        thought.querySelector('.think div').textContent = s.thinkText;
+        box.appendChild(thought);
+      } else if (thought) thought.remove();
       if (s && s.live) { if (!live) { live = document.createElement('div'); live.dataset.live = '1'; live.className = 'agtext aglive'; } box.appendChild(live); live.innerHTML = mdx(s.live); }
       else if (live) live.remove();
       const working = s && s.running && (s.busy || s.preparing) && !(s.pending && s.pending.length);
@@ -452,6 +483,7 @@
       } else if (view === 'rlive') { const r = RT && RT.running; title = '⏱ ' + (r ? r.name : 'Routine'); info = 'Running by itself. Questions are refused automatically.'; stat = r ? 'Running' : 'Finished'; k = r ? 'busy' : 'off'; }
       else if (view === 'routines') { title = '⏱ Routines'; info = 'Tasks the agent does by itself on a schedule'; }
       else if (view === 'set') { title = '⚙ Agent settings'; }
+      else if (view === 'team') { title = 'Moundshroud Code'; }
       T.disabled = !sessionToRename();
       T.textContent = plain(title) || title; sub.textContent = info; line.textContent = stat; line.dataset.k = k;
       $('hstop').style.display = (view === 'live' && s.running) || (view === 'rlive' && RT && RT.running) ? '' : 'none';
@@ -583,7 +615,7 @@
     const begin = async resume => {
       if (starting) return false; starting = true; head();
       if (!resume) { seq = 0; $('hmsgs').innerHTML = ''; }
-      const r = await post('/api/harness/start', { model: $('agmodel').value || '', ctx: +$('agctx').value || undefined, guard: $('agguard').checked, dir: get(), resume: resume || undefined });
+      const r = await post('/api/harness/start', { model: $('agmodel').value || '', ctx: +$('agctx').value || undefined, guard: $('agguard').checked, dir: get(), resume: resume || undefined, think: showThinking() });
       starting = false; if (!alive) return false;
       if (!r.ok) { A.toast('Could not start the agent: ' + (r.error || 'unknown problem')); head(); return false; }
       if (r.switched) await engineMoved(r.switched);
@@ -613,7 +645,7 @@
         seq = 0; show('live'); await tick();
         if (!(await begin(recId))) return;
       } else if (!H || !H.running) { if (!(await begin(H && H.sessionId ? H.sessionId : ''))) return; }
-      const body = { text: t || 'Use this picture as the reference for this task.' };
+      const body = { text: t || 'Use this picture as the reference for this task.', think: showThinking() };
       if (shot) body.photo = { name: shot.name, mime: shot.mime, data: shot.data };
       const r = await post('/api/harness/send', body);
       if (!r.ok) { A.toast(r.error || 'The message was not sent.'); return; }
@@ -642,6 +674,8 @@
       ['/scan', 'look on every drive for AI models, and list them by what they do'],
       ['/import', 'bring a model file into Ollama · /import qwen'],
       ['/find', 'search the folder by meaning with an embedding model · /find login check'],
+      ['/swarm', 'open the Moundshroud Code team workspace · /swarm run <task>'],
+      ['/pc', 'open the live PC monitor in the team workspace'],
       ['/help', 'this list'],
     ];
     async function cmd(line) {
@@ -650,6 +684,11 @@
       const ctl = (what, value) => post('/api/harness/control', { cmd: what, value });
       const live = () => { const s = H || {}; return !!(s.running || s.sessionId); };
       const folder = () => (H && H.dir) || get() || 'its own workspace';
+      if (['/swarm', '/pc', '/specs'].includes(c)) {
+        show('team');
+        if (!await teamView.command(line)) A.toast('Use /swarm help for team commands.');
+        return;
+      }
 
       if (c === '/help' || c === '?') {
         say('<b>Commands</b><div class="small" style="margin-top:4px">' + CMD_HELP.map(([k, d]) => '<div><b>' + esc(k) + '</b> <span class="mute">' + esc(d) + '</span></div>').join('') + '</div>' +
@@ -691,9 +730,9 @@
         return;
       }
       if (c === '/think' || c === '/thoughts') {
-        if (!arg) { say('Thinking · ' + ((H && H.think) ? 'shown' : 'hidden') + '   —   /think on · /think off'); return; }
-        const r = await ctl('think', on);
-        say(r.ok ? (on ? 'Thinking shown — what it works out comes above its answer.' : 'Thinking hidden — only the answer is shown.') : esc(r.error || 'That did not work.'));
+        if (!arg) { say('Thinking · ' + (showThinking() ? 'shown' : 'hidden') + '   —   /think on · /think off'); return; }
+        changeThinking(on);
+        say(on ? 'Thinking shown when the model provides it.' : 'Thinking collapsed.');
         return;
       }
       if (c === '/reach') {
@@ -876,8 +915,8 @@
     timers.push(setInterval(tick, 700), setInterval(() => { if (view === 'rlive') rtick(); }, 900), setInterval(loadRoutines, 5000), setInterval(loadList, 15000));
     loadList(); loadRoutines();
     if (A.on) A.on('default-model', () => { if (!alive || !b.isConnected) return; fillModels(true); if (view === 'routines') drawRoutines(); });
-    if (wantView === 'routines') { wantView = ''; show('routines'); } else { show('live'); tick().then(toEnd); }
-    b._onShow = () => { check(); if (wantView === 'routines') { wantView = ''; show('routines'); } };      // refresh models & harness whenever the Agent tab is opened
+    if (wantView) { const target = wantView; wantView = ''; show(target); } else { show('live'); tick().then(toEnd); }
+    b._onShow = () => { check(); if (wantView) { const target = wantView; wantView = ''; show(target); } };      // refresh models & harness whenever the Agent tab is opened
   }
 
   /* ---- the tabs of the Chat page: the normal chat, the agent, and the swarm (web/js/swarm.js) ---- */
@@ -898,12 +937,13 @@
   if (bar) bar.onclick = e => { const x = e.target.closest('[data-ct]'); if (x) tab(x.dataset.ct); };
   /* a new chat always lands on the normal chat */
   const newc = document.getElementById('newc'); if (newc) newc.addEventListener('click', () => { if (mode !== 'chat') tab('chat'); });
-  const open = page => { wantView = page === 'routines' ? 'routines' : ''; A.showTab('chat'); tab('agent'); };
+  const open = page => { wantView = ['routines', 'team'].includes(page) ? page : ''; A.showTab('chat'); tab('agent'); };
 
   const integrate = async request => { open(); const pane = PANES.agent.el; return pane && pane._integrate ? pane._integrate(request || {}) : { ok: false, error: 'The Agent could not open.' }; };
   A.agent = { render, tab, open, integrate, mode: () => mode };
   if (A.cmd && A.cmd.reg) A.cmd.reg([
     { title: 'Open the coding agent', sub: 'A free helper that builds and fixes code on this PC', icon: '🤖', group: 'Go to', tags: 'agent coding code program gemma qwen assistant developer build game', run: () => open() },
+    { title: 'Moundshroud Code team workspace', sub: 'Run local and hosted agents together', icon: '◈', group: 'Go to', tags: 'swarm agents mcode orchestrator pc monitor', run: () => open('team') },
     { title: 'Agent routines', sub: 'Tasks the agent does by itself on a schedule, and their results', icon: '⏱', group: 'Go to', tags: 'agent routine schedule automatic daily task cron', run: () => open('routines') },
   ]);
 })();

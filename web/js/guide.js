@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-12-01';
+  const GUIDE_UPDATED = '2026-12-02';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -26,7 +26,11 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-12-02', [
+      '<b>🤖 AI draws in the Sketchpad.</b> Studio › Sketchpad › <b>🤖 AI draws</b> lets a model on this PC draw a picture while you watch. Pick the model, type what to draw, choose a style (cartoon, pencil sketch, marker, flat poster) and a speed, and press <b>Draw it</b>. The model writes the picture as shapes, and each shape is painted on its own layer the moment it arrives: outlines are traced with the real brushes, colours fill in one by one. <b>➕ Add details</b> asks the same model for shading and highlights on top, <b>■ Stop</b> ends it, and Ctrl+Z takes back one shape at a time. A model that starts repeating itself is cut off. Bigger models (9B and up) draw clearer pictures than small ones.'
+    ]],
     ['2026-12-01', [
+      '<b>🖌️ A new Sketchpad.</b> Studio › <b>Sketchpad</b> is now a full painting app: <b>layers</b> (16 blend modes, opacity, <b>clip to layer below</b>, lock transparency, merge, flip, colour adjust), 12 brushes (ink, pencil with paper grain, marker, airbrush, soft paint, watercolour, calligraphy, spray, glow, rainbow, smudge, eraser) with pen pressure, a <b>stabilizer</b> for smooth lines and symmetry, plus fill bucket, gradients, shapes, text, lasso and rectangle <b>selections</b>, move, eyedropper, zoom and a mirrored view. Drawings keep their layers and save themselves every 20 seconds (📂 Open); <b>🖼️ Save PNG to PC</b> puts a picture file in Pictures › Moundshroud Sketches. Press <kbd>?</kbd> in the Sketchpad for every shortcut.',
       '<b>🔮 Kronos forecast in Markets.</b> News › Markets › <b>🔮 Kronos forecast</b> runs Kronos, a model trained on price candles, on this PC with no internet. Pick a symbol and bar size (or your own CSV file), a model (Mini, Small or Base), how many bars to forecast and how many paths to sample. The chart shows every path, the middle 80% of them as a band and their average. <b>Test on the past</b> hides the last bars, forecasts them and compares the error with “the price stays where it is”. It shows what the model writes, not advice to buy or sell.',
     ]],
     ['2026-11-30', [
@@ -677,6 +681,18 @@
 <li><b>🎯 Practice:</b> endless puzzles in five levels (Caesar; Atbash, Base64, hex, Morse; Affine and rail fence; Vigenère; substitution and layered). Hints, explanations of how each was made, and a score and streak.</li>
 </ul>
 <p>The English model was built from thousands of encyclopedia articles stored on this PC. Very short messages (under about 40 letters) are hard to rank, and a cipher with a secret codebook cannot be solved by any tool. For hands-on security practice there is also the <b>Cipher Breaker</b> game in Entertainment, and <b>CyberChef</b> for chaining operations.</p>` },
+    { id: 'quantum', icon: '⚛️', title: 'Quantum (Education)', html: `
+<p><b>🎒 Education &rarr; ⚛️ Quantum</b> is a quantum computing workshop that runs entirely on this PC. Circuits run on <b>Qiskit Aer</b>, IBM's open-source simulator, in Moundshroud's own Python; nothing goes online.</p>
+<ul>
+<li><b>🧪 Composer:</b> pick a gate from the palette and click a spot on a qubit wire (or drag it there). Two-qubit gates: click the control, then the target. The right side updates live: probabilities, one <b>Bloch sphere</b> per qubit (a short arrow means the qubit is entangled) and the amplitudes with their phases. Drag the slider to step through the circuit column by column.</li>
+<li><b>Run on Qiskit Aer</b> gives real shots, with optional noise like a good or an older chip. The results show the measured histogram against the exact ideal probabilities, Qiskit's own drawing, ready-to-run <b>Python</b>, <b>OpenQASM</b>, and the <b>Real chip</b> view: what an IBM-style chip would actually run after compiling. The first run takes a few seconds while Qiskit starts.</li>
+<li><b>Examples</b> include a Bell pair, GHZ, Deutsch-Jozsa, Bernstein-Vazirani, Grover, teleportation, superdense coding, the quantum Fourier transform and a half adder. <b>✎ Text</b> edits the circuit as text (<code>h 0</code>, <code>cx 0 1</code>, <code>rx(pi/2) 2</code>) and accepts OpenQASM. Save circuits under <b>My circuits</b>. Undo is Ctrl+Z; Delete removes the selected gate.</li>
+<li><b>🎓 Course:</b> 8 modules and 24 lessons from qubits to Grover, Shor, teleportation and real hardware. Every lesson has circuits to open in the Composer and a quiz; a 20-question exam (80% to pass) earns a printable certificate.</li>
+<li><b>🎮 Games:</b> Qubit Puzzles (16 levels), Quantum Tic-Tac-Toe, Mystery State and the Quantum Penny Flip. They are listed in Entertainment too.</li>
+<li><b>📖 Gate guide:</b> every gate with its meaning and matrix.</li>
+<li><b>Chat:</b> ask the assistant to run a circuit ("run a 3-qubit GHZ circuit") and it runs it on Qiskit and opens it in the Composer.</li>
+</ul>
+<p>In results, <b>qubit 0 is the rightmost bit</b>: <code>01</code> means q0 = 1. Without Qiskit installed the tab still works with its built-in browser simulator (no noise, no Python view). To install Qiskit, run <code>install-quantum.ps1</code> in the Moundshroud folder.</p>` },
     { id: 'cybercourse', icon: '🎓', title: 'Cyber Course (Tools)', html: `
 <p><b>Tools &rarr; 🎓 Cyber Course</b> is a self-paced cybersecurity course that works fully offline: <b>11 modules, 36 short lessons and 100+ quiz questions</b>. It teaches defence and ethics, not attacking real systems.</p>
 <ul>
@@ -769,7 +785,7 @@
 <p>The <b>🎨 Studio</b> tab is where you make things. Everything runs on this PC and your work is saved in this browser profile.</p>
 <ul>
 <li><b>🎨 Pixel art:</b> a sprite editor with pencil, eraser, fill, line, rectangle, circle, colour picker (or right-click), a shift tool, mirror drawing, seven palettes, undo and redo (Ctrl+Z / Ctrl+Y) and keys B E G L R O I. Add <b>frames</b> for animation, with onion skin and a live preview. Export a <b>PNG</b>, a <b>sprite sheet</b> or an <b>animated GIF</b> at ×1 to ×16. <b>Pixelate a picture</b> turns any photo into pixel art (optionally snapped to the palette). Save pictures to the gallery under the editor.</li>
-<li><b>🖌️ Sketchpad:</b> freehand drawing with pen, marker, spray, eraser and rainbow brushes, 8-way symmetry for mandalas, paper colour, undo, PNG export and saved sketches.</li>
+<li><b>🖌️ Sketchpad:</b> a painting app with layers (blend modes, opacity, clip to layer below, lock transparency, merge, flip, colour adjust), 12 brushes (ink, pencil, marker, airbrush, soft paint, watercolour, calligraphy, spray, glow, rainbow, smudge, eraser) with pen pressure, stabilizer and symmetry, fill bucket, gradients, shapes, text, lasso and rectangle selections, move, eyedropper (or Alt+click), zoom (wheel), pan (Space or middle button) and a mirrored view (<kbd>M</kbd>). Drawings keep their layers in this browser and save themselves every 20 seconds (📂 Open lists them, with the old Sketchpad's sketches too). <b>🖼️ Save PNG to PC</b> writes a file to Pictures › Moundshroud Sketches; ⬇ downloads one; 📁 adds it to an album; 📥 imports a picture as a layer (or drop or paste one). Undo keeps 60 steps. The <b>?</b> button lists every shortcut. <b>🤖 AI draws</b> has a model on this PC paint a picture you describe, live, on a new layer.</li>
 <li><b>🌀 Generative art:</b> spirograph, flow field, mandala, circle packing, waves and Truchet tiles in seven palettes. Each picture comes from a seed number, so you can return to one; save it or download a PNG.</li>
 <li><b>🎹 Music studio:</b> a pattern composer. Click cells to place drums (kick, snare, hats, clap, tom, cowbell) and notes on the Bass and Lead rolls, which are scale degrees so everything fits the key (Major, Minor, Pentatonic, Blues, Dorian). Four patterns A to D; type an order like <i>AABA</i> to make a song. Tempo, swing, five synth voices, <b>🎲 Surprise me</b>, a playable keyboard (A S D F G H J K), <b>⬇ WAV</b> export and <b>➕ Add to My songs</b>, which puts it in the Music tab.</li>
 <li><b>🧑‍🎓 Teach me:</b> topic, 7, 14 or 30 days, level and minutes per day. Each day's lesson is written when you open it, using your offline libraries for facts, with a quiz, flashcards, listen, save as note and ask-a-question buttons. Small models can be uneven, so a clear narrow topic works best.</li>
@@ -1514,6 +1530,7 @@
     ['kitchen', 'Kitchen', 'A weekly meal planner, a pantry, an automatic shopping list and 8,000 old recipes you can search by what you have.'],
     ['garden', 'Garden', 'What to plant now from your frost dates, a plant guide, a bed planner that warns about bad neighbours, and a harvest log.'],
     ['lab', 'Lab', 'The periodic table plus simulators for projectiles, pendulums, orbits and circuits.'],
+    ['quantum', 'Quantum', 'Build quantum circuits and run them on <b>Qiskit Aer</b> on this PC, take an 8-module <b>quantum computing course</b> with a certificate, and play four quantum games.'],
     ['lib', 'Timeline', 'In the Library tab: <b>🏛️ Timeline</b> zooms through world history from 3500 BCE, or from the Big Bang on the deep-time scale.'],
     ['money', 'Money', 'A private budget tracker with charts, monthly budgets, savings goals and CSV import and export.'],
     ['sky', 'Sky', 'The real sky from where you are: sun, moon and planet times, a live star chart you can drag around, the Solar System and nearby stars in 3D, a compass and an offline barometer-based weather forecast.'],

@@ -36,7 +36,7 @@
   }
   function fill(d, m) {
     if (m.role === 'user') { d.innerHTML = '<div class="bd">' + esc(m.content) + '</div>' + toolsHtml('user'); return; }
-    d.innerHTML = (m.thinking ? thinkingHtml(m.thinking, false) : '') + '<div class="bd">' + (m.content ? md(m.content) : waitHtml('Thinking…')) + '</div>' + timeHtml(m) + runsHtml(m) + imgHtml(m) + madeHtml(m) + srcChips(m.sources) +
+    d.innerHTML = (m.thinking ? thinkingHtml(m.thinking, $('showthink').checked) : '') + '<div class="bd">' + (m.content ? md(m.content) : waitHtml('Thinking…')) + '</div>' + timeHtml(m) + runsHtml(m) + imgHtml(m) + madeHtml(m) + srcChips(m.sources) +
       (m.err ? '<div class="errbar"><button class="ib" data-t="redo">↻ Try again</button><span class="small mute">Nothing was lost. Your question is still above.</span></div>' : '') + (m.local ? '' : toolsHtml('assistant'));
     /* ▶ Run on every Python and JavaScript block: it runs in the sealed-off sandbox and the output shows under it */
     if (runOn() && A.interp) d.querySelectorAll('.bd pre[data-lang]').forEach(p => { if (A.interp.LANG(p.dataset.lang)) p.insertAdjacentHTML('afterbegin', '<button class="cp runbtn" title="Run this code in the sealed-off sandbox on this PC">▶ Run</button>'); });
@@ -249,11 +249,19 @@ function readBudget(m) {
     const r = await fetch('/api/chat?surface=main', { method: 'POST', body: JSON.stringify(body), signal });
     if (!r.ok) { let e = ''; try { e = (await r.json()).error || ''; } catch (x) {} throw new Error(e || ('HTTP ' + r.status)); }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    const consume = raw => {
+      const line = raw.trim().replace(/^data:\s*/, '');
+      if (!line || line === '[DONE]') return;
+      let j; try { j = JSON.parse(line); } catch { return; }
+      if (j.error) throw new Error(j.error);
+      onTok(j);
+    };
     for (;;) {
       const { value, done } = await rd.read(); if (done) break;
       buf += dec.decode(value, { stream: true }); let i;
-      while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; let j; try { j = JSON.parse(ln); } catch (e) { continue; } if (j.error) throw new Error(j.error); onTok(j); }
+      while ((i = buf.indexOf('\n')) >= 0) { consume(buf.slice(0, i)); buf = buf.slice(i + 1); }
     }
+    consume(buf + dec.decode());
   }
   async function send(textOverride, opts = {}) {
     if (busy) { if (ctl) ctl.abort(); return; }
@@ -318,9 +326,7 @@ function readBudget(m) {
       setStatus('thinking...', 'busy'); wait('Thinking…');
       const onTok = j => {
         const mm = j.message || {};
-        const thought = typeof mm.thinking === 'string' ? mm.thinking
-          : typeof mm.reasoning === 'string' ? mm.reasoning
-          : typeof mm.reasoning_content === 'string' ? mm.reasoning_content : '';
+        const thought = [mm.thinking, mm.reasoning, mm.reasoning_content].find(value => typeof value === 'string' && value) || '';
         if (thought) am.thinking += thought;
         if (typeof mm.content === 'string') am.content += mm.content;
         if (!tFirst && (mm.content || thought)) tFirst = Date.now();      // how long it thought before the first word
@@ -372,10 +378,11 @@ function readBudget(m) {
       let paintT = 0;
       const paint = () => {
         paintT = 0;
+        const stick = msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140;
         const bd = el.querySelector('.bd'); if (bd) bd.innerHTML = am.content ? md(am.content) : waitHtml('Thinking…');
-        if (am.thinking && !el.querySelector('details.think')) el.insertAdjacentHTML('afterbegin', thinkingHtml('', showTh));
+        if (am.thinking && !el.querySelector('details.think')) el.insertAdjacentHTML('afterbegin', thinkingHtml('', $('showthink').checked));
         const th = el.querySelector('details.think div'); if (th) th.textContent = am.thinking;
-        if (msgsEl.scrollHeight - msgsEl.scrollTop - msgsEl.clientHeight < 140) msgsEl.scrollTop = msgsEl.scrollHeight;
+        if (stick) msgsEl.scrollTop = msgsEl.scrollHeight;
       };
       try { await runStream(); }
       catch (e) {
@@ -402,8 +409,8 @@ function readBudget(m) {
           let more = '';
           try {
             await stream(follow, signal, j => {
-              if (typeof j.message?.content !== 'string') return;
-              more += j.message.content;
+              if (typeof j.message?.thinking === 'string') am.thinking += j.message.thinking;
+              if (typeof j.message?.content === 'string') more += j.message.content;
               am.content = base + more;
               if (!paintT) paintT = setTimeout(paint, 60);
             });
@@ -579,7 +586,7 @@ function readBudget(m) {
       const row = (id, name, text) => { const lab = $(id); return lab && lab.style.display !== 'none' ? '<div><b>' + name + '</b><br>' + text + '</div>' : ''; };
       A.pop(this, '<div class="opthelp"><div class="grp" style="margin-top:0">What these boxes do</div>' +
         '<div><b>Think harder</b><br>The assistant reasons step by step before it answers. Slower, and better on hard questions.</div>' +
-        '<div><b>Show thinking</b><br>Watch the reasoning appear while the assistant works. It folds under the answer afterwards. It also turns thinking on, so replies are slower. A model that cannot think just answers.</div>' +
+        '<div><b>Show thinking</b><br>Watch available reasoning while the assistant works. It stays in a collapsible panel above the answer. This also asks models that support it to think.</div>' +
         row('runcodel', 'Run code', 'Runs Python or JavaScript in the sandbox and shares the text output with the assistant.') +
         row('uwl', 'Use libraries', 'Looks the question up in your offline libraries first and shows where each fact came from.') +
         row('ufl', 'Use my files', 'Searches your own notes and files first. They never leave this PC.') +
@@ -707,7 +714,15 @@ function readBudget(m) {
     chx.classList.toggle('narrow', isNarrow());
   }
   $('think').checked = ls.get('think', '0') === '1'; $('think').onchange = () => ls.set('think', $('think').checked ? '1' : '0');
-  $('showthink').checked = ls.get('showthink', '0') === '1'; $('showthink').onchange = () => ls.set('showthink', $('showthink').checked ? '1' : '0');
+  $('showthink').checked = ls.get('showthink', '0') === '1';
+  $('showthink').onchange = () => {
+    ls.set('showthink', $('showthink').checked ? '1' : '0');
+    A.emit('show-thinking', $('showthink').checked);
+  };
+  A.on('show-thinking', on => {
+    $('showthink').checked = on;
+    msgsEl.querySelectorAll('details.think').forEach(details => { details.open = on; });
+  });
   A.chat.warm = warm;
 
   A.registerTab('chat', 'Chat', () => inEl.focus());

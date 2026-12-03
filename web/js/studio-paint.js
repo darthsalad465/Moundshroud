@@ -1,4 +1,4 @@
-// Studio > Sketchpad and Generative art. Sketchpad: brushes, layers-free drawing with undo, background colour, PNG export, saved sketches.
+// Studio > Generative art (the Sketchpad moved to studio-sketch.js).
 // Generative art: seeded patterns (spirograph, flow field, mandala, circle packing, waves, truchet tiles) with palettes, re-roll, PNG export and saving.
 (() => {
   if (!A.studio) return; const esc2 = A.studio.esc;
@@ -8,38 +8,7 @@
   const saveItem = (key, item) => { const l = list(key); l.unshift(item); try { ls.set(key, JSON.stringify(l.slice(0, 20))); return true; } catch (e) { A.toast('Could not save (storage full?)'); return false; } };
   const mkRoot = body => { const r = document.createElement('div'); r.className = 'scroll pad'; r.style.flex = '1'; body.appendChild(r); return r; };
 
-  /* ---------- Sketchpad ---------- */
-  A.studio.reg('paint', '🖌️ Sketchpad', body => {
-    const root = mkRoot(body); const q = s => root.querySelector(s);
-    root.innerHTML = '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">🖌️ Sketchpad</h2><span class="sp"></span><button class="ib" id="su">↶ Undo</button><button class="ib" id="sr">↷ Redo</button><button class="ib" id="sc">Clear</button><button class="ib" id="ss">💾 Save</button><button class="ib" id="sp">⬇ PNG</button></div>' +
-      '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><div id="sb" style="display:flex;gap:4px;flex-wrap:wrap">' + [['pen', '🖊️ Pen'], ['rough', '✏️ Sketchy'], ['marker', '🖍️ Marker'], ['spray', '💨 Spray'], ['eraser', '🧽 Eraser'], ['rainbow', '🌈 Rainbow']].map(b => '<button class="ib" data-b="' + b[0] + '">' + b[1] + '</button>').join('') + '</div><input type="color" id="scol" value="#e53b44" style="width:40px;height:32px;padding:0;border:0;background:none"><label class="small mute">Size <input type="range" id="ssz" min="1" max="60" value="6" style="width:100px"></label><label class="small mute">Paper <input type="color" id="sbg" value="#fffdf6" style="width:32px;height:26px;padding:0;border:0;background:none"></label><label class="chk small"><input type="checkbox" id="ssym"> Symmetry (8-way)</label></div>' +
-      '<div id="sw" style="border:1px solid var(--line);border-radius:8px;overflow:hidden;line-height:0;touch-action:none"><canvas id="scv" width="960" height="600" style="width:100%;height:auto;max-height:62vh;object-fit:contain;background:#fffdf6"></canvas></div><div id="sg"></div>';
-    const cv = q('#scv'), ctx = cv.getContext('2d'), rc = window.rough ? window.rough.canvas(cv) : null; let brush = 'pen', bg = '#fffdf6', undo = [], redo = [], down = null, hue = 0;
-    const fillBg = () => { ctx.fillStyle = bg; ctx.fillRect(0, 0, cv.width, cv.height); }; fillBg();
-    const snap = () => { undo.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (undo.length > 25) undo.shift(); redo = []; };
-    const pos = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
-    const bt = () => root.querySelectorAll('#sb [data-b]').forEach(b => b.classList.toggle('on', b.dataset.b === brush)); bt();
-    function seg(a, b, sz, col) {
-      const sym = q('#ssym').checked, cx = cv.width / 2, cy = cv.height / 2, copies = sym ? 8 : 1;
-      for (let k = 0; k < copies; k++) for (let m = 0; m < (sym ? 2 : 1); m++) {
-        ctx.save(); if (sym) { ctx.translate(cx, cy); ctx.rotate(k * Math.PI / 4); if (m) ctx.scale(1, -1); ctx.translate(-cx, -cy); }
-        ctx.lineCap = ctx.lineJoin = 'round';
-        if (brush === 'spray') { ctx.fillStyle = col; for (let i = 0; i < sz * 1.2; i++) { const an = Math.random() * 6.283, d = Math.random() * sz * 1.6; ctx.fillRect(b[0] + Math.cos(an) * d, b[1] + Math.sin(an) * d, 1.4, 1.4); } }
-        else if (brush === 'rough' && rc) { rc.line(a[0], a[1], b[0], b[1], { stroke: col, strokeWidth: Math.max(1.2, sz * 0.65), roughness: 1.8, bowing: 1.4 }); }
-        else { ctx.strokeStyle = brush === 'eraser' ? bg : brush === 'rainbow' ? 'hsl(' + (hue = (hue + 3) % 360) + ',85%,55%)' : col; ctx.globalAlpha = brush === 'marker' ? .45 : 1; ctx.lineWidth = brush === 'marker' ? sz * 1.8 : sz; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
-        ctx.restore(); }
-    }
-    cv.onpointerdown = e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); snap(); const p = pos(e); down = p; seg(p, [p[0] + .01, p[1]], +q('#ssz').value, q('#scol').value); };
-    cv.onpointermove = e => { if (!down) return; const p = pos(e); seg(down, p, +q('#ssz').value, q('#scol').value); down = p; }; cv.onpointerup = () => { down = null; };
-    q('#sb').onclick = e => { const b = e.target.closest('[data-b]'); if (b) { brush = b.dataset.b; bt(); } };
-    q('#su').onclick = () => { if (!undo.length) return; redo.push(ctx.getImageData(0, 0, cv.width, cv.height)); ctx.putImageData(undo.pop(), 0, 0); }; q('#sr').onclick = () => { if (!redo.length) return; undo.push(ctx.getImageData(0, 0, cv.width, cv.height)); ctx.putImageData(redo.pop(), 0, 0); };
-    q('#sc').onclick = () => { snap(); fillBg(); }; q('#sbg').oninput = e => { snap(); const old = ctx.getImageData(0, 0, cv.width, cv.height); bg = e.target.value; fillBg(); void old; };
-    q('#sp').onclick = () => dl(cv, 'sketch.png');
-    const open = p => { const i = new Image(); i.onload = () => { snap(); ctx.drawImage(i, 0, 0, cv.width, cv.height); }; i.src = p.p; };
-    q('#ss').insertAdjacentHTML('afterend', '<button class="ib" id="ssa" title="Save this sketch into one of your art albums">📁 Add to album</button>'); q('#ssa').onclick = () => { const t = document.createElement('canvas'); t.width = cv.width; t.height = cv.height; const x = t.getContext('2d'); x.fillStyle = '#fffdf6'; x.fillRect(0, 0, t.width, t.height); x.drawImage(cv, 0, 0); t.toBlob(b => window.ArtAlbums && ArtAlbums.add(b, { name: 'Sketch', source: 'Sketchpad' })); };
-    q('#ss').onclick = async () => { const n = (await A.prompt('Name this sketch', 'Sketch')); if (n === null) return; const t = document.createElement('canvas'); t.width = 240; t.height = 150; t.getContext('2d').drawImage(cv, 0, 0, 240, 150); const big = cv.toDataURL('image/jpeg', .8); if (saveItem('sketches', { n: n || 'Sketch', p: big })) { A.toast('Saved'); gal(q('#sg'), 'sketches', open); } };
-    gal(q('#sg'), 'sketches', open);
-  }, 1);
+  /* The Sketchpad lives in studio-sketch.js (layers, pro brushes, selections, save to disk). */
 
   /* ---------- Generative art ---------- */
   const PALS = { Neon: ['#0b0b1a', '#ff2a6d', '#05d9e8', '#d1f7ff', '#7700a6', '#fdf200'], Sunset: ['#1a0b2e', '#ff5e5b', '#ffb347', '#ffe66d', '#c72c6c', '#5c2a9d'], Ocean: ['#03071e', '#023e8a', '#0096c7', '#48cae4', '#ade8f4', '#caf0f8'], Forest: ['#0b1d0f', '#2d6a4f', '#52b788', '#95d5b2', '#d8f3dc', '#8a5a2b'], Paper: ['#f6f1e7', '#222222', '#c0392b', '#2c6e91', '#e8a33d', '#4f7942'], Mono: ['#0a0a0a', '#ffffff', '#bbbbbb', '#666666', '#dddddd', '#999999'], Candy: ['#fff1f8', '#ff70a6', '#ff9770', '#ffd670', '#70d6ff', '#a78bfa'], Vaporwave: ['#1b0b3a', '#ff71ce', '#01cdfe', '#05ffa1', '#b967ff', '#fffb96'], Autumn: ['#1f1209', '#d9480f', '#f08c00', '#ffd43b', '#9c3d1b', '#6b8e23'], Midnight: ['#050816', '#1b2a6b', '#3d5afe', '#8c9eff', '#c5cae9', '#7c4dff'], Cyberpunk: ['#0d0221', '#ff00a0', '#00f0ff', '#f5d300', '#7a04eb', '#ff5f1f'], Earth: ['#2b2118', '#8b5e3c', '#c8a165', '#e9d8a6', '#6a994e', '#386641'], Ice: ['#06141f', '#0b5d7a', '#2ec4b6', '#9be7ff', '#e0fbfc', '#ffffff'] };

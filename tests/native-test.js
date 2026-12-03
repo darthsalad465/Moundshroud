@@ -405,7 +405,7 @@ module.exports = async ok => {
     && /kind: 'thought'/.test(nativeSrc) && /function setThink/.test(nativeSrc)
     && /b\.kind === 'thought'/.test(cli) && /if \(!UI\.think\) return out;/.test(cli) && /cmd === '\/think'/.test(cli));
   ok('mcode: a model that cannot think out loud is asked again plainly instead of failing',
-    /does not think out loud/.test(nativeSrc) && /Object\.assign\(\{\}, body, \{ think: false \}\)/.test(nativeSrc));
+    /did not accept the thinking option/.test(nativeSrc) && /delete retry\.think;/.test(nativeSrc));
   ok('mcode: every command with a choice opens the arrow list, walked with the same keys',
     /function openMenu/.test(cli) && /state\.menu = \{ title, items/.test(cli) && /key\.name === 'up'\) \{ p\.i = \(p\.i - 1 \+ n\) % n/.test(cli)
     && /openMenu\('thinking'/.test(cli) && /openMenu\('music'/.test(cli) && /openMenu\('themes'/.test(cli) && /openMenu\('animation'/.test(cli)
