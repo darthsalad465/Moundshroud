@@ -215,7 +215,8 @@ const CollabRoomView = (() => {
       sections.append(contributors, activity);
       panel.append(sections);
       const taskPanel = node('section', null, 'cw-card');
-      taskPanel.append(node('h4', 'Open tasks in recent chat'));
+      taskPanel.append(node('h4', 'Open tasks in recent chat'),
+        node('p', count.format(totals.closed) + ' completed this session', 'small mute'));
       const taskList = node('ul', null, 'cw-breakdown');
       for (const task of tasks) {
         const row = node('li');

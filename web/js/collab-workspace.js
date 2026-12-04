@@ -5,7 +5,7 @@
   const starter = { name: 'main.js', text: '// Start coding here.\n' };
   let view, files = [starter], selected = starter.name;
   let role = '', secure = false, initialized = false, starting = false, ending = false, participants = 0, capacity = 0;
-  let dirty = false, invite = '', status = '';
+  let dirty = false, invite = '', inviteRevealed = false, status = '';
   let timer, generation = 0, retryDelay = 0, modelRequest, response = '', responseModel = '', responseFile = '', runOutput = '', recovery = '';
   let localModels = [], chosenModel = '', modelPrompt = '', nameInput = '', startCode = '', relayInput = '';
   let supportsRooms = true, priorRoom = false;
@@ -202,6 +202,7 @@
     show(el('start'), !role && !starting && !priorRoom && !ending);
     show(el('room'), Boolean(role || starting || priorRoom || ending));
     show(el('invite-panel'), Boolean(invite));
+    show(el('invite-reveal'), Boolean(invite && inviteRevealed));
     show(el('restore-panel'), !role && !starting && !priorRoom);
     show(el('local-files-panel'), role !== 'guest');
     show(el('recovery-panel'), Boolean(recovery));
@@ -368,6 +369,7 @@
     participants = capacity = 0;
     retryDelay = 0;
     invite = '';
+    inviteRevealed = false;
     if (sharedThinking) { modelRequest?.abort(); modelRequest = null; }
     sharedThinking = roomDirty = false;
     modelPreview = '';
@@ -621,7 +623,16 @@
     view.classList.add('cw-hub');
     view.innerHTML = `
       <section class="cw-card cw-session">
-        <div class="cw-heading"><h2>Multiplayer workspace</h2><span data-collab="connection"></span></div>
+        <div class="cw-heading">
+          <div><h2>Multiplayer workspace</h2><span data-collab="connection"></span></div>
+          <div data-collab="room" class="cw-room-actions" hidden>
+            <div data-collab="invite-panel" hidden>
+              <button class="ib" data-collab="copy-invite">Copy invitation</button>
+            </div>
+            <button class="ib" data-collab="leave">End connection</button>
+          </div>
+        </div>
+        <label data-collab="invite-reveal" hidden>Invitation code<input data-collab="invite" readonly autocomplete="off"></label>
         <div data-collab="start">
           <label class="cw-display-name">Your display name<input data-collab="display-name" maxlength="40" autocomplete="nickname" placeholder="Name shown in the room"></label>
           <div class="cw-join">
@@ -632,12 +643,6 @@
           <div><label>Invitation code<input data-collab="join-code" type="password" autocomplete="off" placeholder="Paste the host's code"></label>
           <button class="ib" data-collab="join">Join room</button></div>
           </div>
-        </div>
-        <div data-collab="room" hidden>
-          <div data-collab="invite-panel" class="cw-copy" hidden>
-            <label>Invitation code<input data-collab="invite" type="password" autocomplete="off" readonly></label><button class="ib" data-collab="copy-invite">Copy code</button>
-          </div>
-          <button class="ib" data-collab="leave">End connection</button>
         </div>
         <p class="small" role="status" data-collab="status"></p>
       </section>
@@ -782,7 +787,18 @@
     const actions = {
       host: () => start(true), join: () => start(false), add, run, ask, models, export: exportProject, import: importProject,
       'use-draft': () => resolveDraft(true), 'use-shared': () => resolveDraft(false),
-      'copy-invite': () => A.copy(invite),
+      'copy-invite': async () => {
+        try {
+          await navigator.clipboard.writeText(invite);
+          A.toast?.('Invitation copied');
+        } catch {
+          inviteRevealed = true;
+          message('Copy the selected invitation code.');
+          updateControls();
+          el('invite').focus();
+          el('invite').select();
+        }
+      },
       'copy-key': () => A.copy(recovery),
       'copy-response': () => A.copy(response),
       'share-response': () => {

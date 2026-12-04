@@ -15,6 +15,9 @@
 }
 .cw-heading h2, .cw-assistant h3 { margin: 0 0 8px; }
 .cw-heading span { color: var(--acc); font-size: .88rem; }
+.cw-room-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cw-session > [role="status"] { margin: 8px 0 0; }
+.cw-session > [role="status"]:empty { display: none; }
 .cw-card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -106,7 +109,6 @@
 .cw-chat-quote { margin: 5px 0; border-left: 2px solid var(--cw-accent-edge); padding-left: 8px; opacity: .8; overflow-wrap: anywhere; }
 .cw-chat-actions { margin-top: 7px; }
 .cw-chat-actions .ib { font-size: .76rem; padding: 2px 7px; overflow-wrap: anywhere; }
-.cw-conversation-meta { overflow-wrap: anywhere; }
 .cw-composer textarea { display: block; max-height: 160px; resize: vertical; margin-bottom: 8px; }
 .cw-composer-context { display: flex; align-items: center; gap: 9px; padding-bottom: 6px; font-size: .83rem; overflow-wrap: anywhere; }
 .cw-typing { min-height: 1em; margin-bottom: 3px; }

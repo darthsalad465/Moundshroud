@@ -11,15 +11,17 @@ const root = path.resolve(__dirname, '..');
 const ZERO = /^0+$/;
 const ROOT_FILES = new Set([
   '.gitignore', 'README.md', 'LEGAL.md', 'START-HERE.txt', 'SNAPSHOTS.txt', 'VERSION', 'LICENSE', 'server.js', 'Listener.cs',
-  'setup.ps1', 'Setup-Moundshroud.bat', 'make-release.ps1', 'open-moundshroud.ps1', 'ocr.ps1', 'pc-volume.ps1',
+  'setup.ps1', 'setup.sh', 'Setup-Moundshroud.bat', 'make-release.ps1', 'open-moundshroud.ps1', 'open-moundshroud.sh', 'ocr.ps1', 'pc-volume.ps1',
   'snapshot.ps1', 'restore-snapshot.ps1', 'apply-update.ps1', 'update.json', 'publish-update.ps1', 'RELEASE-NOTES.txt',
   'restore-progress.ps1', 'install-art-model.ps1', 'install-music-model.ps1', 'install-video-model.ps1', 'install-gateway.ps1',
-  'install-song-tools.ps1', 'install-godot.ps1', 'install-godot-templates.ps1', 'install-mcode.ps1', 'requirements.txt'
+  'install-song-tools.ps1', 'install-godot.ps1', 'install-godot-templates.ps1', 'install-mcode.ps1', 'install-quantum.ps1', 'requirements.txt'
 ]);
 const SCRIPT_FILES = new Set([
-  'scripts/auto-commit.ps1', 'scripts/finetune.py', 'scripts/forge_convert.py', 'scripts/forge_train.py', 'scripts/ft-setup.ps1',
+  'scripts/auto-commit.ps1', 'scripts/finetune.py', 'scripts/forge_convert.py', 'scripts/forge_train.py', 'scripts/ft-setup.ps1', 'scripts/ft-setup.sh',
+  'scripts/heretic-setup.ps1', 'scripts/heretic-setup.sh', 'scripts/heretic_cli.py', 'scripts/heretic_gguf_vision.py', 'scripts/heretic_prepare.py', 'scripts/heretic_vision.py',
+  'scripts/toolkit-setup.sh', 'scripts/build-sheetmusic.js',
   'scripts/update-readme.js', 'scripts/check-github-safety.js', 'scripts/install-git-safety.ps1', 'scripts/install-micro-repos.ps1',
-  'scripts/install-micro-repos.ps1', 'scripts/opsec-bible-mirror.js', 'scripts/chessbooks-upgrade.js', 'scripts/sync-fianchetto.js'
+  'scripts/opsec-bible-mirror.js', 'scripts/chessbooks-upgrade.js', 'scripts/sync-fianchetto.js'
 ]);
 const SAFE_DATA = new Set(['data/cmudict.dict', 'data/cmudict-LICENSE.txt']);
 const SOURCE_DIRS = ['lib/', 'agent/', 'bin/', 'py/', 'web/', 'tests/', 'desktop/', 'fianchetto/'];   /* fianchetto/: Leif's chess app (Fianchetto mode), shipped with his permission */
