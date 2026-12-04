@@ -141,10 +141,12 @@
       "category": "Utility;Education;Development;",
       "maintainer": "Moundshroud",
       "desktop": {
-        "Name": "Moundshroud",
-        "Comment": "Private Offline AI Assistant, 3D World Globe, 3D Brain & Local Workspace",
-        "StartupWMClass": "Moundshroud",
-        "Categories": "Utility;Education;Development;"
+        "entry": {
+          "Name": "Moundshroud",
+          "Comment": "Private Offline AI Assistant, 3D World Globe, 3D Brain & Local Workspace",
+          "StartupWMClass": "Moundshroud",
+          "Categories": "Utility;Education;Development;"
+        }
       },
       "target": [
         {
@@ -230,5 +232,6 @@
       "title": "Moundshroud ",
       "artifactName": "Moundshroud--mac-.dmg"
     }
-  }
+  },
+  "author": "Moundshroud"
 }

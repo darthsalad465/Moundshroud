@@ -56,6 +56,8 @@ jobs:
 
       - name: Fetch MoundShell tools
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./scripts/install-micro-repos.ps1 -NativeOnly
 
       - name: Build Moundshroud-Setup.exe & Portable.exe

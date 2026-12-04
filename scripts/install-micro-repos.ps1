@@ -12,6 +12,7 @@ $binDir = Join-Path $root 'engines\micro'
 New-Item -ItemType Directory -Force $jsDir, $binDir | Out-Null
 
 $hdr = @{ 'User-Agent' = 'moundshroud-micro-installer' }
+if ($env:GITHUB_TOKEN) { $hdr['Authorization'] = "Bearer $($env:GITHUB_TOKEN)" }
 
 function Get-File($url, $dest, $label) {
   if ((-not $Force) -and (Test-Path $dest) -and ((Get-Item $dest).Length -gt 200)) {
