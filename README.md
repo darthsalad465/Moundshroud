@@ -9,8 +9,8 @@ Moundshroud is a Windows desktop assistant that brings local AI, research tools,
 <!-- BEGIN GENERATED APP REFERENCE -->
 ## Live app reference
 
-- **App version:** 1.4.8.5
-- **In-app Guide last updated:** 2026-11-29
+- **App version:** 2.0.0
+- **In-app Guide last updated:** 2026-12-04
 
 ### Main sections
 
@@ -39,6 +39,7 @@ Moundshroud is a Windows desktop assistant that brings local AI, research tools,
 - Teach me
 - Sky
 - Lab
+- Quantum
 - Studio
 - Cyber
 - Tools
@@ -111,14 +112,6 @@ Everything below is a download. The first list is what makes the app run accepta
 - **[fd](https://github.com/sharkdp/fd)** — Fast file discovery in engines\micro.
 - **[jq](https://jqlang.github.io/jq/)** — JSON querying in engines\micro and the Whole-PC shell.
 - **[sd](https://github.com/chmln/sd)** — Find-and-replace on text in engines\micro.
-
-### Whole-PC MoundShell
-
-Select **Whole PC** in MoundShell and type `tools` to see where `rg`, `fd`, `jq`, `sd`, and the optional `sqlite3` resolve. The Windows desktop installer includes the four search tools. In a source checkout, run `./scripts/install-micro-repos.ps1 -NativeOnly` in PowerShell to fetch them. WSL uses the tools installed in its Linux distribution. Native `sd` edits named files in place. To preview a replacement, pipe text into `sd` without passing a filename.
-
-- Choose **Interactive** or type `interactive` to open a real terminal at the current folder. It supports interactive programs such as `git add -p`. The combined shell opens PowerShell. Select **Close** to return to MoundShell. From a source checkout, install the terminal dependencies with `npm ci --omit=dev --prefix desktop`.
-- Type `pcdiag help` for Windows event logs, SHA-256 hashes, Authenticode signatures, and a folder copy preview. Examples include `pcdiag events System 10` and `pcdiag hash "my file.txt"`.
-- To add SQLite, extract `sqlite3.exe` from the [official SQLite Windows command-line tools](https://www.sqlite.org/download.html) to `engines\micro` in the app folder, or put it on your Windows `PATH`. Try `sqlite3 :memory: "SELECT 1+1;"`, or run `sqlite3` inside the interactive terminal for its prompt.
 
 **Voices and speech**
 
