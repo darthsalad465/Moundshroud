@@ -166,9 +166,6 @@ contextBridge.exposeInMainWorld('moundshroudLibrarySetup', action =>
   require('electron').ipcRenderer.invoke('edition:library-setup', action));
 `);
       replace(path.join(core, 'lib', 'kiwix.js'),
-        "const KEXE = path.join(NOMAD, 'kiwix-tools', 'kiwix-serve.exe')",
-        "const KEXE = process.env.MOUNDSHROUD_KIWIX_EXE || path.join(NOMAD, 'kiwix-tools', 'kiwix-serve.exe')");
-      replace(path.join(core, 'lib', 'kiwix.js'),
         "proc.on('exit', () => { proc = null; });",
         "proc.on('exit', () => { proc = null; }); proc.on('error', () => { proc = null; });");
     }

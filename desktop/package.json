@@ -137,7 +137,7 @@
       "artifactName": "Moundshroud-Portable-${buildVersion}.${ext}"
     },
     "linux": {
-      "icon": "../web/logo-256.png",
+      "icon": "../web/logo-512.png",
       "category": "Utility;Education;Development;",
       "maintainer": "Moundshroud",
       "desktop": {
@@ -174,10 +174,10 @@
           ]
         }
       ],
-      "artifactName": "Moundshroud--."
+      "artifactName": "Moundshroud-${version}-${arch}.${ext}"
     },
     "appImage": {
-      "artifactName": "Moundshroud--.AppImage"
+      "artifactName": "Moundshroud-${version}-${arch}.AppImage"
     },
     "deb": {
       "depends": [
@@ -190,7 +190,7 @@
         "libatspi2.0-0",
         "libsecret-1-0"
       ],
-      "artifactName": "moundshroud__.deb"
+      "artifactName": "moundshroud_${version}_${arch}.deb"
     },
     "rpm": {
       "depends": [
@@ -203,10 +203,10 @@
         "at-spi2-core",
         "libsecret"
       ],
-      "artifactName": "moundshroud--.rpm"
+      "artifactName": "moundshroud-${version}-${arch}.rpm"
     },
     "mac": {
-      "icon": "../web/logo-256.png",
+      "icon": "../web/logo-512.png",
       "category": "public.app-category.productivity",
       "darkModeSupport": true,
       "identity": null,
@@ -226,12 +226,13 @@
           ]
         }
       ],
-      "artifactName": "Moundshroud--mac-."
+      "artifactName": "Moundshroud-${version}-mac-${arch}.${ext}"
     },
     "dmg": {
-      "title": "Moundshroud ",
-      "artifactName": "Moundshroud--mac-.dmg"
+      "title": "Moundshroud ${version}",
+      "artifactName": "Moundshroud-${version}-mac-${arch}.dmg"
     }
   },
-  "author": "Moundshroud"
+  "author": "Moundshroud",
+  "homepage": "https://github.com/darthsalad465/Moundshroud"
 }
