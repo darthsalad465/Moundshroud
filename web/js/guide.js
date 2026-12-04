@@ -27,6 +27,7 @@
   /* newest first */
   const CHANGELOG = [
     ['2026-12-04', [
+      '<b>🤖 AI models in MoundLounge.</b> In Chat › Lounge, @mention a model on your PC (<code>@gemma12b</code>, or <code>@ai</code> for your default) and it answers in the room for everyone; it stays quiet otherwise. Type <b>@</b> or press 🤖 for the list. Live rooms also got fixes: after two pictures, the host\'s updates grew past the relay\'s 420 KB limit and guests stopped seeing new messages; the host now sends each change on its own. Messages typed before the encrypted link was ready are now sent once it is, a guest can no longer post under someone else\'s name, and reactions no longer flip back.',
       '<b>📦 pip install in moundshell.</b> Run <code>pip install flask</code> (or <code>pip install -r requirements.txt</code>) in the Terminal sandbox to add Python packages and their dependencies. The app downloads the wheels once, checks their SHA-256 and keeps them in <code>data\\python-libs</code>. The Code playground, code lessons, the chat\'s Run button and moundshell\'s python3 all use them. Pure-Python packages and packages built for Pyodide 0.26.4 work. <code>pip list</code>, <code>pip show</code>, <code>pip freeze</code> and <code>pip uninstall</code> work too. A Flask <code>app.run()</code> prints the page at / because the sandbox cannot open a port. A "No module named" error now names the pip command to run.',
       '<b>📚 The leak archive moved into The Hidden Wiki.</b> The Incident Ledger (ghostleaks.onion, its archive of leaked code, briefings and data) is no longer listed on the Onion Index, in dark web search or in <code>browser dark</code>. Open it from The Hidden Wiki › Leaks &amp; whistleblowing › The Incident Ledger. Its address still works in the browser and in moundshell.',
     ]],
@@ -608,6 +609,13 @@
 <ul>
 <li>Pick what the prompt is for (picture, photo edit, photo redraw, chat question, coding agent, research, writing, video, music), say what you want, press Optimize. The local AI rewrites it with the rules that tool reads best, shows the tokens before and after, and Use it sends it there.</li>
 <li>Shorter, structured prompts make the small local models faster and more accurate.</li>
+</ul>` },
+    { id: 'lounge', icon: '🎙️', title: 'MoundLounge (Chat)', html: `
+<p><b>Chat › 🎙️ Lounge</b>: group chats, direct messages and temporary invite-code rooms, end-to-end encrypted when you press Go Live.</p>
+<ul>
+<li><b>AI models in the chat:</b> a model answers only when a message @mentions it, for example <code>@gemma12b what do you think?</code>. <code>@ai</code> asks your default model. Type <b>@</b> (or press 🤖) for the list of models on this PC; arrow keys and Tab or Enter pick one.</li>
+<li>The model runs on the PC of the person who wrote the @mention, and its answer (marked <b>AI</b>) goes to everyone in the room. Messages without an @mention never reach a model. ⏹ Stop ends an answer.</li>
+<li>Disappearing messages (⏱️) now leave local group chats too, not only live rooms.</li>
 </ul>` },
     { id: 'olympics', icon: '🏅', title: 'AI Olympics and Debate (Chat)', html: `
 <p><b>Chat › 🏅 Olympics</b>: every model on this PC competes in the events it can do and wins medals.</p>

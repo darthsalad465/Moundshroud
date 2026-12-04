@@ -1525,3 +1525,19 @@
   .lg-discord { grid-template-columns: 56px minmax(0, 1fr); }
   .lg-rail { display: none; }
 }
+
+/* MoundLounge: AI models that answer when @mentioned */
+.lg-msg-bot { background: color-mix(in srgb, var(--acc) 6%, transparent); }
+.lg-bot-tag { padding: 1px 6px; border-radius: 6px; font-size: .64rem; font-weight: 800; letter-spacing: .04em; color: #fff; background: color-mix(in srgb, var(--acc) 75%, #000 0%); }
+.lg-thinking-tag { font-size: .72rem; color: var(--mute); font-style: italic; }
+.lg-stop-btn { margin-left: auto; font-size: .72rem; }
+.lg-avatar-bot { font-size: 1.05rem; }
+.lg-mention { padding: 0 3px; border-radius: 4px; font-weight: 600; color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); }
+.lg-mention-tray {
+  display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto;
+  margin-bottom: 8px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, .75);
+}
+.lg-mention-head { padding: 2px 8px 4px; font-size: .72rem; font-weight: 700; color: var(--mute); }
+.lg-mention-opt { display: flex; align-items: baseline; gap: 10px; text-align: left; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); }
+.lg-mention-opt:hover, .lg-mention-opt.on { background: color-mix(in srgb, var(--acc) 18%, transparent); }
