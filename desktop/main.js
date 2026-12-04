@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const fsp = fs.promises;
 const os = require('os');
-const { app, BrowserWindow, Tray, Menu, shell, nativeImage, nativeTheme, protocol, session, globalShortcut, utilityProcess } = require('electron');
+const { app, BrowserWindow, Tray, Menu, shell, nativeImage, nativeTheme, protocol, session, globalShortcut, utilityProcess, desktopCapturer } = require('electron');
 const firstRun = require('./first-run');
 
 const APP_ORIGIN = 'app://moundshroud';
@@ -580,6 +580,15 @@ app.whenReady().then(async () => {
   if (!START_HIDDEN) createSplash();
   buildTray();
   registerAppProtocol();
+  try {
+    session.defaultSession.setDisplayMediaRequestHandler(async (_req, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
+        if (sources && sources.length) callback({ video: sources[0], audio: 'loopback' });
+        else callback({});
+      } catch (e) { callback({}); }
+    }, { useSystemPicker: true });
+  } catch (e) { }
   try {
     await startBackendWorker();
     await migrateEdgeDataIfNeeded();

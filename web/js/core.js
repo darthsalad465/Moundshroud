@@ -13,14 +13,17 @@ A.esc = esc;
   const dp = (typeof window !== 'undefined' && window.MOUNDSHROUD_DESKTOP && window.MOUNDSHROUD_DESKTOP.platform) || '';
   const nav = (typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent || '')) || '';
   const isWin = dp ? dp === 'win32' : /win/i.test(nav);
-  const isLinux = dp ? dp === 'linux' : (!isWin && /linux|x11/i.test(nav));
+  const isMac = dp ? dp === 'darwin' : (!isWin && /mac|darwin/i.test(nav));
+  const isLinux = dp ? dp === 'linux' : (!isWin && !isMac && /linux|x11/i.test(nav));
   A.platform = {
-    platform: dp || (isWin ? 'win32' : isLinux ? 'linux' : 'darwin'),
-    os: isWin ? 'windows' : isLinux ? 'linux' : 'mac',
-    isWin, isLinux,
+    platform: dp || (isWin ? 'win32' : isMac ? 'darwin' : 'linux'),
+    os: isWin ? 'windows' : isMac ? 'mac' : 'linux',
+    isWin, isLinux, isMac,
     labels: isWin
       ? { os: 'Windows', fileManager: 'File Explorer', shell: 'PowerShell', terminal: 'Windows Terminal', startAtLogin: 'Start with Windows', settings: 'Windows Settings', trash: 'Recycle Bin', dataDir: '%LOCALAPPDATA%\\Moundshroud', exeSuffix: '.exe' }
-      : { os: 'Linux', fileManager: 'Files', shell: 'Bash', terminal: 'Terminal', startAtLogin: 'Start at login', settings: 'System Settings', trash: 'Trash', dataDir: '~/.local/share/moundshroud', exeSuffix: '' }
+      : isMac
+        ? { os: 'macOS', fileManager: 'Finder', shell: 'Zsh', terminal: 'Terminal', startAtLogin: 'Start at login', settings: 'System Settings', trash: 'Trash', dataDir: '~/Library/Application Support/Moundshroud', exeSuffix: '' }
+        : { os: 'Linux', fileManager: 'Files', shell: 'Bash', terminal: 'Terminal', startAtLogin: 'Start at login', settings: 'System Settings', trash: 'Trash', dataDir: '~/.local/share/moundshroud', exeSuffix: '' }
   };
   if (typeof fetch === 'function') {
     fetch('/api/platform').then(r => r.ok ? r.json() : null).then(d => {

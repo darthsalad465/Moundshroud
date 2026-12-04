@@ -212,7 +212,7 @@
     if (!r) return st.view === 'settings' ? globalSettings() : hero();
     /* Settings is a page of its own: the repository header (name, description, Push, Export, Assistant) is left out so
        the settings themselves are on screen the moment they are asked for, even in a short window. */
-    const body = st.view === 'commits' ? commitsView(r) : st.view === 'settings' ? settingsView(r) : codeView(r);
+    const body = st.view === 'commits' ? commitsView(r) : st.view === 'collaborators' ? collaboratorsView(r) : st.view === 'settings' ? settingsView(r) : codeView(r);
     return '<div class="mh-crumb">moundhub.com <span class="sep">/</span> moundshroud <span class="sep">/</span> <b>' + esc(r.slug || r.name) + '</b></div>' +
       (st.view === 'settings' ? '' : repoHead(r)) + tabs(r) + '<div class="mh-tabbody">' + body + '</div>';
   }
@@ -253,8 +253,61 @@
   }
 
   function tabs(r) {
-    return '<div class="mh-tabs">' + [['code', '📁 Code'], ['commits', '🕘 Commits'], ['settings', '⚙ Settings']]
+    const cc = S.collaborators ? S.collaborators(r.id).length : 0;
+    const clabel = cc ? ('👥 Collaborators (' + cc + ')') : '👥 Collaborators';
+    return '<div class="mh-tabs">' + [['code', '📁 Code'], ['commits', '🕘 Commits'], ['collaborators', clabel], ['settings', '⚙ Settings']]
       .map(([k, label]) => '<button class="mh-tab' + (st.view === k ? ' on' : '') + '" data-view="' + k + '">' + label + '</button>').join('') + '</div>';
+  }
+
+  /* ---------- Collaborators ---------- */
+  function collaboratorsView(r) {
+    const list = S.collaborators ? S.collaborators(r.id) : [];
+    const rows = list.length
+      ? list.map(c =>
+        '<div class="mh-last" style="margin-bottom:8px">' +
+        '<span class="mh-ava">' + esc((c.name || c.login || '?').slice(0, 1).toUpperCase()) + '</span>' +
+        '<div style="min-width:0;flex:1"><b>' + esc(c.name || c.login) + '</b>' +
+        (c.login ? ' <span class="mh-pill">@' + esc(c.login) + '</span>' : '') +
+        '<div class="mh-small mh-mute">' +
+        (c.edits ? (c.edits + ' edit' + (c.edits === 1 ? '' : 's') + ' · ') : '') +
+        (c.noreply ? esc(c.noreply) : (c.login ? esc(c.login + '@users.noreply.github.com') : 'No GitHub username set yet')) +
+        '</div></div>' +
+        '<button class="mh-btn mh-quiet" data-rmcollab="' + esc(c.login || c.name) + '">Remove</button>' +
+        '</div>').join('')
+      : '<div class="mh-blank" style="padding:22px"><b>No collaborators recorded yet</b>' +
+        '<div class="mh-small mh-mute" style="margin-top:6px">Save a project from <b>Multi-User Workspace</b>, or add teammates below by their public GitHub username (no tokens needed).</div></div>';
+    return '<div class="mh-settings">' +
+      '<div class="mh-card"><h3>👥 Project collaborators</h3>' +
+      '<p class="mh-small mh-mute" style="line-height:1.6">Everyone listed here with a GitHub username is automatically credited via <code>Co-authored-by:</code> when you push to GitHub — using GitHub\'s privacy-preserving noreply address, with zero tokens required from teammates.</p>' +
+      rows +
+      '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--mh-line,#2a3042)">' +
+      '<b>Add a collaborator</b>' +
+      '<div class="mh-row" style="margin-top:8px;flex-wrap:wrap">' +
+      '<input id="mhcollabname" placeholder="Display name (e.g. Alex)" style="flex:1;min-width:150px">' +
+      '<input id="mhcollabgh" placeholder="Public GitHub username (e.g. octocat)" style="flex:1;min-width:170px">' +
+      '<button class="mh-btn mh-pri" id="mhaddcollab">＋ Add</button>' +
+      '</div><div class="mh-small mh-mute" id="mhcollabmsg" style="margin-top:6px"></div></div></div></div>';
+  }
+  async function addCollaboratorNow(r) {
+    if (!r || !S.addCollaborator) return;
+    const nameEl = root.querySelector('#mhcollabname'), ghEl = root.querySelector('#mhcollabgh'), msgEl = root.querySelector('#mhcollabmsg');
+    const login = String(ghEl ? ghEl.value : '').trim().replace(/^@/, '');
+    let name = String(nameEl ? nameEl.value : '').trim();
+    if (!name && !login) { if (msgEl) msgEl.textContent = 'Enter a display name or GitHub username.'; return; }
+    let noreply = login ? (login + '@users.noreply.github.com') : '';
+    if (login) {
+      if (msgEl) msgEl.textContent = 'Verifying @' + login + ' on GitHub…';
+      try {
+        const res = await ghApi('/api/github/lookup?user=' + encodeURIComponent(login));
+        if (res && res.ok) {
+          if (!name) name = res.name || res.login;
+          if (res.noreply) noreply = res.noreply;
+        }
+      } catch (e) { }
+    }
+    S.addCollaborator(r.id, { name: name || login, login, noreply, edits: 1 });
+    toast('Added collaborator ' + (name || login) + (login ? ' (@' + login + ')' : '') + '.');
+    paint();
   }
 
   /* ---------- Code ---------- */
@@ -380,10 +433,17 @@
     if (!names.length) return toast('There is nothing to push: this repository has no committed files.', 5000);
     let bytes = 0; names.forEach(n => { bytes += String(files[n]).length; });
     const head = S.head(r), c = head ? S.byId(r, head) : null;
+    const collabs = (S.collaborators ? S.collaborators(r.id) : []).filter(x => x && (x.login || x.noreply));
+    const collabNote = collabs.length
+      ? '<div class="mh-small" style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(139,124,255,.1);border:1px solid rgba(139,124,255,.3)">' +
+        '<b>👥 Co-authors credited on GitHub (' + collabs.length + '):</b> ' +
+        collabs.map(x => esc(x.name || x.login) + (x.login ? ' (@' + esc(x.login) + ')' : '')).join(', ') + '</div>'
+      : '';
     const d = dialog('<h3>🐙 Push to GitHub</h3>' +
       '<div class="mh-small mh-mute" style="line-height:1.7">This uploads <b>' + names.length + ' file' + (names.length === 1 ? '' : 's') +
       '</b> (' + fmtBytes(bytes) + ') as one commit to <b>github.com/' + esc(st.gh.login) + '</b>. ' +
       'If a repository with this name is not there yet, it is made with the privacy chosen below.</div>' +
+      collabNote +
       '<label for="mhghname">Repository name</label><input id="mhghname" value="' + esc(r.slug || r.name) + '">' +
       '<label for="mhghmsg">Commit message</label><input id="mhghmsg" value="' + esc(c ? c.msg : 'Push from MoundHub') + '">' +
       '<label for="mhghbranch">Branch</label><input id="mhghbranch" value="' + esc(r.branch || 'main') + '">' +
@@ -409,9 +469,10 @@
   }
   async function doGithubPush(r, opts, errEl) {
     const files = S.treeOf(r);
+    const collaborators = S.collaborators ? S.collaborators(r.id) : [];
     const res = await ghApi('/api/github/push', {
       method: 'POST',
-      body: JSON.stringify({ name: opts.name, description: r.desc || '', private: opts.private, branch: opts.branch, message: opts.message, files })
+      body: JSON.stringify({ name: opts.name, description: r.desc || '', private: opts.private, branch: opts.branch, message: opts.message, files, collaborators })
     });
     if (!res || !res.ok) {
       const msg = (res && res.error) || 'The push failed.';
@@ -421,7 +482,7 @@
     S.setRemote(r.id, 'origin', res.cloneUrl || res.url);
     S.push(r.id);
     S.noteGithub(r.id, { url: res.url, sha: res.sha, branch: res.branch });
-    toast('Pushed ' + String(res.sha).slice(0, 7) + ' to ' + String(res.url).replace(/^https?:\/\//, '') + (res.created ? ' (new repository)' : '') + '.', 9000);
+    toast('Pushed ' + String(res.sha).slice(0, 7) + ' to ' + String(res.url).replace(/^https?:\/\//, '') + (res.created ? ' (new repository)' : '') + (res.coAuthors ? (' · ' + res.coAuthors + ' co-author' + (res.coAuthors === 1 ? '' : 's') + ' credited') : '') + '.', 9000);
     paint();
     return res;
   }
@@ -542,6 +603,8 @@
       if (d.delrepo !== undefined) return deleteRepo(S.get(d.delrepo) || repo());
       if (d.saveremote !== undefined) return saveRemote(repo());
       if (d.delremote !== undefined) { if (!repo()) return; S.removeRemote(repo().id, 'origin'); toast('Remote removed.'); return paint(); }
+      if (d.rmcollab !== undefined) { if (!repo() || !S.removeCollaborator) return; S.removeCollaborator(repo().id, d.rmcollab); toast('Collaborator removed.'); return paint(); }
+      if (t.id === 'mhaddcollab') return addCollaboratorNow(repo());
       if (t.id === 'mhnew' || t.id === 'mhnew2') return newRepoDialog();
       if (t.id === 'mhhowto' || t.id === 'mhhowto2' || t.id === 'mhhowto3') return howtoDialog();
       if (t.id === 'mhsetpw') return changePassword();

@@ -53,7 +53,13 @@ const ROOT = __dirname, DATA = process.env.MOUNDSHROUD_DATA ? path.resolve(proce
 const collaboration = require('./lib/collab');
 const collabClient = collaboration.createWorkspaceClient({
   configured: process.env.MOUNDSHROUD_COLLAB_RELAY || '',
-  provision: signal => require('./lib/collab-tunnel').provision(DATA, signal)
+  provision: signal => require('./lib/collab-tunnel').provision(DATA, signal),
+  provisionDirect: (mode, signal) => require('./lib/collab-tunnel').provisionDirect(mode, signal)
+});
+const loungeClient = collaboration.createWorkspaceClient({
+  configured: process.env.MOUNDSHROUD_COLLAB_RELAY || '',
+  provision: signal => require('./lib/collab-tunnel').provision(DATA, signal),
+  provisionDirect: (mode, signal) => require('./lib/collab-tunnel').provisionDirect(mode, signal)
 });
 const ROOT_DIR_GE = path.join(ROOT, 'engines', 'godot', 'web-editor');          // Godot's official web editor build
 fs.mkdirSync(DATA, { recursive: true });
@@ -76,6 +82,8 @@ let kiwixWarm = false, incoming = null, spawnedOllama = null, lastPing = 0, seen
 function killTree(pid) { platform.killTree(pid); }
 function cleanup() {
   collabClient.clear();
+  loungeClient.clear();
+  try { require('./lib/tailscale').stop(); } catch (e) {}
   if (spawnedOllama && spawnedOllama.pid) { killTree(spawnedOllama.pid); spawnedOllama = null; }
   kiwix.stop(); voice.stop(); try { quantum.stop(); } catch (e) {} docs.close(); try { office.stop(); } catch (e) {}
   try { gateway.stop(); } catch (e) {}
@@ -1061,7 +1069,7 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/offline/status' && req.method === 'GET') return json(res, 200, await offline.status());
     if (url === '/api/offline/app' && req.method === 'POST') {
       const b = await jbody(req, 1e3);
-      if (b.offline) collabClient.clear();
+      if (b.offline) { collabClient.clear(); loungeClient.clear(); }
       return json(res, 200, offline.setAppOffline(!!b.offline));
     }
     if (url === '/api/offline/pc' && req.method === 'POST') { const b = await jbody(req, 1e3); return json(res, 200, await offline.setPcOffline(!!b.offline)); }
@@ -1232,16 +1240,40 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/brain/reveal' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, require('./lib/pc-brain').revealInExplorer(b.path, !!b.open)); }
     if (url === '/api/brain/write' && req.method === 'POST') { const b = await jbody(req, 5e5); return json(res, 200, require('./lib/pc-brain').writeFileNode(b)); }
     /* ---- local coding workspace: one folder at a time, never a recursive drive scan ---- */
+    if (url === '/api/tailscale/status' && req.method === 'GET') return json(res, 200, await require('./lib/tailscale').status(DATA));
+    if (url === '/api/tailscale/connect' && req.method === 'POST') return json(res, 200, await require('./lib/tailscale').connect(DATA));
+    if (url === '/api/tailscale/disconnect' && req.method === 'POST') return json(res, 200, await require('./lib/tailscale').disconnect(DATA));
+    if (url === '/api/tailscale/route' && req.method === 'POST') { const b = await jbody(req, 1e3).catch(() => ({})); return json(res, 200, await require('./lib/tailscale').routeTo(b.ip || '', DATA)); }
+    if (url === '/api/tailscale/install' && req.method === 'POST') return json(res, 200, await require('./lib/tailscale').installBundled());
+    if (url === '/api/lounge/network' && req.method === 'GET') return json(res, 200, require('./lib/collab-tunnel').networkInfo());
+    if (url === '/api/lounge/status' && req.method === 'GET') return json(res, 200, loungeClient.info());
+    if (url === '/api/lounge' && req.method === 'POST') {
+      try {
+        const b = await jbody(req, 650_000);
+        const isDirect = b.mode === 'tailscale' || b.mode === 'lan' || (typeof b.invite === 'string' && b.invite.trim().startsWith('MS2D.'));
+        if (offline.isAppOffline() && !isDirect && b.action !== 'leave' && b.action !== 'sync' && b.action !== 'send') {
+          loungeClient.clear();
+          return json(res, 403, { error: 'App Offline Lockdown is on. Switch to Tailscale / Local Wi-Fi mode to talk offline, or turn off Lockdown.' });
+        }
+        if (b.action === 'host' || b.action === 'join') return json(res, 200, await loungeClient.start(b));
+        if (b.action === 'sync') return json(res, 200, await loungeClient.sync());
+        if (b.action === 'send') return json(res, 200, loungeClient.send(b.message, b.to));
+        if (b.action === 'leave') return json(res, 200, await loungeClient.leave());
+        return json(res, 400, { error: 'Unknown lounge action.' });
+      } catch (error) {
+        return json(res, 400, { error: error.message || 'The lounge action failed.' });
+      }
+    }
     if (url === '/api/collab/status' && req.method === 'GET') return json(res, 200, collabClient.info());
     if (url === '/api/collab' && req.method === 'POST') {
       try {
         const b = await jbody(req, 650_000);
         if (b.action === 'backup') return json(res, 200, collaboration.backup(b.project));
         if (b.action === 'restore') return json(res, 200, { project: collaboration.restore(b.file, b.key) });
-        if (offline.isAppOffline()) {
+        const isDirect = b.mode === 'tailscale' || b.mode === 'lan' || (typeof b.invite === 'string' && b.invite.trim().startsWith('MS2D.'));
+        if (offline.isAppOffline() && !isDirect && b.action !== 'leave' && b.action !== 'sync' && b.action !== 'send') {
           collabClient.clear();
-          if (b.action === 'leave') return json(res, 200, {});
-          return json(res, 403, { error: 'App Offline Lockdown is on. Turn it off to connect.' });
+          return json(res, 403, { error: 'App Offline Lockdown is on. Switch to Tailscale / Local Wi-Fi mode to work offline, or turn off Lockdown.' });
         }
         if (b.action === 'host' || b.action === 'join') return json(res, 200, await collabClient.start(b));
         if (b.action === 'sync') return json(res, 200, await collabClient.sync());
@@ -1315,6 +1347,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     /* ---- GitHub from MoundHub: link an account once, then push a repository for real (lib/github.js) ----
        The page never sees the token: this server keeps it in data/github.json and is the only thing that calls api.github.com. */
     if (url === '/api/github/account') return json(res, 200, github.account());
+    if (url === '/api/github/lookup') return json(res, 200, await github.lookupUser(q.get('user') || ''));
     if (url === '/api/github/link' && req.method === 'POST') { const b = await jbody(req, 1e4).catch(() => ({})); return json(res, 200, await github.link(b.token)); }
     if (url === '/api/github/unlink' && req.method === 'POST') return json(res, 200, github.unlink());
     if (url === '/api/github/push' && req.method === 'POST') { const b = await jbody(req, 32e6).catch(() => ({})); return json(res, 200, await github.push(b)); }
@@ -1604,6 +1637,9 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/agent/launch' && req.method === 'POST') { const b = await jbody(req, 1e4); return agent.list(async (up, models) => json(res, 200, await agent.launch(b.dir, { model: b.model, guard: !!b.guard, ctx: b.ctx, harness: harnessKind }, models))); }
     if (url === '/api/pick-folder' && req.method === 'POST') {
       const ps = "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description='Choose a folder for your assistant to read'; $f.ShowNewFolderButton=$false; if($f.ShowDialog() -eq 'OK'){ [Console]::Out.Write($f.SelectedPath) }";
+      if (platform.isMac()) {
+        return cp.execFile('osascript', ['-e', 'POSIX path of (choose folder with prompt "Choose a folder for your assistant to read")'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim().replace(/\/$/, '') }));
+      }
       if (!platform.isWin()) {
         const zenity = platform.which('zenity'), kdialog = platform.which('kdialog');
         if (zenity) return cp.execFile(zenity, ['--file-selection', '--directory', '--title=Choose a folder for your assistant to read'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
@@ -1847,7 +1883,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/restore/verify' && req.method === 'POST') return json(res, 200, await extra.verifyRestore(await bodyBuf(req, 400e6)));
     /* progress safety: the dated copies kept outside the app folder */
     /* what this copy is, and whether a newer one has been unzipped into releases\ (Moundshroud never goes online to ask) */
-    if (url === '/api/platform') return json(res, 200, { platform: process.platform, os: platform.osName(), arch: platform.arch(), isWin: platform.isWin(), isLinux: platform.isLinux(), labels: platform.labels(), secretBackend: platform.secretBackend() });
+    if (url === '/api/platform') return json(res, 200, { platform: process.platform, os: platform.osName(), arch: platform.arch(), isWin: platform.isWin(), isLinux: platform.isLinux(), isMac: platform.isMac(), labels: platform.labels(), secretBackend: platform.secretBackend() });
     if (url === '/api/about') {
       let ver = '0', built = '';
       try { ver = fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim(); built = fs.statSync(path.join(ROOT, 'VERSION')).mtime.toISOString().slice(0, 10); } catch (e) { }
@@ -2069,6 +2105,9 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/heretic/install' && req.method === 'POST') return json(res, 200, heretic.install());
     if (url === '/api/heretic/pick-gguf' && req.method === 'POST') {
       const ps = "Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Title='Choose a GGUF language model'; $f.Filter='GGUF models (*.gguf)|*.gguf'; if($f.ShowDialog() -eq 'OK'){ [Console]::Out.Write($f.FileName) }";
+      if (platform.isMac()) {
+        return cp.execFile('osascript', ['-e', 'POSIX path of (choose file with prompt "Choose a GGUF language model" of type {"gguf"})'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
+      }
       if (!platform.isWin()) {
         const zenity = platform.which('zenity'), kdialog = platform.which('kdialog');
         if (zenity) return cp.execFile(zenity, ['--file-selection', '--title=Choose a GGUF language model', '--file-filter=GGUF models (*.gguf) | *.gguf'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));

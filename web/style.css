@@ -350,11 +350,13 @@ select option,select optgroup{background:var(--panel2);color:var(--text)}
 
 /* Chat page: three tabs, the normal chat, the agent and the swarm (web/js/agent.js switches them with .mode-agent or .mode-swarm on the page) */
 #chattabs{padding:8px 12px;gap:6px;border-bottom:1px solid var(--line);flex:none}
-#agentpane,#swarmpane,#olympane,#debatepane,#collabpane{display:none;flex:1;min-height:0;flex-direction:column}
+#agentpane,#swarmpane,#olympane,#debatepane,#collabpane,#loungepane{display:none;flex:1;min-height:0;flex-direction:column}
 #p-chat.mode-agent>:not(#chattabs):not(#agentpane),#p-chat.mode-swarm>:not(#chattabs):not(#swarmpane),#p-chat.mode-olympics>:not(#chattabs):not(#olympane),#p-chat.mode-debate>:not(#chattabs):not(#debatepane){display:none!important}
 #p-chat.mode-agent>#agentpane,#p-chat.mode-swarm>#swarmpane,#p-chat.mode-olympics>#olympane,#p-chat.mode-debate>#debatepane{display:flex}
 #p-chat.mode-collab>:not(#chattabs):not(#collabpane){display:none!important}
 #p-chat.mode-collab>#collabpane{display:block;overflow:auto;padding:12px}
+#p-chat.mode-lounge>:not(#chattabs):not(#loungepane){display:none!important}
+#p-chat.mode-lounge>#loungepane{display:flex;overflow:hidden;padding:0}
 /* AI Olympics and Debate (web/js/olympics.js, web/js/debate.js) */
 .olx{flex:1;min-height:0;display:flex;flex-direction:column}
 /* the Bible Expert inside the Spiritual page (web/js/faith.js adds .fa-expert): the page holds still and the conversation scrolls */

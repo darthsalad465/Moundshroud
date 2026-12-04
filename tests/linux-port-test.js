@@ -124,18 +124,37 @@ async function run(test) {
       if (prevBackend === undefined) delete process.env.MOUNDSHROUD_SECRET_BACKEND; else process.env.MOUNDSHROUD_SECRET_BACKEND = prevBackend;
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+    withPlatform('darwin', () => {
+      assert.strictEqual(platform.isWin(), false);
+      assert.strictEqual(platform.isLinux(), false);
+      assert.strictEqual(platform.isMac(), true);
+      assert.strictEqual(platform.exe('llama-server'), 'llama-server');
+      assert.strictEqual(platform.libExt(), '.dylib');
+      assert.strictEqual(platform.openCommand('/tmp')[0], 'open');
+      assert.strictEqual(platform.revealCommand('/tmp/a.txt')[0], 'open');
+      assert.strictEqual(platform.labels().fileManager, 'Finder');
+      assert.strictEqual(platform.labels().shell, 'Zsh');
+      assert.strictEqual(platform.distro().pkg, 'brew');
+      assert.ok(platform.protectedDirs().includes('/System'));
+    });
   });
 
-  test('desktop/package.json: includes both Windows and Linux build targets and node-pty prebuilds', () => {
+  test('desktop/package.json: includes Windows, Linux and macOS build targets and node-pty prebuilds', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'desktop', 'package.json'), 'utf8'));
     assert.ok(pkg.scripts['dist:win']);
     assert.ok(pkg.scripts['dist:linux']);
+    assert.ok(pkg.scripts['dist:mac']);
     assert.ok(pkg.build.win && Array.isArray(pkg.build.win.target));
     assert.ok(pkg.build.linux && Array.isArray(pkg.build.linux.target));
+    assert.ok(pkg.build.mac && Array.isArray(pkg.build.mac.target));
     const linuxTargets = pkg.build.linux.target.map(t => t.target);
     assert.ok(linuxTargets.includes('AppImage'));
     assert.ok(linuxTargets.includes('deb'));
-    assert.ok(pkg.build.files.some(f => f.includes('win32-x64') && f.includes('linux-x64')));
+    assert.ok(linuxTargets.includes('rpm'));
+    const macTargets = pkg.build.mac.target.map(t => t.target);
+    assert.ok(macTargets.includes('dmg'));
+    assert.ok(macTargets.includes('zip'));
+    assert.ok(pkg.build.files.some(f => f.includes('win32-x64') && f.includes('linux-x64') && f.includes('darwin-arm64')));
   });
 
   test('Linux shell scripts exist with valid shebangs and LF line endings', () => {

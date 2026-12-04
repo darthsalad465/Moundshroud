@@ -5,16 +5,19 @@
   const starter = { name: 'main.js', text: '// Start coding here.\n' };
   let view, files = [starter], selected = starter.name;
   let role = '', secure = false, initialized = false, starting = false, ending = false, participants = 0, capacity = 0;
-  let dirty = false, invite = '', inviteRevealed = false, status = '';
+  let dirty = false, invite = '', inviteRevealed = false, status = '', safetyCode = '';
   let timer, generation = 0, retryDelay = 0, modelRequest, response = '', responseModel = '', responseFile = '', runOutput = '', recovery = '';
-  let localModels = [], chosenModel = '', modelPrompt = '', nameInput = '', startCode = '', relayInput = '';
+  let localModels = [], chosenModel = '', modelPrompt = '', nameInput = '', startCode = '', relayInput = '', hostMode = 'internet';
+  let tsStatus = { installed: false, connected: false, selfIp: '' };
   let supportsRooms = true, priorRoom = false;
   let roomUI, roomHost, room = R.empty(), me = '', roomDirty = false, lastProfile = '', lastProfileAt = 0;
   let tab = 'chat', composer = '', kind = 'message', attachment = '', assignee = '', replyTo = null, typingUntil = 0, sharedThinking = false;
   let modelPreview = '';
   let search = '', speakerFilter = 'all', rosterFilter = '', mapFilter = '', mapSelection = '';
-  let displayName = '';
+  let displayName = '', ghLogin = '', ghNoreply = '', hubRepoName = '';
   try { displayName = R.name(localStorage.getItem('moundshroud_room_name')); } catch { }
+  try { ghLogin = String(localStorage.getItem('moundshroud_room_gh') || '').trim(); } catch { }
+  try { ghNoreply = String(localStorage.getItem('moundshroud_room_gh_nr') || '').trim(); } catch { }
   const drafts = new Map();
   const replies = [];
   const handled = new Map();
@@ -85,7 +88,7 @@
 
   function profile() {
     return { type: 'room-profile', name: displayName, model: chosenModel, focus: tab === 'files' ? selected : '',
-      typing: Date.now() < typingUntil, thinking: sharedThinking };
+      ghLogin, ghNoreply, typing: Date.now() < typingUntil, thinking: sharedThinking };
   }
 
   function changeProfile() {
@@ -194,7 +197,40 @@
       text('shared-version', find(selected)?.text || '');
       text('conflict-note', conflict);
     }
+    const tabs = el('file-tabs');
+    if (tabs) {
+      tabs.replaceChildren(...names.map(name => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cw-file-tab' + (name === selected ? ' on' : '');
+        b.dataset.collab = 'open-file';
+        b.dataset.file = name;
+        const ext = (name.split('.').pop() || '').toLowerCase();
+        const dot = document.createElement('span');
+        dot.className = 'cw-file-dot';
+        dot.dataset.ext = ext;
+        b.append(dot, document.createTextNode(name));
+        return b;
+      }));
+    }
+    const meta = el('editor-meta');
+    if (meta) {
+      const val = textFor(selected);
+      const lines = val ? val.split(/\r?\n/).length : 0;
+      const ext = (selected.split('.').pop() || 'txt').toUpperCase();
+      meta.textContent = ext + ' · ' + lines + (lines === 1 ? ' line' : ' lines') + ' · ' + val.length + ' chars';
+    }
     el('run').disabled = !/\.(js|mjs|py)$/i.test(selected) || editor.readOnly;
+  }
+
+  function updatePreviewAvatar() {
+    const av = el('preview-avatar');
+    if (!av) return;
+    const n = String(displayName || '').trim();
+    const init = n ? n.split(/\s+/).slice(0, 2).map(p => Array.from(p)[0] || '').join('').toUpperCase() : '?';
+    av.textContent = init || '?';
+    const hue = n ? Array.from(n).reduce((sum, ch) => (sum * 33 + ch.codePointAt(0)) % 360, 0) : 250;
+    av.style.setProperty('--cw-avatar-hue', hue);
   }
 
   function updateControls() {
@@ -206,6 +242,12 @@
     show(el('restore-panel'), !role && !starting && !priorRoom);
     show(el('local-files-panel'), role !== 'guest');
     show(el('recovery-panel'), Boolean(recovery));
+    const safetyEl = el('safety-code');
+    if (safetyEl) {
+      show(safetyEl, Boolean(safetyCode && secure));
+      safetyEl.textContent = safetyCode ? ('\uD83D\uDEE1\uFE0F Safety: ' + safetyCode) : '';
+    }
+    updatePreviewAvatar();
     el('host').disabled = !supportsRooms;
     el('join').disabled = !supportsRooms;
     el('invite').value = invite;
@@ -214,10 +256,14 @@
     el('leave').disabled = ending;
     text('leave', role === 'host' ? 'End room' : role === 'guest' ? 'Leave room' : starting ? 'Cancel connection' : 'Close previous room');
     text('status', status);
-    text('connection', secure && initialized ? ('Encrypted · ' + participants + (capacity ? ' / ' + capacity : '') +
-      (participants === 1 && !capacity ? ' participant' : ' participants')) :
-      role === 'host' ? 'Opening the room…' : starting ? 'Connecting…' : role === 'guest' ? 'Establishing encryption…' :
-        priorRoom ? 'A room from the previous window is still open' : 'Local draft');
+    const connEl = el('connection');
+    if (connEl) {
+      connEl.dataset.state = (secure && initialized) ? 'live' : (role || starting) ? 'connecting' : 'idle';
+      connEl.textContent = secure && initialized ? ('Encrypted · ' + participants + (capacity ? ' / ' + capacity : '') +
+        (participants === 1 && !capacity ? ' participant' : ' participants')) :
+        role === 'host' ? 'Opening the room…' : starting ? 'Connecting…' : role === 'guest' ? 'Establishing encryption…' :
+          priorRoom ? 'A room from the previous window is still open' : 'Local draft';
+    }
     renderFiles();
     renderRoom();
   }
@@ -439,7 +485,8 @@
     message(asHost && !relayInput.trim() ? 'Starting a temporary relay. The first start may download Cloudflare’s tunnel helper.' : 'Connecting to the relay…');
     updateControls();
     try {
-      const result = await api(asHost ? 'host' : 'join', asHost ? { relay: relayInput.trim() } : { invite: startCode.trim() });
+      const hostArgs = (hostMode === 'tailscale' || hostMode === 'lan') ? { mode: hostMode } : { relay: relayInput.trim() };
+      const result = await api(asHost ? 'host' : 'join', asHost ? hostArgs : { invite: startCode.trim() });
       if (generation !== current) return;
       role = asHost ? 'host' : 'guest';
       me = result.member || (asHost ? 'host' : '');
@@ -454,6 +501,7 @@
       initialized = asHost;
       starting = false;
       invite = result.invite || '';
+      safetyCode = result.safetyCode || '';
       startCode = '';
       el('join-code').value = '';
       message(asHost ? 'Share the room invitation privately.' : 'Authenticating the invitation…');
@@ -596,6 +644,42 @@
     }
   }
 
+  async function saveToMoundHub() {
+    if (!window.RepoStore) throw new Error('MoundHub store is not loaded yet.');
+    const S = window.RepoStore;
+    if (!S.unlocked()) S.unlock(S.DEFAULT_PASSWORD);
+    const defaultName = hubRepoName || (selected ? selected.replace(/\.[^.]+$/, '') + '-workspace' : 'multi-user-workspace');
+    const entered = typeof A.prompt === 'function'
+      ? await A.prompt('Save this project and its contributors to your local MoundHub repository:', { title: 'Save to MoundHub', defaultValue: defaultName, okLabel: 'Save to MoundHub' })
+      : defaultName;
+    if (!entered) return;
+    hubRepoName = String(entered).trim();
+    const currentFiles = files.map(f => ({ name: f.name, text: textFor(f.name) }));
+    const editors = (room.people || [])
+      .filter(p => p && p.name && (p.edits > 0 || p.id === me))
+      .map(p => ({ name: p.name, login: p.ghLogin || (p.id === me ? ghLogin : ''), noreply: p.ghNoreply || (p.id === me ? ghNoreply : ''), edits: p.edits || (p.id === me ? 1 : 0) }));
+    if (!editors.length && (displayName || ghLogin)) {
+      editors.push({ name: displayName || ghLogin, login: ghLogin, noreply: ghNoreply, edits: 1 });
+    }
+    const res = S.saveWorkspace({
+      name: hubRepoName,
+      desc: 'Multi-User Workspace project (' + editors.length + ' contributor' + (editors.length === 1 ? '' : 's') + ')',
+      files: currentFiles,
+      collaborators: editors,
+      message: 'Save from Multi-User Workspace (' + currentFiles.length + ' files)',
+      author: displayName || ghLogin || 'moundshroud'
+    });
+    if (res && res.error) throw new Error(res.error);
+    try {
+      for (const fr of document.querySelectorAll('iframe')) {
+        if (fr.contentWindow && fr.contentWindow.MoundHub && fr.contentWindow.MoundHub.paint) fr.contentWindow.MoundHub.paint();
+      }
+    } catch { }
+    const count = (res.collaborators || []).length;
+    A.toast?.('Saved "' + res.repo.name + '" to MoundHub with ' + count + ' contributor' + (count === 1 ? '' : 's') + '.', 6000);
+    message('Saved to MoundHub repository "' + res.repo.name + '" (' + count + ' contributor' + (count === 1 ? '' : 's') + ' recorded).');
+  }
+
   async function run() {
     if (!A.interp) throw new Error('The code sandbox is unavailable.');
     const file = active();
@@ -624,33 +708,64 @@
     view.innerHTML = `
       <section class="cw-card cw-session">
         <div class="cw-heading">
-          <div><h2>Multiplayer workspace</h2><span data-collab="connection"></span></div>
+          <div class="cw-title-block">
+            <div class="cw-title-row">
+              <span class="cw-logo-badge" aria-hidden="true">&#128101;</span>
+              <h2>Multi-User Workspace</h2>
+              <span class="cw-status-pill" data-collab="connection" data-state="idle"></span>
+              <span class="cw-safety-pill" data-collab="safety-code" hidden title="Compare this safety number with your teammates to verify end-to-end encryption"></span>
+            </div>
+            <div class="cw-crypto-strip">
+              <span class="cw-crypto-tag">&#128737;&#65039; ML-KEM-1024 + X25519</span>
+              <span class="cw-crypto-tag">&#128260; Per-Message Ratchet</span>
+              <span class="cw-crypto-tag">&#127760; Windows &middot; Linux &middot; macOS</span>
+              <span class="cw-crypto-tag">&#129302; Local AI Ready</span>
+            </div>
+          </div>
           <div data-collab="room" class="cw-room-actions" hidden>
             <div data-collab="invite-panel" hidden>
-              <button class="ib" data-collab="copy-invite">Copy invitation</button>
+              <button class="pri cw-btn-glow" data-collab="copy-invite">&#128279; Copy invitation</button>
             </div>
-            <button class="ib" data-collab="leave">End connection</button>
+            <button class="ib cw-btn-danger" data-collab="leave">End connection</button>
           </div>
         </div>
-        <label data-collab="invite-reveal" hidden>Invitation code<input data-collab="invite" readonly autocomplete="off"></label>
-        <div data-collab="start">
-          <label class="cw-display-name">Your display name<input data-collab="display-name" maxlength="40" autocomplete="nickname" placeholder="Name shown in the room"></label>
+        <label class="cw-invite-box" data-collab="invite-reveal" hidden>Invitation code<input data-collab="invite" readonly autocomplete="off"></label>
+        <div class="cw-start-panel" data-collab="start">
+          <div class="cw-identity-bar">
+            <span class="cw-avatar cw-avatar-lg" data-collab="preview-avatar" aria-hidden="true">?</span>
+            <label class="cw-display-name"><span>Your display name</span><input data-collab="display-name" maxlength="40" autocomplete="nickname" placeholder="Enter the name teammates will see…"></label>
+          </div>
           <div class="cw-join">
-          <div><button class="pri" data-collab="host">Host a room</button>
-          <details><summary>Relay settings</summary><label>Public HTTPS relay (optional)
-            <input data-collab="relay" type="url" placeholder="https://relay.example.org"></label>
-            <p class="small mute">Leaving this blank starts a temporary Cloudflare tunnel for this room.</p></details></div>
-          <div><label>Invitation code<input data-collab="join-code" type="password" autocomplete="off" placeholder="Paste the host's code"></label>
-          <button class="ib" data-collab="join">Join room</button></div>
+            <div class="cw-action-card cw-action-host">
+              <div class="cw-action-head"><span class="cw-action-icon" aria-hidden="true">&#128640;</span><div><h4>Host a New Room</h4><p class="small mute">Launch a zero-knowledge encrypted workspace over Internet, Tailscale VPN, or offline Wi-Fi.</p></div></div>
+              <div class="lg-mode-bar" role="group" aria-label="Workspace connection mode">
+                <button type="button" class="lg-mode-btn on" data-collab="set-mode" data-mode="internet">&#127760; Internet</button>
+                <button type="button" class="lg-mode-btn" data-collab="set-mode" data-mode="tailscale">&#128737;&#65039; Tailscale</button>
+                <button type="button" class="lg-mode-btn" data-collab="set-mode" data-mode="lan">&#128225; Offline Wi-Fi</button>
+              </div>
+              <div class="cw-room-actions">
+                <button class="pri cw-btn-glow cw-btn-lg" data-collab="host">&#10024; Host a room</button>
+                <button type="button" class="ib" data-collab="ts-connect">&#128737;&#65039; Connect Tailscale</button>
+              </div>
+              <details class="cw-details"><summary>Custom relay settings</summary><label>Public HTTPS relay (optional)
+                <input data-collab="relay" type="url" placeholder="https://relay.example.org"></label>
+                <p class="small mute">Leaving this blank starts a temporary Cloudflare tunnel for this room.</p></details>
+            </div>
+            <div class="cw-action-card cw-action-join">
+              <div class="cw-action-head"><span class="cw-action-icon cw-action-icon-join" aria-hidden="true">&#128273;</span><div><h4>Join an Existing Room</h4><p class="small mute">Paste an invitation code from a host on Windows, Linux, or macOS.</p></div></div>
+              <div class="cw-feature-row"><span>Post-quantum handshake</span><span>Instant sync</span><span>Encrypted chat</span></div>
+              <label>Invitation code<input data-collab="join-code" type="password" autocomplete="off" placeholder="Paste the host's MS2.… code"></label>
+              <button class="ib cw-btn-lg cw-btn-join" data-collab="join">&#8594; Join room</button>
+            </div>
           </div>
         </div>
-        <p class="small" role="status" data-collab="status"></p>
+        <p class="small cw-status-line" role="status" data-collab="status"></p>
       </section>
       <nav class="cw-navigation" aria-label="Workspace views">
-        <button class="ib" type="button" data-collab="view" data-view="chat">Room chat</button>
-        <button class="ib" type="button" data-collab="view" data-view="files">Files</button>
-        <button class="ib" type="button" data-collab="view" data-view="analytics">Analytics</button>
-        <button class="ib" type="button" data-collab="view" data-view="map">Project map</button>
+        <button class="ib" type="button" data-collab="view" data-view="chat">&#128172; Room chat</button>
+        <button class="ib" type="button" data-collab="view" data-view="files">&#128196; Files &amp; code</button>
+        <button class="ib" type="button" data-collab="view" data-view="analytics">&#128202; Analytics</button>
+        <button class="ib" type="button" data-collab="view" data-view="map">&#128506; Project map</button>
       </nav>
       <div class="cw-room-layout">
       <div class="cw-main">
@@ -709,9 +824,14 @@
             <button class="ib" data-collab="use-draft">Use my draft</button>
             <button class="ib" data-collab="use-shared">Use shared version</button>
           </div>
+          <div class="cw-ide-bar">
+            <div class="cw-file-tabs" data-collab="file-tabs" role="tablist" aria-label="Open project files"></div>
+            <span class="cw-editor-meta" data-collab="editor-meta"></span>
+          </div>
           <textarea data-collab="editor" data-ownkeys spellcheck="false" aria-label="Code editor"></textarea>
           <div class="cw-toolbar">
             <button class="ib" data-collab="run">Run JS or Python locally</button>
+            <button class="pri cw-btn-glow" data-collab="save-hub" title="Save all files and contributors who edited them into your local MoundHub">&#128190; Save to MoundHub</button>
             <button class="ib" data-collab="export">Export encrypted project</button>
           </div>
           <pre role="status" data-collab="output" class="cw-output"></pre>
@@ -760,8 +880,10 @@
         <div class="cw-profile">
           <label>Your model<select data-collab="model"><option>Loading local models…</option></select></label>
           <button class="ib" data-collab="models">Refresh models</button>
-          <details><summary>Room profile</summary><label>Display name<input data-collab="member-name" maxlength="40"></label>
-            <button class="ib" data-collab="room-name-save">Save name</button>
+          <details><summary>Room profile &amp; GitHub credit</summary>
+            <label>Display name<input data-collab="member-name" maxlength="40"></label>
+            <label>GitHub username (public, optional — for Co-authored-by credit, no token needed)<input data-collab="member-gh" maxlength="40" placeholder="e.g. octocat"></label>
+            <button class="ib" data-collab="room-name-save">Save profile</button>
           </details>
         </div>
       </aside>
@@ -772,6 +894,7 @@
     el('filename').value = nameInput;
     el('prompt').value = modelPrompt;
     el('display-name').value = el('member-name').value = displayName;
+    if (el('member-gh')) el('member-gh').value = ghLogin;
     el('compose').value = composer;
     el('chat-kind').value = kind;
     el('chat-search').value = search;
@@ -785,7 +908,25 @@
       if (!el('run').disabled) run().catch(error => message(error.message));
     });
     const actions = {
-      host: () => start(true), join: () => start(false), add, run, ask, models, export: exportProject, import: importProject,
+      host: () => start(true), join: () => start(false), add, run, ask, models, 'save-hub': saveToMoundHub, export: exportProject, import: importProject,
+      'set-mode': control => {
+        hostMode = control.dataset.mode || 'internet';
+        for (const b of view.querySelectorAll('[data-collab="set-mode"]')) b.classList.toggle('on', b.dataset.mode === hostMode);
+      },
+      'ts-connect': async () => {
+        if (!tsStatus.installed) {
+          const r = await fetch('/api/tailscale/install', { method: 'POST' }).then(x => x.json());
+          if (r.error) throw new Error(r.error);
+          A.toast?.(r.status || 'Tailscale setup started', 6000);
+        } else {
+          const r = await fetch('/api/tailscale/connect', { method: 'POST' }).then(x => x.json());
+          if (r.needsLogin && r.authUrl) { window.open(r.authUrl, '_blank', 'noopener'); A.toast?.('Sign in to Tailscale in your browser.', 6000); return; }
+          if (!r.ok) throw new Error(r.error || 'Could not connect to Tailscale.');
+          A.toast?.('Tailscale connected: ' + (r.selfIp || 'online'));
+        }
+        const st = await fetch('/api/tailscale/status').then(x => x.json()).catch(() => null);
+        if (st) { tsStatus = st; const btn = el('ts-connect'); if (btn) btn.textContent = st.connected ? ('🛡️ Tailscale: ' + st.selfIp) : (st.installed ? '🛡️ Connect Tailscale' : '⬇ Install Tailscale'); }
+      },
       'use-draft': () => resolveDraft(true), 'use-shared': () => resolveDraft(false),
       'copy-invite': async () => {
         try {
@@ -829,14 +970,28 @@
         const seq = Number(control.dataset.value);
         queueRoom({ type: 'room-task', seq, done: !room.totals.taskState[seq] });
       },
-      'room-name-save': () => {
+      'room-name-save': async () => {
         const value = R.name(el('member-name').value);
         if (!value) throw new Error('Enter a display name.');
         displayName = value;
         el('display-name').value = el('member-name').value = value;
         try { localStorage.setItem('moundshroud_room_name', value); } catch { }
+        const rawGh = el('member-gh') ? String(el('member-gh').value || '').trim().replace(/^@/, '') : '';
+        if (rawGh !== ghLogin) {
+          ghLogin = rawGh;
+          ghNoreply = rawGh ? (rawGh + '@users.noreply.github.com') : '';
+          if (rawGh) {
+            try {
+              const res = await fetch('/api/github/lookup?user=' + encodeURIComponent(rawGh)).then(r => r.json());
+              if (res && res.ok && res.noreply) { ghLogin = res.login; ghNoreply = res.noreply; }
+            } catch { }
+          }
+          if (el('member-gh')) el('member-gh').value = ghLogin;
+          try { localStorage.setItem('moundshroud_room_gh', ghLogin); localStorage.setItem('moundshroud_room_gh_nr', ghNoreply); } catch { }
+        }
         changeProfile();
         renderRoom();
+        A.toast?.(ghLogin ? ('Profile saved · GitHub credit: @' + ghLogin) : 'Profile saved');
       },
       'map-select': control => { mapSelection = control.dataset.file; renderRoom(); },
       'open-file': control => {
@@ -870,7 +1025,7 @@
         if (field === 'join-code') startCode = value;
         if (field === 'filename') nameInput = value;
         if (field === 'prompt') modelPrompt = value;
-        if (field === 'display-name') { displayName = value; el('member-name').value = value; }
+        if (field === 'display-name') { displayName = value; el('member-name').value = value; updatePreviewAvatar(); }
         if (field === 'chat-search') { search = value; renderRoom(); }
         if (field === 'roster-filter') { rosterFilter = value; renderRoom(); }
         if (field === 'map-filter') { mapFilter = value; renderRoom(); }
@@ -893,6 +1048,20 @@
     };
     updateControls();
     models().catch(error => message(error.message));
+    fetch('/api/github/account').then(r => r.json()).then(acc => {
+      if (acc && acc.linked && acc.login && !ghLogin) {
+        ghLogin = acc.login;
+        ghNoreply = acc.noreply || (acc.login + '@users.noreply.github.com');
+        if (el('member-gh')) el('member-gh').value = ghLogin;
+        changeProfile();
+      }
+    }).catch(() => {});
+    fetch('/api/tailscale/status').then(r => r.json()).then(st => {
+      if (!st) return;
+      tsStatus = st;
+      const btn = el('ts-connect');
+      if (btn) btn.textContent = st.connected ? ('🛡️ Tailscale: ' + st.selfIp) : (st.installed ? '🛡️ Connect Tailscale' : '⬇ Install Tailscale');
+    }).catch(() => {});
     fetch('/api/collab/status').then(res => res.json()).then(data => {
       supportsRooms = data.supported;
       priorRoom = data.active && !role && !starting;

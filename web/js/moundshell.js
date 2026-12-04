@@ -1390,6 +1390,9 @@
         '  git add -A | <path>      stage your changes',
         '  git commit -m "…"        save a commit to MoundHub',
         '  git push                 push the newest commit to MoundHub',
+        '  git push --github [name] push MoundHub repo to GitHub with Co-authored-by credits',
+        '  git collaborators        list collaborators who will be credited on GitHub',
+        '  git collaborator add <name> [github-user] | remove <name>',
         '  git fetch | git pull     sync from MoundHub into this shell',
         '  git log --oneline        the commit history on MoundHub',
         '  git branch | git remote -v | git remote add origin https://moundhub.com/moundshroud/<repo>.git',
@@ -1510,6 +1513,73 @@
       refreshMoundHubFrames();
       const count = Object.keys(made.changes || {}).length;
       return '[' + repo.branch + ' ' + made.short + '] ' + made.msg + '\n ' + count + ' file' + (count === 1 ? '' : 's') + ' changed — saved to MoundHub (' + hubRepoUrl(repo) + ')';
+    }
+
+    if (sub === 'collaborators' || sub === 'collaborator' || sub === 'collab') {
+      const act = (rest[0] || '').toLowerCase();
+      if (sub === 'collaborators' || !act || act === 'list' || act === 'ls') {
+        const list = S.collaborators ? S.collaborators(repo.id) : [];
+        if (!list.length) return 'No collaborators recorded on ' + repo.name + ' yet.\nAdd one: git collaborator add "Alex" octocat';
+        return 'Collaborators on ' + repo.name + ' (credited via Co-authored-by on GitHub push):\n' +
+          list.map(c => '  • ' + c.name + (c.login ? ' (@' + c.login + ')' : '') + (c.edits ? ' — ' + c.edits + ' edit' + (c.edits === 1 ? '' : 's') : '') + (c.noreply ? ' <' + c.noreply + '>' : '')).join('\n');
+      }
+      if (act === 'add') {
+        const nameArg = rest[1] || '';
+        const ghArg = (rest[2] || '').replace(/^@/, '');
+        if (!nameArg && !ghArg) return 'usage: git collaborator add <name> [github-username]';
+        return (async () => {
+          const login = ghArg || (rest.length === 2 && /^[A-Za-z0-9-]+$/.test(nameArg) ? nameArg : '');
+          let noreply = login ? (login + '@users.noreply.github.com') : '';
+          let fullName = nameArg || login;
+          if (login) {
+            try {
+              const res = await fetch('/api/github/lookup?user=' + encodeURIComponent(login)).then(r => r.json());
+              if (res && res.ok) { if (!nameArg) fullName = res.name || res.login; if (res.noreply) noreply = res.noreply; }
+            } catch (e) { }
+          }
+          S.addCollaborator(repo.id, { name: fullName, login, noreply, edits: 1 });
+          refreshMoundHubFrames();
+          return 'Added collaborator ' + fullName + (login ? ' (@' + login + ' · ' + noreply + ')' : '') + ' to ' + repo.name + '.';
+        })();
+      }
+      if (act === 'remove' || act === 'rm' || act === 'del') {
+        const who = rest.slice(1).join(' ').trim();
+        if (!who) return 'usage: git collaborator remove <name-or-github-username>';
+        S.removeCollaborator(repo.id, who);
+        refreshMoundHubFrames();
+        return 'Removed collaborator "' + who + '" from ' + repo.name + '.';
+      }
+      return 'usage: git collaborators | git collaborator add <name> [github-user] | git collaborator remove <name>';
+    }
+
+    if (sub === 'github' || (sub === 'push' && rest.includes('--github'))) {
+      const nonFlags = rest.filter(x => !/^-/.test(x));
+      const ghName = nonFlags[0] || repo.slug || repo.name;
+      const isPublic = rest.includes('--public');
+      return (async () => {
+        const files = S.treeOf(repo);
+        if (!Object.keys(files).length) return 'error: nothing to push — commit files to MoundHub first (`git add -A && git commit -m "…"`).';
+        const c = head ? S.byId(repo, head) : null;
+        const collaborators = S.collaborators ? S.collaborators(repo.id) : [];
+        try {
+          const res = await fetch('/api/github/push', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: ghName, description: repo.desc || '', private: !isPublic,
+              branch: repo.branch || 'main', message: (c && c.msg) || 'Push from MoundShell',
+              files, collaborators
+            })
+          }).then(r => r.json());
+          if (!res || !res.ok) return 'error: ' + ((res && res.error) || 'GitHub push failed.');
+          S.setRemote(repo.id, 'origin', res.cloneUrl || res.url);
+          S.push(repo.id);
+          S.noteGithub(repo.id, { url: res.url, sha: res.sha, branch: res.branch });
+          refreshMoundHubFrames();
+          return 'Pushed ' + String(res.sha).slice(0, 7) + ' to ' + res.url + ' (' + res.branch + ')' +
+            (res.coAuthors ? ('\nCredited ' + res.coAuthors + ' co-author' + (res.coAuthors === 1 ? '' : 's') + ' via Co-authored-by.') : '');
+        } catch (e) { return 'error: ' + (e && e.message || e); }
+      })();
     }
 
     if (sub === 'push') {

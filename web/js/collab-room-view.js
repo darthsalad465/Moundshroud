@@ -117,8 +117,16 @@ const CollabRoomView = (() => {
           when.dateTime = new Date(entry.at).toISOString();
           byline.append(when);
         } else byline.append(node('span', 'Sending…', 'small mute'));
-        if (entry.kind !== 'message') byline.append(node('span', R.kinds[entry.kind], 'cw-topic'));
-        if (entry.assignedName) byline.append(node('span', 'Assigned to ' + entry.assignedName, 'cw-topic'));
+        if (entry.kind !== 'message') {
+          const pill = node('span', R.kinds[entry.kind], 'cw-topic');
+          pill.dataset.kind = entry.kind;
+          byline.append(pill);
+        }
+        if (entry.assignedName) {
+          const asgn = node('span', 'Assigned to ' + entry.assignedName, 'cw-topic');
+          asgn.dataset.kind = 'assign';
+          byline.append(asgn);
+        }
         details.append(byline);
         const parent = history.get(entry.replyTo);
         if (parent) details.append(node('p', 'Reply to ' + parent.name + ' · ' + parent.body.slice(0, 85), 'cw-chat-quote'));
@@ -129,7 +137,11 @@ const CollabRoomView = (() => {
           if (entry.file) actions.append(button(entry.file, 'open-file', entry.file, 'file'));
           if (entry.kind === 'task' && entry.seq) {
             if (connected && (own || me === 'host' || me === entry.assignee)) actions.append(button(done ? 'Reopen task' : 'Mark done', 'finish-task', entry.seq));
-            if (done) actions.append(node('span', 'Done', 'cw-topic'));
+            if (done) {
+              const dp = node('span', '✓ Done', 'cw-topic');
+              dp.dataset.kind = 'done';
+              actions.append(dp);
+            }
           }
           details.append(actions);
         }

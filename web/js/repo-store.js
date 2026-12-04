@@ -84,7 +84,7 @@
     const repo = {
       id: uid(), name, slug, desc: String(opts.desc == null ? '' : opts.desc).trim(),
       createdAt: now, updatedAt: now, branch: 'main',
-      commits: [], branches: { main: null }, remotes: [], pushes: []
+      commits: [], branches: { main: null }, remotes: [], pushes: [], collaborators: []
     };
     d.repos.push(repo);
     save(d);
@@ -282,11 +282,93 @@
     return { files: Object.keys(files).length, bytes, commits: repo.commits.length };
   }
 
+  /* ---- collaborators (people who edited files in a Multi-User Workspace or were added manually) -------------- */
+  function cleanCollab(c) {
+    if (!c || typeof c !== 'object') return null;
+    const login = String(c.login || '').trim().replace(/^@/, '').slice(0, 40);
+    const name = String(c.name || login || '').trim().slice(0, 80);
+    if (!name && !login) return null;
+    const noreply = String(c.noreply || c.email || '').trim().slice(0, 120);
+    const edits = Math.max(0, Number(c.edits) || 0);
+    return { name: name || login, login, noreply, edits, addedAt: Number(c.addedAt) || Date.now() };
+  }
+  function mergeCollabList(existing, incoming) {
+    const map = new Map();
+    const keyOf = x => (x.login ? 'gh:' + x.login.toLowerCase() : 'nm:' + x.name.toLowerCase());
+    for (const raw of [...(existing || []), ...(incoming || [])]) {
+      const c = cleanCollab(raw);
+      if (!c) continue;
+      const k = keyOf(c);
+      const prev = map.get(k);
+      if (prev) {
+        map.set(k, {
+          name: c.name || prev.name,
+          login: c.login || prev.login,
+          noreply: c.noreply || prev.noreply,
+          edits: Math.max(prev.edits, c.edits),
+          addedAt: prev.addedAt || c.addedAt
+        });
+      } else map.set(k, c);
+    }
+    return [...map.values()].sort((a, b) => (b.edits - a.edits) || a.name.localeCompare(b.name));
+  }
+  function collaborators(repoId) {
+    const repo = get(repoId);
+    return repo && Array.isArray(repo.collaborators) ? repo.collaborators.slice() : [];
+  }
+  function setCollaborators(repoId, list) {
+    const d = data(), repo = d.repos.find(r => r.id === repoId);
+    if (!repo) return { error: 'That repository is not here any more.' };
+    repo.collaborators = mergeCollabList(repo.collaborators, list);
+    repo.updatedAt = Date.now();
+    save(d);
+    return repo.collaborators;
+  }
+  function addCollaborator(repoId, entry) {
+    return setCollaborators(repoId, [entry]);
+  }
+  function removeCollaborator(repoId, key) {
+    const d = data(), repo = d.repos.find(r => r.id === repoId);
+    if (!repo) return { error: 'That repository is not here any more.' };
+    const want = String(key || '').trim().replace(/^@/, '').toLowerCase();
+    repo.collaborators = (repo.collaborators || []).filter(c =>
+      String(c.login || '').toLowerCase() !== want && String(c.name || '').toLowerCase() !== want);
+    repo.updatedAt = Date.now();
+    save(d);
+    return repo.collaborators;
+  }
+  /* one-call save from Multi-User Workspace (or any editor) into the person's own MoundHub */
+  function saveWorkspace(opts) {
+    opts = opts || {};
+    const rawName = String(opts.name || '').trim() || 'multi-user-workspace';
+    const wantSlug = SLUG(rawName) || 'workspace';
+    let repo = list().find(r => r.slug === wantSlug || r.name.toLowerCase() === rawName.toLowerCase());
+    if (!repo) repo = create({ name: rawName, desc: String(opts.desc || 'Saved from Multi-User Workspace') });
+    else setCurrent(repo.id);
+    const changes = {};
+    const files = Array.isArray(opts.files) ? opts.files : [];
+    for (const f of files) {
+      if (f && typeof f.name === 'string') changes[f.name] = String(f.text == null ? '' : f.text);
+    }
+    if (Array.isArray(opts.collaborators) && opts.collaborators.length) {
+      setCollaborators(repo.id, opts.collaborators);
+    }
+    const existingTree = treeOf(get(repo.id));
+    for (const rel of Object.keys(existingTree)) {
+      if (!(rel in changes)) changes[rel] = null;
+    }
+    const msg = String(opts.message || 'Save from Multi-User Workspace').trim();
+    const res = commit(repo.id, { msg, changes, author: String(opts.author || 'moundshroud') });
+    if (res && res.error && !/nothing to commit/i.test(res.error)) return res;
+    return { ok: true, repo: get(repo.id), commit: res && res.commit ? res.commit : null, collaborators: collaborators(repo.id) };
+  }
+
   window.RepoStore = {
     DEFAULT_PASSWORD, MAX_COMMIT_BYTES,
     unlocked, unlock, lock, check, setPassword, resetPassword, isDefaultPassword,
     list, get, current, currentId, setCurrent, create, remove, update,
     treeOf, commit, diffAgainst, log, head, byId,
-    remote, setRemote, removeRemote, push, noteGithub, exportBundle, importBundle, stats
+    remote, setRemote, removeRemote, push, noteGithub, exportBundle, importBundle, stats,
+    collaborators, setCollaborators, addCollaborator, removeCollaborator, saveWorkspace
   };
 })();

@@ -1,16 +1,27 @@
 # Moundshroud
 
-**Install on Windows 10 or 11 (x64).** Download the `Moundshroud-Setup` executable from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest), run the setup wizard, then open **Moundshroud** from Start. You can remove it from Windows Settings under **Apps**. The installer includes the desktop window and server. It also brings the app's own copy of Ollama and the small Qwen 3.5 model family, so local AI chat works without installing anything else. The desktop edition omits ARTEX.
+**Cross-platform Private Offline AI Desktop App for Windows, Linux, and macOS (v2.0.0).**
 
-Moundshroud is a Windows desktop assistant that brings local AI, research tools, creative work, and everyday utilities into one app. It runs its interface in Microsoft Edge app mode and uses a small Node.js server on your own PC. With Ollama and a local model installed, AI chat can run on-device. Online services are optional and controlled through the app’s settings.
+- **Windows 10 / 11 (x64):** Download `Moundshroud-Setup-2.0.0.exe` (or zero-install `Moundshroud-Portable-2.0.0.exe`) from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest).
+- **Linux (x64 — Ubuntu, Debian, Fedora, Arch, Mint, openSUSE & more):** Download `.AppImage`, `.deb`, `.rpm`, or `.tar.gz` from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest), or run from source with `./setup.sh && ./open-moundshroud.sh`.
+- **macOS (Apple Silicon `arm64` & Intel `x64`):** Download `Moundshroud-2.0.0-mac-arm64.dmg` or `Moundshroud-2.0.0-mac-x64.dmg` from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest).
 
-> **Launch tip:** If Moundshroud does not open on the first try, wait a few seconds and try launching it **two more times**. If it still will not open, run `Setup-Moundshroud.bat` again and follow the troubleshooting steps below.
+Moundshroud brings local AI, post-quantum encrypted multi-user collaboration, research tools, creative studios, and everyday utilities into one standalone desktop app (`app://moundshroud/`). On first launch it fetches its own copy of Ollama, the small Qwen 3.5 model family, and the offline library reader so local AI chat and offline knowledge work out of the box. Online services are strictly optional and controlled by built-in **App Offline Lockdown** and **PC Total Air-Gap** kill switches.
+
+### What's New in v2.0.0
+- **Windows, Linux & macOS Native Support:** Full feature parity across all three operating systems (OS keyring/DPAPI/Keychain secrets, native PC controls, freedesktop/macOS autostart, native sandboxing, and automated CI builds for `.exe`, `.AppImage`, `.deb`, `.rpm`, `.tar.gz`, and `.dmg`).
+- **Multi-User Workspace (Signal-Grade Post-Quantum Encryption):** Real-time collaborative coding & chat rooms across Windows, Linux, and macOS protected by hybrid **ML-KEM-1024 + X25519** key exchange, **per-message HMAC-SHA256 symmetric ratcheting** (forward secrecy), and 20-digit Safety Numbers.
+- **MoundLounge (Encrypted Discord-Style Social, Voice & Screen Share):** Separate 4-column social hangout under **Chat → Lounge** with Direct Messages, Saved Group Chats, Temporary Invite-Code Rooms (burning from RAM on exit), peer-to-peer WebRTC voice & screen sharing, emoji reactions, live polls, encrypted image drops, Verified Friends (zero central server), and hideable/rotatable/stealth cryptographic IDs.
+- **Built-In Tailscale & 100% Offline Wi-Fi Mesh:** Connect via Tailscale VPN (including bundled userspace `tailscaled`) or direct local Wi-Fi/LAN (`MS2D.` invites) in both **Multi-User Workspace** and **MoundLounge** — with automatic Tailscale peer routing when clicking chats in Tailscale mode.
+- **MoundHub Collaborators & Ultra-Secure GitHub Push:** Save any Multi-User Workspace project locally to **MoundHub** with automatic contributor tracking, OS-encrypted GitHub token storage, MoundShell `git collaborators` / `git push --github` commands, and automatic privacy-preserving `Co-authored-by:` noreply attribution.
+
+> **Launch tip (Windows):** If Moundshroud does not open on the first try, wait a few seconds and try launching it **two more times**. If it still will not open, run `Setup-Moundshroud.bat` again and follow the troubleshooting steps below.
 
 <!-- BEGIN GENERATED APP REFERENCE -->
 ## Live app reference
 
-- **App version:** 1.4.8.5
-- **In-app Guide last updated:** 2026-11-29
+- **App version:** 2.0.0
+- **In-app Guide last updated:** 2026-12-04
 
 ### Main sections
 
@@ -39,6 +50,7 @@ Moundshroud is a Windows desktop assistant that brings local AI, research tools,
 - Teach me
 - Sky
 - Lab
+- Quantum
 - Studio
 - Cyber
 - Tools
@@ -111,14 +123,6 @@ Everything below is a download. The first list is what makes the app run accepta
 - **[fd](https://github.com/sharkdp/fd)** — Fast file discovery in engines\micro.
 - **[jq](https://jqlang.github.io/jq/)** — JSON querying in engines\micro and the Whole-PC shell.
 - **[sd](https://github.com/chmln/sd)** — Find-and-replace on text in engines\micro.
-
-### Whole-PC MoundShell
-
-Select **Whole PC** in MoundShell and type `tools` to see where `rg`, `fd`, `jq`, `sd`, and the optional `sqlite3` resolve. The Windows desktop installer includes the four search tools. In a source checkout, run `./scripts/install-micro-repos.ps1 -NativeOnly` in PowerShell to fetch them. WSL uses the tools installed in its Linux distribution. Native `sd` edits named files in place. To preview a replacement, pipe text into `sd` without passing a filename.
-
-- Choose **Interactive** or type `interactive` to open a real terminal at the current folder. It supports interactive programs such as `git add -p`. The combined shell opens PowerShell. Select **Close** to return to MoundShell. From a source checkout, install the terminal dependencies with `npm ci --omit=dev --prefix desktop`.
-- Type `pcdiag help` for Windows event logs, SHA-256 hashes, Authenticode signatures, and a folder copy preview. Examples include `pcdiag events System 10` and `pcdiag hash "my file.txt"`.
-- To add SQLite, extract `sqlite3.exe` from the [official SQLite Windows command-line tools](https://www.sqlite.org/download.html) to `engines\micro` in the app folder, or put it on your Windows `PATH`. Try `sqlite3 :memory: "SELECT 1+1;"`, or run `sqlite3` inside the interactive terminal for its prompt.
 
 **Voices and speech**
 

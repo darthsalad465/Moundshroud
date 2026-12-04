@@ -8,6 +8,8 @@ const CollabRoom = (() => {
   const label = (value, max) => clean(value, max).replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
   const name = value => label(value, 40);
   const model = value => label(value, 96);
+  const ghLogin = value => { const s = String(value || '').trim().replace(/^@/, ''); return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(s) ? s : ''; };
+  const ghNoreply = value => { const s = String(value || '').trim(); return /^[0-9]*\+?[A-Za-z0-9-]+@users\.noreply\.github\.com$/i.test(s) ? s : ''; };
   const uuid = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
   const identity = id => id === 'host' || (typeof id === 'string' && /^[A-Za-z0-9_-]{43}$/.test(id));
   const metric = () => ({ human: 0, models: 0, edits: 0, conflicts: 0 });
@@ -19,7 +21,7 @@ const CollabRoom = (() => {
     const people = new Map();
     const seen = new Set();
     let sequence = 0, messageBytes = 0;
-    const newPerson = id => ({ id, name: id === 'host' ? 'Host' : '', model: '', focus: '', online: true,
+    const newPerson = id => ({ id, name: id === 'host' ? 'Host' : '', model: '', focus: '', ghLogin: '', ghNoreply: '', online: true,
       typing: 0, thinking: false, joined: clock(), ...metric() });
 
     function members(ids) {
@@ -42,6 +44,8 @@ const CollabRoom = (() => {
       if (!person?.online) return false;
       const next = {
         name: name(proposal.name) || person.name, model: model(proposal.model), focus: label(proposal.focus, 120),
+        ghLogin: proposal.ghLogin !== undefined ? ghLogin(proposal.ghLogin) : (person.ghLogin || ''),
+        ghNoreply: proposal.ghNoreply !== undefined ? ghNoreply(proposal.ghNoreply) : (person.ghNoreply || ''),
         typing: proposal.typing === true ? clock() + 3600 : 0, thinking: proposal.thinking === true
       };
       if (Object.keys(next).every(key => next[key] === person[key])) return false;

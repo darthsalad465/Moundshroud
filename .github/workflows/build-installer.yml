@@ -1,4 +1,4 @@
-name: Build Desktop Installers (Windows & Linux)
+name: Build Desktop Installers (Windows, Linux & macOS)
 
 on:
   push:
@@ -137,7 +137,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.APP_VERSION) }}
-          name: Moundshroud ${{ env.APP_VERSION }} (Windows & Linux Desktop App)
+          name: Moundshroud ${{ env.APP_VERSION }} (Windows, Linux & macOS Desktop App)
           generate_release_notes: true
           body: |
             ## Moundshroud ${{ env.APP_VERSION }} — Windows Desktop App
@@ -198,6 +198,14 @@ jobs:
         working-directory: desktop
         run: npm ci --no-audit --no-fund
 
+      - name: Bundle static Tailscale into runtime/tailscale
+        run: |
+          mkdir -p runtime/tailscale /tmp/ts-dl
+          curl -fsSL "https://pkgs.tailscale.com/stable/tailscale_1.82.5_amd64.tgz" -o /tmp/ts-dl/ts.tgz
+          tar -xzf /tmp/ts-dl/ts.tgz -C /tmp/ts-dl
+          find /tmp/ts-dl -maxdepth 2 -type f \( -name 'tailscale' -o -name 'tailscaled' \) -exec cp {} runtime/tailscale/ \;
+          chmod +x runtime/tailscale/tailscale* || true
+
       - name: Build Linux AppImage, deb, rpm & tar.gz
         working-directory: desktop
         run: npm run dist:linux -- --publish never
@@ -225,10 +233,80 @@ jobs:
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.APP_VERSION) }}
-          name: Moundshroud ${{ env.APP_VERSION }} (Windows & Linux Desktop App)
+          name: Moundshroud ${{ env.APP_VERSION }} (Windows, Linux & macOS Desktop App)
           files: |
             desktop/dist/Moundshroud-*.AppImage
             desktop/dist/moundshroud_*.deb
             desktop/dist/moundshroud-*.rpm
             desktop/dist/Moundshroud-*.tar.gz
             desktop/dist/SHA256SUMS-linux.txt
+
+  build-macos-installer:
+    name: Build macOS Packages (DMG & ZIP, Apple Silicon + Intel)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Security, Collab & Cross-Platform Gate
+        run: |
+          for suite in security offline globe chat-ux collab linux-port; do
+            node "tests/${suite}-test.js"
+          done
+
+      - name: Sync version from VERSION file
+        run: |
+          VER="$(tr -d '[:space:]' < VERSION)"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then
+            echo "Tag must match VERSION ($VER)" >&2
+            exit 1
+          fi
+          node -e "
+            const fs = require('fs');
+            const ver = process.argv[1];
+            const pkg = JSON.parse(fs.readFileSync('desktop/package.json', 'utf8'));
+            pkg.version = ver.split('.').slice(0, 3).join('.');
+            pkg.build.buildVersion = ver;
+            fs.writeFileSync('desktop/package.json', JSON.stringify(pkg, null, 2) + '\n');
+          " "$VER"
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
+
+      - name: Install desktop packager dependencies
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Build macOS DMG & ZIP (arm64 + x64)
+        working-directory: desktop
+        run: npm run dist:mac -- --publish never
+
+      - name: Generate macOS SHA-256 checksums
+        run: |
+          (cd desktop/dist && shasum -a 256 Moundshroud-*-mac-*.dmg Moundshroud-*-mac-*.zip > SHA256SUMS-macos.txt)
+          cat desktop/dist/SHA256SUMS-macos.txt
+
+      - name: Upload macOS installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moundshroud-macOS-${{ env.APP_VERSION }}
+          path: |
+            desktop/dist/Moundshroud-*-mac-*.dmg
+            desktop/dist/Moundshroud-*-mac-*.zip
+            desktop/dist/SHA256SUMS-macos.txt
+
+      - name: Attach macOS packages to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.APP_VERSION) }}
+          name: Moundshroud ${{ env.APP_VERSION }} (Windows, Linux & macOS Desktop App)
+          files: |
+            desktop/dist/Moundshroud-*-mac-*.dmg
+            desktop/dist/Moundshroud-*-mac-*.zip
+            desktop/dist/SHA256SUMS-macos.txt
