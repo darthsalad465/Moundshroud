@@ -26,6 +26,19 @@ console.log('chess rules');
   eq('white to move at the start', p.side, 1);
 }
 
+/* model responses must resolve to a single legal move */
+{
+  const agents = require('../web/js/chess-agents');
+  const p = P(C.START);
+  eq('chess agent accepts a legal move', agents.parse(p, 'e2e4'), p.fromUci('e2e4'));
+  eq('chess agent rejects moves by the wrong side', agents.parse(p, 'e7e5'), null);
+  eq('chess agent rejects ambiguous replies', agents.parse(p, 'e2e4 or d2d4'), null);
+  const promotion = P('8/P7/8/8/8/8/7p/4K2k w - - 0 1');
+  eq('chess agent preserves an underpromotion', agents.parse(promotion, '{"move":"a7a8n"}'), promotion.fromUci('a7a8n'));
+  eq('chess agent rejects a missing promotion piece', agents.parse(promotion, 'a7a8'), null);
+  ok('chess agent gets the position and legal UCI moves', agents.messages(p)[1].content.includes(p.fen()) && agents.messages(p)[1].content.includes('e2e4'));
+}
+
 /* perft: the standard way to prove a move generator is actually right */
 {
   const p = P(C.START);
@@ -562,6 +575,7 @@ try {
     try { await require('./patch-test.js')(ok); } catch (e) { ok('the patch engine test loads', false, e.message); }
     try { await require('./learn-test.js')(ok); } catch (e) { ok('the Learn test loads', false, e.message); }
     try { await require('./lessons-test.js')(ok); } catch (e) { ok('the coding lessons test loads', false, e.message); }
+    try { await require('./collab-test.js')(ok); } catch (e) { ok('the collaboration test loads', false, e.message); }
     try { await require('./librarian-test.js')(ok); } catch (e) { ok('the Librarian test loads', false, e.message); }
     try { await require('./sheetmusic-test.js')(ok); } catch (e) { ok('the sheet music test loads', false, e.message); }
     try { await require('./kronos-test.js')(ok); } catch (e) { ok('the Kronos test loads', false, e.message); }
@@ -591,6 +605,7 @@ try {
     try { await require('./model-order-test.js')(ok); } catch (e) { ok('the model order test loads', false, e.message); }
     try { await require('./lmstudio-sync-test.js')(ok); } catch (e) { ok('the LM Studio sync test loads', false, e.message); }
     try { await require('./heretic-test.js')(ok); } catch (e) { ok('the Heretic Studio test loads', false, e.message); }
+    try { await require('./pylibs-test.js')(ok); } catch (e) { ok('the pip install test loads', false, e.message); }
     try { await require('./toolkit-test.js')(ok); } catch (e) { ok('the Local AI & Media Toolkit test loads', false, e.message); }
     try { await require('./brain-test.js')(ok); } catch (e) { ok('the 3D Brain performance test loads', false, e.message); }
     try { await require('./chat-ux-test.js')(ok); } catch (e) { ok('the Chat UX & zero-OS-popup test loads', false, e.message); }
@@ -625,6 +640,7 @@ try {
     try { await require('./github-safety-test.js')(ok); } catch (e) { ok('the GitHub safety test loads', false, e.message); }
     try { await require('./security-test.js')(ok); } catch (e) { ok('the defensive release checks load', false, e.message); }
     try { await require('./offline-test.js')(ok); } catch (e) { ok('the offline mode checks load', false, e.message); }
+    try { await require('./linux-port-test.js')(ok); } catch (e) { ok('the cross-platform Linux/Windows port tests load', false, e.message); }
     const switchyard = require('node:child_process').spawnSync(process.execPath,
       ['--test', path.join(__dirname, 'switchyard-test.js')], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
     ok('switchyard: standalone board rules pass', switchyard.status === 0,

@@ -48,7 +48,13 @@ const heretic = require('./lib/heretic');
 const toolkit = require('./lib/toolkit');
 const microtools = require('./lib/microtools');
 const pcshell = require('./lib/pcshell');
+const platform = require('./lib/platform');
 const ROOT = __dirname, DATA = process.env.MOUNDSHROUD_DATA ? path.resolve(process.env.MOUNDSHROUD_DATA) : path.join(ROOT, 'data'), WEB = path.join(ROOT, 'web'), CHEF = path.join(ROOT, 'nomad', 'cyberchef');
+const collaboration = require('./lib/collab');
+const collabClient = collaboration.createWorkspaceClient({
+  configured: process.env.MOUNDSHROUD_COLLAB_RELAY || '',
+  provision: signal => require('./lib/collab-tunnel').provision(DATA, signal)
+});
 const ROOT_DIR_GE = path.join(ROOT, 'engines', 'godot', 'web-editor');          // Godot's official web editor build
 fs.mkdirSync(DATA, { recursive: true });
 const PORT = +process.env.MOUNDSHROUD_PORT || +process.env.ATLAS_PORT || 47231, OLLAMA = { host: '127.0.0.1', port: 11434 };
@@ -67,8 +73,9 @@ const code = require('./lib/codestamp').create(__dirname);
 const outdated = every => { try { return code.changed(every) && !media.busy.image && !media.busy.video && !media.busy.music && !harness.state(1e12).busy; } catch (e) { return false; } };
 let kiwixWarm = false, incoming = null, spawnedOllama = null, lastPing = 0, seen = false, closingAt = 0, down = false;
 
-function killTree(pid) { try { cp.spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch (e) {} }
+function killTree(pid) { platform.killTree(pid); }
 function cleanup() {
+  collabClient.clear();
   if (spawnedOllama && spawnedOllama.pid) { killTree(spawnedOllama.pid); spawnedOllama = null; }
   kiwix.stop(); voice.stop(); try { quantum.stop(); } catch (e) {} docs.close(); try { office.stop(); } catch (e) {}
   try { gateway.stop(); } catch (e) {}
@@ -114,7 +121,7 @@ problems.note('start', 'Moundshroud started (pid ' + process.pid + ')');
 
 /* a crash or a force-stop can leave model processes behind that hold the graphics memory and stop the next model from loading.
    At start-up, if the AI engine itself is not running but its model runners are, they are orphans: clear them. */
-setTimeout(() => { const probe = http.get({ ...OLLAMA, path: '/api/version', timeout: 1200 }, r => r.resume()); probe.on('error', () => { try { cp.spawnSync('taskkill', ['/IM', 'llama-server.exe', '/F'], { stdio: 'ignore', windowsHide: true }); } catch (e) {} }); probe.on('timeout', () => probe.destroy()); }, 400);
+setTimeout(() => { const probe = http.get({ ...OLLAMA, path: '/api/version', timeout: 1200 }, r => r.resume()); probe.on('error', () => { try { platform.killByName('llama-server'); } catch (e) {} }); probe.on('timeout', () => probe.destroy()); }, 400);
 
 /* ---------------- Ollama ---------------- */
 function ollamaUp(cb) {
@@ -252,6 +259,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const CHESSBOOKS = path.join(__dirname, 'nomad', 'chessbooks');
 const myLibraryStore = require('./lib/mylibrary');                                                                  /* libraries imported by the user, by their page source */
 const myLibrary = (() => { let store = null; return () => (store || (store = myLibraryStore.create(DATA))); })();
+const pylibs = require('./lib/pylibs').create({ dataDir: DATA, webDir: WEB, isOffline: () => offline.isAppOffline() });   /* pip install in the moundshell: wheels for the Python sandboxes, kept in data\python-libs */
 const bibleLib = require('./lib/bible').create(DATA, path.join(WEB, 'data'));      /* Spiritual > Bible Expert: passage search (SQLite full-text index data\bible-index.db) over the built-in texts, data\christian-texts\ and data\bible\ */
 /* the picture model: the compact ready-made q8 copy (3.9 GB) when it is there, else the original (6.5 GB, made compact in memory each time) */
 /* pictures, music, voices and video: the engines live in lib/media.js; teams and swarms in lib/swarm.js */
@@ -424,12 +432,18 @@ const ocrImage = buf => new Promise(resolve => {
   const f = path.join(require('os').tmpdir(), 'moundshroud-ocr-' + Date.now() + '.png');
   fs.writeFile(f, buf, err => {
     if (err) return resolve({ error: 'Could not store the image.' });
-    cp.execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'ocr.ps1'), f], { timeout: 40000, windowsHide: true, maxBuffer: 8e6 }, (e, out, errOut) => { fs.unlink(f, () => { }); if (e) return resolve({ error: String(errOut || e.message || 'OCR failed').slice(0, 200) }); resolve({ text: String(out || '').trim() }); });
+    if (platform.isWin()) {
+      cp.execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'ocr.ps1'), f], { timeout: 40000, windowsHide: true, maxBuffer: 8e6 }, (e, out, errOut) => { fs.unlink(f, () => { }); if (e) return resolve({ error: String(errOut || e.message || 'OCR failed').slice(0, 200) }); resolve({ text: String(out || '').trim() }); });
+    } else {
+      const tess = platform.which('tesseract');
+      if (!tess) { fs.unlink(f, () => { }); return resolve({ error: 'Tesseract OCR is not installed. Run: ' + platform.installHint({ apt: 'tesseract-ocr', dnf: 'tesseract', pacman: 'tesseract', zypper: 'tesseract-ocr' }) }); }
+      cp.execFile(tess, [f, 'stdout'], { timeout: 40000, maxBuffer: 8e6 }, (e, out, errOut) => { fs.unlink(f, () => { }); if (e) return resolve({ error: String(errOut || e.message || 'OCR failed').slice(0, 200) }); resolve({ text: String(out || '').trim() }); });
+    }
   });
 });
 const officeEdit = require('./lib/office-edit');
 const storybook = require('./lib/storybook');
-const within = (p, r) => { const a = path.normalize(p).toLowerCase(), b = path.normalize(r).replace(/[\\/]+$/, '').toLowerCase(); return a === b || a.startsWith(b + path.sep); };   // inside the folder, not merely sharing its first letters
+const within = (p, r) => { const a = platform.isWin() ? path.normalize(p).toLowerCase() : path.normalize(p), b = (platform.isWin() ? path.normalize(r).toLowerCase() : path.normalize(r)).replace(/[\\/]+$/, ''); return a === b || a.startsWith(b + path.sep); };   // inside the folder, not merely sharing its first letters
 const allowedPath = p => { p = path.normalize(String(p || '')); if (p.includes('\0')) return false; const roots = [...docs.sources(), store.NOTES, office.OUT, office.PREV]; return (roots.some(r => within(p, r)) || officeEdit.allowed(p)) && fs.existsSync(p); };
 
 /* ---- who may talk to this server ----
@@ -876,13 +890,15 @@ if (url === '/api/chat' && req.method === 'POST') {
   let b = null; try { b = JSON.parse(payload); } catch (e) { b = null; }
   const surface = q.get('surface');
   const playgroundChat = surface === 'playground';
-  if (surface === 'main' || playgroundChat) {
-    const name = playgroundChat ? 'Playground chat' : 'Main Chat';
+  const chessChat = surface === 'chess';
+  const localChat = playgroundChat || chessChat;
+  if (surface === 'main' || localChat) {
+    const name = chessChat ? 'Chess' : playgroundChat ? 'Playground chat' : 'Main Chat';
     if (!b || typeof b.model !== 'string' || !b.model.trim() || /^any:/i.test(b.model) || !Array.isArray(b.messages)) {
       return json(res, 400, { error: name + ' requires a chat model and messages.' });
     }
-    if (playgroundChat && /(?:^free-|^claude-|(?:^|[-:])cloud$|embed)/i.test(b.model)) {
-      return json(res, 400, { error: 'Playground chat requires an installed local chat model.' });
+    if (localChat && /(?:^free-|^claude-|(?:^|[-:])cloud$|embed)/i.test(b.model)) {
+      return json(res, 400, { error: name + ' requires an installed local chat model.' });
     }
     // Keep these surfaces text-only, with optional images in Main Chat.
     const messages = b.messages
@@ -890,7 +906,7 @@ if (url === '/api/chat' && req.method === 'POST') {
       .map(({ role, content, images }) => ({
         role,
         content,
-        ...(!playgroundChat && role === 'user' && Array.isArray(images) ? { images: images.filter(img => typeof img === 'string') } : {})
+        ...(!localChat && role === 'user' && Array.isArray(images) ? { images: images.filter(img => typeof img === 'string') } : {})
       }));
     if (!messages.some(m => m.role === 'user')) return json(res, 400, { error: name + ' requires a user message.' });
     b = { model: b.model, stream: b.stream === true, messages,
@@ -903,8 +919,13 @@ if (url === '/api/chat' && req.method === 'POST') {
     };
     payload = JSON.stringify(b);
   }
+  if (chessChat) {
+    const answer = await ollamaTry(b, b.model, res);
+    if (!answer.started && !res.destroyed) return json(res, 502, { error: answer.error || 'The selected model did not answer.' });
+    return;
+  }
   /* LM Studio models (lms:…) and GGUF files run directly (gguf:…) go through lib/openai-bridge.js */
-  if (!playgroundChat && b && openaiBridge.handles(b.model)) return openaiBridge.chat(b, res, { modelUses, llama: require('./lib/llama-runner') });
+  if (!localChat && b && openaiBridge.handles(b.model)) return openaiBridge.chat(b, res, { modelUses, llama: require('./lib/llama-runner') });
   const cc = cloud.cfg();
   /* the free pool: try every free route in turn; if not one of them answers, the model on this PC does */
   if (b && b.model === 'free-auto') {
@@ -940,7 +961,7 @@ if (url === '/api/chat' && req.method === 'POST') {
       return (j.models || []).some(m => m.name === b.model);
     } catch (e) { return false; }
   })();
-  if (playgroundChat) {
+  if (localChat) {
     if (!isLocalModel) return json(res, 404, { error: 'The selected local model is unavailable.' });
     return ollamaChat(payload, res);
   }
@@ -1038,7 +1059,11 @@ if (url === '/api/chat' && req.method === 'POST') {
     /* ---- News: the last edition (readable offline), a refresh (only with internet access on), and the source list ---- */
     /* ---- Privacy & Offline Kill-Switches: what can leave this PC, App Offline Lockdown, and PC Total Air-Gap ---- */
     if (url === '/api/offline/status' && req.method === 'GET') return json(res, 200, await offline.status());
-    if (url === '/api/offline/app' && req.method === 'POST') { const b = await jbody(req, 1e3); return json(res, 200, offline.setAppOffline(!!b.offline)); }
+    if (url === '/api/offline/app' && req.method === 'POST') {
+      const b = await jbody(req, 1e3);
+      if (b.offline) collabClient.clear();
+      return json(res, 200, offline.setAppOffline(!!b.offline));
+    }
     if (url === '/api/offline/pc' && req.method === 'POST') { const b = await jbody(req, 1e3); return json(res, 200, await offline.setPcOffline(!!b.offline)); }
     if (url === '/api/privacy') {
       if (req.method === 'POST') { const b = await jbody(req, 1e4); if (typeof b.signout === 'boolean') privacy.setChoice({ signout: b.signout }); }
@@ -1171,6 +1196,11 @@ if (url === '/api/chat' && req.method === 'POST') {
       if (!(await kiwix.ensureP())) return json(res, 200, { text: '' });
       try { return json(res, 200, { text: await kiwix.text(link, 14000) }); } catch (e) { return json(res, 200, { text: '' }); }
     }
+    /* ---- Python packages for the code sandboxes (moundshell pip install): wheels in data\python-libs ---- */
+    if (url === '/api/pylibs') return json(res, 200, { packages: pylibs.list() });
+    if (url === '/api/pylibs/file') { const f = pylibs.file(String(q.get('name') || '')); if (!f) return json(res, 404, { error: 'not found' }); res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'no-store' }); return fs.createReadStream(f).pipe(res); }
+    if (url === '/api/pylibs/install' && req.method === 'POST') { const b = await jbody(req, 1e4); const names = (Array.isArray(b.names) ? b.names : []).map(String).slice(0, 20); return json(res, 200, await pylibs.install(names, { upgrade: !!b.upgrade })); }
+    if (url === '/api/pylibs/uninstall' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, pylibs.uninstall((Array.isArray(b.names) ? b.names : []).map(String).slice(0, 50))); }
     /* ---- Bible Expert (Chat > Bible): passages from the texts in data\bible, read-only ---- */
     if (url === '/api/bible/status') return json(res, 200, bibleLib.status());
     if (url === '/api/bible/search' && req.method === 'POST') { const b = await jbody(req, 1e5); return json(res, 200, { results: bibleLib.search(String(b.q || ''), Math.min(30, +b.n || 6)) }); }
@@ -1202,6 +1232,26 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/brain/reveal' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, require('./lib/pc-brain').revealInExplorer(b.path, !!b.open)); }
     if (url === '/api/brain/write' && req.method === 'POST') { const b = await jbody(req, 5e5); return json(res, 200, require('./lib/pc-brain').writeFileNode(b)); }
     /* ---- local coding workspace: one folder at a time, never a recursive drive scan ---- */
+    if (url === '/api/collab/status' && req.method === 'GET') return json(res, 200, collabClient.info());
+    if (url === '/api/collab' && req.method === 'POST') {
+      try {
+        const b = await jbody(req, 650_000);
+        if (b.action === 'backup') return json(res, 200, collaboration.backup(b.project));
+        if (b.action === 'restore') return json(res, 200, { project: collaboration.restore(b.file, b.key) });
+        if (offline.isAppOffline()) {
+          collabClient.clear();
+          if (b.action === 'leave') return json(res, 200, {});
+          return json(res, 403, { error: 'App Offline Lockdown is on. Turn it off to connect.' });
+        }
+        if (b.action === 'host' || b.action === 'join') return json(res, 200, await collabClient.start(b));
+        if (b.action === 'sync') return json(res, 200, await collabClient.sync());
+        if (b.action === 'send') return json(res, 200, collabClient.send(b.message, b.to));
+        if (b.action === 'leave') return json(res, 200, await collabClient.leave());
+        return json(res, 400, { error: 'Unknown workspace action.' });
+      } catch (error) {
+        return json(res, 400, { error: error.message || 'The workspace action failed.' });
+      }
+    }
     if (url === '/api/coding/roots') return json(res, 200, { roots: codeWorkspace.roots() });
     if (url === '/api/coding/list' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await codeWorkspace.list(b.path, b.offset, b.limit, b.filter)); }
     if (url === '/api/coding/read' && req.method === 'POST') { const b = await jbody(req, 1e4); const r = await codeWorkspace.read(b.path); return json(res, r.error ? 400 : 200, r); }
@@ -1322,7 +1372,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/swarm/status') return json(res, 200, swarm.status());
     if (url === '/api/swarm/stop' && req.method === 'POST') return json(res, 200, swarm.stop());
     /* opens the folder of the latest run; the folder is the one the run was given, never one the page sends now */
-    if (url === '/api/swarm/open' && req.method === 'POST') { const d = swarm.status().dir; if (!d || !fs.existsSync(d)) return json(res, 200, { ok: false, error: 'There is no swarm folder to open yet.' }); cp.spawn('explorer.exe', [d], { detached: true, stdio: 'ignore' }).unref(); return json(res, 200, { ok: true }); }
+    if (url === '/api/swarm/open' && req.method === 'POST') { const d = swarm.status().dir; if (!d || !fs.existsSync(d)) return json(res, 200, { ok: false, error: 'There is no swarm folder to open yet.' }); platform.open(d); return json(res, 200, { ok: true }); }
     if (url === '/api/swarm/save' && req.method === 'POST') {
       const b = await jbody(req, 2e6), teams = Array.isArray(b.teams) ? b.teams : [], flows = Array.isArray(b.workflows) ? b.workflows : [];
       return agent.list((up, models) => {
@@ -1405,9 +1455,17 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/local-repos/root' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, localrepos.addRoot(String(b.path || ''))); }
     if (url === '/api/local-repos/root/remove' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, localrepos.removeRoot(String(b.path || ''))); }
     if (url === '/api/local-repos/open' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, localrepos.open(String(b.path || ''))); }
-    if (url === '/api/docs/open' && req.method === 'POST') { const b = await jbody(req, 1e5); if (!allowedPath(b.path)) return json(res, 403, { error: 'not allowed' }); cp.spawn('explorer.exe', [b.path], { detached: true, stdio: 'ignore' }).unref(); return json(res, 200, { ok: true }); }
+    if (url === '/api/docs/open' && req.method === 'POST') { const b = await jbody(req, 1e5); if (!allowedPath(b.path)) return json(res, 403, { error: 'not allowed' }); platform.open(b.path); return json(res, 200, { ok: true }); }
     /* ---- the local coding agent (Gemma in Ollama): report whether it is set up, open it in its own window ---- */
     /* ---- the in-app agent: Claude Code runs hidden and the Agent tab shows the conversation (lib/harness.js) ---- */
+    if (url === '/api/chess/agent-move' && req.method === 'POST') {
+      const input = await jbody(req, 1200);
+      const controller = new AbortController();
+      res.once('close', () => controller.abort());
+      const result = await appCodeTeam().chessMove(input, AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]));
+      if (!res.destroyed) return json(res, 200, result);
+      return;
+    }
     if (url.startsWith('/api/mcode-team/')) {
       const team = appCodeTeam();
       const action = url.slice('/api/mcode-team/'.length);
@@ -1546,6 +1604,12 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/agent/launch' && req.method === 'POST') { const b = await jbody(req, 1e4); return agent.list(async (up, models) => json(res, 200, await agent.launch(b.dir, { model: b.model, guard: !!b.guard, ctx: b.ctx, harness: harnessKind }, models))); }
     if (url === '/api/pick-folder' && req.method === 'POST') {
       const ps = "Add-Type -AssemblyName System.Windows.Forms; $f=New-Object System.Windows.Forms.FolderBrowserDialog; $f.Description='Choose a folder for your assistant to read'; $f.ShowNewFolderButton=$false; if($f.ShowDialog() -eq 'OK'){ [Console]::Out.Write($f.SelectedPath) }";
+      if (!platform.isWin()) {
+        const zenity = platform.which('zenity'), kdialog = platform.which('kdialog');
+        if (zenity) return cp.execFile(zenity, ['--file-selection', '--directory', '--title=Choose a folder for your assistant to read'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
+        if (kdialog) return cp.execFile(kdialog, ['--getexistingdirectory', platform.home(), '--title', 'Choose a folder for your assistant to read'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
+        return json(res, 200, { path: '', error: 'Install zenity or kdialog to use the folder picker, or type the path directly.' });
+      }
       return cp.execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: false, timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
     }
     /* ---- one text file from this PC, read-only: the Browser opens a local .html page, the sandbox runs a script ---- */
@@ -1734,12 +1798,22 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
         copyRecursive(ROOT, appDir);
 
         const zipPath = path.join(extra.TMP, zipName);
-        const psScriptPath = path.join(tmpDir, 'zip.ps1');
-        const psScript = `$ErrorActionPreference = 'Stop'\nCompress-Archive -Path "${appDir.replace(/\\/g, '\\\\')}\\*" -DestinationPath "${zipPath.replace(/\\/g, '\\\\')}" -Force`;
-        fs.writeFileSync(psScriptPath, psScript, 'utf8');
-        await new Promise((resolve, reject) => {
-          cp.execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psScriptPath], { timeout: 120000, encoding: 'utf8', windowsHide: true }, err => err ? reject(err) : resolve());
-        });
+        if (platform.isWin()) {
+          const psScriptPath = path.join(tmpDir, 'zip.ps1');
+          const psScript = `$ErrorActionPreference = 'Stop'\nCompress-Archive -Path "${appDir.replace(/\\/g, '\\\\')}\\*" -DestinationPath "${zipPath.replace(/\\/g, '\\\\')}" -Force`;
+          fs.writeFileSync(psScriptPath, psScript, 'utf8');
+          await new Promise((resolve, reject) => {
+            cp.execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', psScriptPath], { timeout: 120000, encoding: 'utf8', windowsHide: true }, err => err ? reject(err) : resolve());
+          });
+        } else {
+          const zipBin = platform.which('zip');
+          const py = platform.firstOf(['python3', 'python']);
+          await new Promise((resolve, reject) => {
+            if (zipBin) cp.execFile(zipBin, ['-qr', zipPath, '.'], { cwd: appDir, timeout: 120000 }, err => err ? reject(err) : resolve());
+            else if (py) cp.execFile(py, ['-c', 'import shutil,sys; shutil.make_archive(sys.argv[1][:-4], "zip", sys.argv[2])', zipPath, appDir], { timeout: 120000 }, err => err ? reject(err) : resolve());
+            else reject(new Error('Install zip or python3 to create share archives.'));
+          });
+        }
         
         // Cleanup temp dir
         extra.rm(tmpDir);
@@ -1773,6 +1847,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/restore/verify' && req.method === 'POST') return json(res, 200, await extra.verifyRestore(await bodyBuf(req, 400e6)));
     /* progress safety: the dated copies kept outside the app folder */
     /* what this copy is, and whether a newer one has been unzipped into releases\ (Moundshroud never goes online to ask) */
+    if (url === '/api/platform') return json(res, 200, { platform: process.platform, os: platform.osName(), arch: platform.arch(), isWin: platform.isWin(), isLinux: platform.isLinux(), labels: platform.labels(), secretBackend: platform.secretBackend() });
     if (url === '/api/about') {
       let ver = '0', built = '';
       try { ver = fs.readFileSync(path.join(ROOT, 'VERSION'), 'utf8').trim(); built = fs.statSync(path.join(ROOT, 'VERSION')).mtime.toISOString().slice(0, 10); } catch (e) { }
@@ -1797,7 +1872,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
       if (q.get('tail')) return json(res, 200, { tail: problems.tail(+q.get('tail') || 200) });
       return json(res, 200, { recent: problems.recent(), file: path.relative(ROOT, problems.file), tail: problems.tail(40) });
     }
-    if (url === '/api/problems/open' && req.method === 'POST') { try { cp.spawn('notepad.exe', [problems.file], { detached: true, stdio: 'ignore' }).unref(); } catch (e) { } return json(res, 200, { ok: true }); }
+    if (url === '/api/problems/open' && req.method === 'POST') { try { if (platform.isWin()) cp.spawn('notepad.exe', [problems.file], { detached: true, stdio: 'ignore' }).unref(); else platform.open(problems.file); } catch (e) { } return json(res, 200, { ok: true }); }
     if (url === '/api/safe') return json(res, 200, safe.status());
     if (url === '/api/safe/place' && req.method === 'POST') return json(res, 200, safe.setPlace(String((await jbody(req, 1e3)).place)));
     if (url === '/api/safe/now' && req.method === 'POST') { const r = await safe.run(true); if (r.ok) { try { prep.noteBackup(); } catch (e) { } } return json(res, 200, Object.assign({ status: safe.status() }, r)); }
@@ -1927,7 +2002,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     }
     if (url === '/api/photos/caption' && req.method === 'POST') { const b = await jbody(req, 1e5); return json(res, 200, photos.caption(String(b.id), b.text, b.tags, b.model)); }
     if (url === '/api/photos/forget' && req.method === 'POST') { const b = await jbody(req, 1e3); return json(res, 200, b.what === 'thumbs' ? photos.clearThumbs() : photos.forgetCaptions()); }
-    if (url === '/api/photos/reveal' && req.method === 'POST') { const p = photos.where(String((await jbody(req, 1e3)).id)); if (!p) return json(res, 404, { error: 'not found' }); cp.spawn('explorer.exe', ['/select,', p], { detached: true, stdio: 'ignore' }).unref(); return json(res, 200, { ok: true }); }
+    if (url === '/api/photos/reveal' && req.method === 'POST') { const p = photos.where(String((await jbody(req, 1e3)).id)); if (!p) return json(res, 404, { error: 'not found' }); platform.reveal(p); return json(res, 200, { ok: true }); }
     if (url === '/api/tor/open' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, inventory.openTor(b.url)); }
     if (url === '/api/inv/pull' && req.method === 'POST') { const m = (await jbody(req, 1e4)).model; return ensureOllama(up => json(res, 200, up ? inventory.pullModel(OLLAMA, m) : { error: 'The AI engine could not be started' })); }
     if (url === '/api/prep/models') return json(res, 200, { models: prep.MODELS, pull: prep.pullStatus() });
@@ -1937,7 +2012,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/prep/pull' && req.method === 'POST') { const m = (await jbody(req, 1e4)).model; return ensureOllama(up => json(res, 200, up ? prep.startPull(OLLAMA, m) : { error: 'The AI engine could not be started' })); }
     if (url === '/api/prep/fix' && req.method === 'POST') {      // clears leftover model processes that hold graphics memory; the AI engine restarts the next time it is needed
       if (spawnedOllama && spawnedOllama.pid) { killTree(spawnedOllama.pid); spawnedOllama = null; }
-      cp.spawnSync('taskkill', ['/IM', 'llama-server.exe', '/F'], { stdio: 'ignore', windowsHide: true }); cp.spawnSync('taskkill', ['/IM', 'ollama.exe', '/F'], { stdio: 'ignore', windowsHide: true });
+      platform.killByName('llama-server'); platform.killByName('ollama');
       return json(res, 200, { ok: true });
     }
     /* ---- Storybook & comic PDF (lib/storybook.js): print-ready HTML and pictures from Studio ---- */
@@ -1994,6 +2069,12 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/heretic/install' && req.method === 'POST') return json(res, 200, heretic.install());
     if (url === '/api/heretic/pick-gguf' && req.method === 'POST') {
       const ps = "Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $f=New-Object System.Windows.Forms.OpenFileDialog; $f.Title='Choose a GGUF language model'; $f.Filter='GGUF models (*.gguf)|*.gguf'; if($f.ShowDialog() -eq 'OK'){ [Console]::Out.Write($f.FileName) }";
+      if (!platform.isWin()) {
+        const zenity = platform.which('zenity'), kdialog = platform.which('kdialog');
+        if (zenity) return cp.execFile(zenity, ['--file-selection', '--title=Choose a GGUF language model', '--file-filter=GGUF models (*.gguf) | *.gguf'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
+        if (kdialog) return cp.execFile(kdialog, ['--getopenfilename', platform.home(), '*.gguf|GGUF models'], { timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
+        return json(res, 200, { path: '', error: 'Install zenity or kdialog to use the file picker, or type the path directly.' });
+      }
       return cp.execFile('powershell.exe', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: false, timeout: 300000 }, (e, out) => json(res, 200, { path: String(out || '').trim() }));
     }
     if (url === '/api/heretic/start' && req.method === 'POST') { const b = await jbody(req, 5e5).catch(() => ({})); return json(res, 200, heretic.start(b || {})); }
@@ -2088,8 +2169,8 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/office/export' && req.method === 'POST') { const b = await jbody(req, 1e5); if (!officeEdit.allowed(String(b.path))) return json(res, 403, { error: 'not allowed' }); try { const out = await office.convert(String(b.path), String(b.to || 'pdf'), office.OUT); return json(res, 200, out ? { path: out, name: require('path').basename(out) } : { error: 'LibreOffice could not export it' }); } catch (e) { return json(res, 200, { error: String(e.message || e) }); } }
     if (url === '/api/office/open' && req.method === 'POST') {
       const b = await jbody(req, 1e4); if (!allowedPath(b.path)) return json(res, 403, { error: 'not allowed' });
-      if (b.app === 'folder') cp.spawn('explorer.exe', ['/select,', b.path], { detached: true, stdio: 'ignore' }).unref();
-      else if (b.app === 'lo' && office.available()) office.openIn(b.path); else cp.spawn('explorer.exe', [b.path], { detached: true, stdio: 'ignore' }).unref();
+      if (b.app === 'folder') platform.reveal(b.path);
+      else if (b.app === 'lo' && office.available()) office.openIn(b.path); else platform.open(b.path);
       return json(res, 200, { ok: true });
     }
     if (url === '/api/pc/find') return json(res, 200, { matches: await pcmod.find(q.get('name')) });

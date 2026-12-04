@@ -350,9 +350,11 @@ select option,select optgroup{background:var(--panel2);color:var(--text)}
 
 /* Chat page: three tabs, the normal chat, the agent and the swarm (web/js/agent.js switches them with .mode-agent or .mode-swarm on the page) */
 #chattabs{padding:8px 12px;gap:6px;border-bottom:1px solid var(--line);flex:none}
-#agentpane,#swarmpane,#olympane,#debatepane{display:none;flex:1;min-height:0;flex-direction:column}
+#agentpane,#swarmpane,#olympane,#debatepane,#collabpane{display:none;flex:1;min-height:0;flex-direction:column}
 #p-chat.mode-agent>:not(#chattabs):not(#agentpane),#p-chat.mode-swarm>:not(#chattabs):not(#swarmpane),#p-chat.mode-olympics>:not(#chattabs):not(#olympane),#p-chat.mode-debate>:not(#chattabs):not(#debatepane){display:none!important}
 #p-chat.mode-agent>#agentpane,#p-chat.mode-swarm>#swarmpane,#p-chat.mode-olympics>#olympane,#p-chat.mode-debate>#debatepane{display:flex}
+#p-chat.mode-collab>:not(#chattabs):not(#collabpane){display:none!important}
+#p-chat.mode-collab>#collabpane{display:block;overflow:auto;padding:12px}
 /* AI Olympics and Debate (web/js/olympics.js, web/js/debate.js) */
 .olx{flex:1;min-height:0;display:flex;flex-direction:column}
 /* the Bible Expert inside the Spiritual page (web/js/faith.js adds .fa-expert): the page holds still and the conversation scrolls */
@@ -1066,6 +1068,9 @@ html.term-fs-on #plstage>*{zoom:1!important}
 .ms-gallery-card b{font-size:11.5px;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ms-gallery-card small{font-size:10.5px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:780px){.ms-viewer-body{flex-direction:column}.ms-viewer-meta{width:auto;flex:0 0 auto;border-left:0;border-top:1px solid rgba(255,255,255,.08);max-height:180px}}
+
+.chess-agent-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:14px}
+.chess-agent-choice{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;overflow-wrap:anywhere;padding:10px}
 
 /* Studio navigation */
 .studio-categories,.studio-tools{display:flex;align-items:center;gap:6px;padding:8px 14px;flex:none;overflow-x:auto}

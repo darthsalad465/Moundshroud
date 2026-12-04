@@ -1537,7 +1537,7 @@
             paintOut(); paintPrompt();
             return spec.text || '';
           }
-          const pending = { k: 'dim', t: 'python: starting the bundled interpreter (the first run takes a few seconds)…' };
+          const pending = { k: 'dim', t: spec.pip ? (spec.pip.op === 'install' ? 'pip: resolving and downloading wheels…' : 'pip: working…') : 'python: starting the bundled interpreter (the first run takes a few seconds)…' };
           log.push(pending);
           paintOut(); paintPrompt();
           explain(cmd, 'The bundled interpreter is starting. Its output appears here when the run finishes.');

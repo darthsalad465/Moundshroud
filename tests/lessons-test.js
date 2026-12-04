@@ -8,6 +8,7 @@ module.exports = async ok => {
   const M = require('../web/js/code-missions.js');
   const F = require('../web/js/code-first-steps.js');
   const U = require('../web/js/code-unit-steps.js');
+  const html = rd('web/index.html');
 
   const allUnits = C.LANGS.flatMap(course => C.unitsOf(course.id));
   const incompleteUnits = allUnits.filter(unit => {
@@ -21,12 +22,12 @@ module.exports = async ok => {
   ok('coding: each Python unit has at least two fully explained examples with new practice', pythonUnits.every(unit =>
     U.examples(C, unit).slice(0, 2).every(item => item.steps.length >= 3 && item.practice.options.length >= 2)));
   const connected = ['html', 'javascript', 'java', 'sql', 'bash', 'powershell', 'c', 'cpp', 'csharp', 'rust', 'typescript', 'go', 'nodejs'];
-  const missingConnected = connected.flatMap(id => C.unitsOf(id).filter(unit => {
+  const missingConnected = connected.flatMap(id => C.unitsOf(id).slice(0, id === 'sql' ? 7 : U.paths[id].length).filter(unit => {
     const first = U.examples(C, unit)[0];
     const authoredTitle = unit.id === 'sql-u7' ? 'Keep the query and the value separate' : U.paths[id]?.[unit.n - 1]?.[0];
     return !first || !authoredTitle || first.title !== authoredTitle || first.steps.length < 3 || first.practice.options.length < 2;
   }));
-  ok('coding: every major-language unit leads with a connected example and an explained practice answer', !missingConnected.length, missingConnected.map(unit => unit.id).join(', '));
+  ok('coding: authored unit paths lead with a connected example and an explained practice answer', !missingConnected.length, missingConnected.map(unit => unit.id).join(', '));
 
   const missingStarts = C.LANGS.filter(course => {
     const examples = F.lessons(C, course.id);
@@ -39,6 +40,36 @@ module.exports = async ok => {
   ok('coding: Python starts with output, names, and one small change at a time', pythonStart.length === 4 &&
     pythonStart[0].code === 'print("Hello")' && pythonStart[0].result === 'Hello' &&
     pythonStart.every(item => item.practice.options.length >= 2 && item.steps.length >= 3));
+
+  const depthGaps = C.LANGS.filter(({ id }) => C.unitsOf(id).length < C.unitsOf('python').length ||
+    C.byLang(id).length < C.byLang('python').length || F.lessons(C, id).length < pythonStart.length ||
+    (id !== 'python' && !C.byLang(id).some(item => item.proj && item.worked)));
+  ok('coding: every course reaches Python’s lesson, unit, and First steps counts', !depthGaps.length, depthGaps.map(course => course.id).join(', '));
+
+  const browser = vm.createContext({});
+  let originalUnits;
+  for (const [, file] of html.matchAll(/src="\/web\/js\/(code-(?:lessons-data|courses-(?!mental-models)[\w-]+|practice-cases|course-practice)\.js)"/g)) {
+    if (file === 'code-course-practice.js') {
+      originalUnits = vm.runInContext('Object.values(CodeLessons.UNITS).flat().map(unit => [unit.id, unit.ls.slice()])', browser);
+    }
+    vm.runInContext(rd('web/js/' + file), browser, { filename: file });
+  }
+  const browserIds = vm.runInContext('CodeLessons.LANGS.map(({ id }) => CodeLessons.byLang(id).map(item => item.id))', browser);
+  const nodeIds = C.LANGS.map(({ id }) => C.byLang(id).map(item => item.id));
+  ok('coding: the browser and Node load the same lesson IDs in the same order', JSON.stringify(browserIds) === JSON.stringify(nodeIds));
+  ok('coding: the expansion preserves existing unit IDs and lesson order', originalUnits?.every(([unitId, ids]) => {
+    const unit = C.unitOf(ids[0]);
+    return unit?.id === unitId && ids.every((id, i) => unit.ls[i] === id);
+  }));
+  const practice = C.LESSONS.filter(item => item.source || item.worked);
+  const catalogById = new Map(C.LESSONS.map(item => [item.id, item]));
+  const practiceGaps = practice.filter(item => {
+    const { ex } = item;
+    const answer = ex.k === 'choice' ? { pick: ex.a } : ex.k === 'predict' ? { text: ex.ans[0] } : { vals: ex.ans.map(parts => parts[0]) };
+    return !ex.explain || !C.check(item, answer).ok || C.check(item, { pick: -1, text: '⊘', vals: ['⊘', '⊘'] }).ok ||
+      (item.source && catalogById.get(item.source)?.lang !== item.lang);
+  });
+  ok('coding: expanded lessons have explanations, graded answers, and valid source links', practice.length > 3000 && !practiceGaps.length, practiceGaps.map(item => item.id).join(', '));
 
   const missionGaps = [];
   for (const { id } of C.LANGS) {
@@ -153,13 +184,13 @@ module.exports = async ok => {
   ok('coding: AI-written questions are only shown when they are well formed, and are checked like stored ones', aiOk.every(Boolean) && aiBad.every(x => x === null) && C.check({ ex: aiOk[0].ex }, { pick: 1 }).ok && C.check({ ex: aiOk[2].ex }, { vals: ['='] }).ok && /JSON only/.test(C.aiPrompt('Python', 'loops', 1)));
 
   /* ----- the page wiring ----- */
-  const html = rd('web/index.html'), rel = rd('web/js/relocate.js'), ui = rd('web/js/code-lessons.js');
+  const rel = rd('web/js/relocate.js'), ui = rd('web/js/code-lessons.js');
   ok('coding: the lessons are a page of the Cyber tab and their scripts are loaded', /\['code', '[^']*Coding'/.test(rel) && /code: b => A\.codeLessons\.render\(b\)/.test(rel) && /js\/code-lessons-data\.js/.test(html) && /js\/code-lessons\.js/.test(html));
   ok('coding: Python and JavaScript run in the existing sandbox, HTML in a preview with scripts off', /A\.interp\.run\(/.test(ui) && /sandbox=""/.test(ui) && /codelearn/.test(ui));
   ok('coding: plain Enter never checks an answer; Ctrl+Enter does, and Enter in a blank moves to the next one', !/key === 'Enter'\) \{ e\.preventDefault\(\); check\(\)/.test(ui) && /e\.key === 'Enter' && \(e\.ctrlKey \|\| e\.metaKey\)/.test(ui) && /<textarea id="clans"/.test(ui) && /bl\[k \+ 1\]/.test(ui));
   ok('coding: code boxes keep every key (keyboard.js skips [data-ownkeys]) and edits stay undoable', /closest\('\[data-ownkeys\]'\)/.test(rd('web/js/keyboard.js')) && /data-ownkeys/.test(ui) && /execCommand\('insertText'/.test(ui));
   ok('coding: the page shows units with bosses, AI topics, speed rounds and badges', ['data-cl="boss"', 'data-cl="topic"', 'data-cl="speed"', 'data-cl="badges"', 'C.unlocked(', 'C.newBadges(', 'C.aiExercise(', 'A.ai.once('].every(s => ui.includes(s)) && /clearInterval\(sp\.timer\)/.test(ui));
-  ok('coding: the playground runs Python and JavaScript in the sandbox, previews HTML, and asks the AI to explain any language', /data-cl="play"/.test(ui) && /RUNS = \{ python: 'python', javascript: 'js', html: 'html' \}/.test(ui) && /A\.ai\.stream\(/.test(ui) && /PL\.GROUPS\.slice\(\)/.test(ui) && /esolang-worker\.js/.test(ui));
+  ok('coding: the playground runs Python and JavaScript in the sandbox, previews HTML, and asks the AI to explain any language', /data-cl="play"/.test(ui) && /RUNS = \{ python: 'python', javascript: 'js'[^}]*\}/.test(ui) && /plang === 'html'/.test(ui) && /sandbox=""/.test(ui) && /A\.ai\.stream\(/.test(ui) && /PL\.GROUPS\.slice\(\)/.test(ui) && /esolang-worker\.js/.test(ui));
   const playground = require('../lib/code-playground');
   const launch = rd('lib/code-playground/run.sh');
   const PLAY = require('../web/js/code-playground-langs.js'), containerLangs = [...playground.LANGS];

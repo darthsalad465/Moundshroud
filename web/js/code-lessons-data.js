@@ -1239,6 +1239,7 @@ const CodeLessons = (() => {
     for (const f of PACK_FILES) {
       try { const p = require(f); if (p && typeof p === 'object') registerPack(p); } catch (e) { if (e && e.code !== 'MODULE_NOT_FOUND') throw e; }
     }
+    require('./code-course-practice.js').expand(api);
   }
   return api;
 })();

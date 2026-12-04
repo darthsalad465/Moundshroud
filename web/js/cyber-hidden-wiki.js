@@ -11,7 +11,9 @@
   const rnd = (seed, n) => { let h = seed >>> 0; return Array.from({ length: n }, () => { h = (Math.imul(h, 1103515245) + 12345) >>> 0; return h; }); };
   const at = (list, b) => list[b % list.length];
   const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'service';
-  const hostFor = name => slug(name) + ((hash('w:' + name) % 899) + 100) + '.onion';
+  /* a directory name whose service is one of the hand-written onions (web/js/cyber-dark-web.js) keeps that address */
+  const FIXED_HOSTS = { 'The Incident Ledger': 'ghostleaks.onion' };
+  const hostFor = name => FIXED_HOSTS[name] || (slug(name) + ((hash('w:' + name) % 899) + 100) + '.onion');
   const num = n => Number(n).toLocaleString('en-US');
 
   /* ------------------------------------------------------------------ the directory -------------------------------------------------------- */
@@ -897,6 +899,10 @@
       if (cached) return cached;
       const made = A.darkSocial.build(e);
       if (made) { namedCache.set(e.host, made); return made; }
+    }
+    if (Object.values(FIXED_HOSTS).includes(e.host) && A.cyberDark) {
+      const own = A.cyberDark.sites().find(s => s.host === e.host);
+      if (own) return own;
     }
     if (e.kind === 'leaks') {
       const existing = leakCache.get(e.host);

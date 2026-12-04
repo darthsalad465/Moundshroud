@@ -28,7 +28,7 @@
   async function pick(opts) { const m = opts.model || model(); if (opts.private && isCloud(m) && !allowed(opts.private)) { const l = await localModel(); if (l) return l; throw new Error('This uses private material, which is not sent to Claude, and no AI model is installed on this PC.'); } return m; }
   async function stream(messages, onText, signal, opts) {
     opts = opts || {};
-    const route = opts.localOnly ? '/api/chat?surface=playground' : '/api/chat';
+    const route = opts.localOnly ? '/api/chat?surface=' + (opts.surface === 'chess' ? 'chess' : 'playground') : '/api/chat';
     const r = await fetch(route, { method: 'POST', signal, body: JSON.stringify({ model: await pick(opts), stream: true, think: false, keep_alive: '5m', options: { temperature: opts.temp == null ? .7 : opts.temp, num_predict: opts.maxTokens }, messages }) });
     if (opts.reportErrors && !r.ok) {
       const failure = await r.json().catch(() => ({}));

@@ -100,7 +100,7 @@ async function installAi(request, ctx, state) {
 
 /* the offline library reader (kiwix-tools): without it no downloaded book can be opened */
 async function installLibraryReader(root, request, ctx, state) {
-  const exe = path.join(root, 'nomad', 'kiwix-tools', 'kiwix-serve.exe');
+  const exe = path.join(root, 'nomad', 'kiwix-tools', process.platform === 'win32' ? 'kiwix-serve.exe' : 'kiwix-serve');
   const there = () => { try { return fs.existsSync(exe); } catch (e) { return false; } };
   if (there()) return 'ready';
   if (state.libraryTriedAt && ctx.now() - state.libraryTriedAt < LIBRARY_RETRY_MS) return 'waiting';

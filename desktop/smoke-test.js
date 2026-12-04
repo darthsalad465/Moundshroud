@@ -21,6 +21,10 @@ async function main() {
       const pg = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/'));
       const html = await pg.text();
       if (!pg.ok || !/Moundshroud/i.test(html)) throw new Error('Missing app UI: HTTP ' + pg.status);
+      const roomStatus = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/api/collab/status'));
+      if (!roomStatus.ok || !(await roomStatus.json()).supported || !html.includes('/web/js/collab-workspace.js')) {
+        throw new Error('Packaged multiplayer workspace or post-quantum runtime is unavailable.');
+      }
       const api = async (endpoint, data) => {
         const response = await dispatchToHandler(embedded.handleAppRequest, new Request('app://moundshroud/api/pcshell/' + endpoint, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)

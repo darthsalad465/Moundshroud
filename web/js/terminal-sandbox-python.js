@@ -3,6 +3,7 @@
 // runtime (web/vendor/pyodide), so real Python runs while the PC is never touched and the sandbox stays offline.
 // The library set is what ships with the app: numpy, pandas, matplotlib, scipy, pillow, plus the bundled chess package and the
 // headless pygame, turtle and tkinter shims.
+// pip install adds more: the app's server downloads the wheels once (lib/pylibs.js) and every Python sandbox unpacks them.
 (() => {
   const TP = window.TerminalPlayground = window.TerminalPlayground || {};
   const VERSION = 'Python 3.12.2 (Pyodide, offline sandbox)';
@@ -115,41 +116,112 @@
     return spec(code, args.slice(1), filesOf(folder), parts.at(-1));
   }
 
-  function pip(args) {
+  /* The packages that ship with the sandbox, as pip list shows them */
+  const SHIPPED = [['matplotlib', '3.5.2', '/web/vendor/pyodide'], ['numpy', '1.26.4', '/web/vendor/pyodide'], ['pandas', '2.2.0', '/web/vendor/pyodide'],
+    ['pillow', '10.2.0', '/web/vendor/pyodide'], ['scipy', '1.12.0', '/web/vendor/pyodide'], ['chess', '1.11.1', '/libs/chess.zip']];
+  const baseName = req => String(req).split(/[\[=<>~!;\s]/)[0].toLowerCase().replace(/[-_.]+/g, '-');
+
+  /* pip install downloads real wheels: the app's server fetches them (PyPI, or the Pyodide 0.26.4 build of a compiled
+     package), checks their SHA-256 and keeps them in data\python-libs. Every Python sandbox then unpacks them: this
+     terminal, the Code playground, the code lessons and the chat's Run button. The sandbox itself stays offline. */
+  function pip(args, ctx) {
     const sub = args[0] || '';
-    if (!sub || sub === '-h' || sub === '--help') {
-      return { text: 'usage: pip <list|show|install|freeze>\n\nThis sandbox is offline: the bundled packages are ' + BUNDLED.join(', ') + '.' };
+    if (!sub || sub === '-h' || sub === '--help' || sub === 'help') {
+      return { text: 'usage: pip <install|uninstall|list|freeze|show> [package ...]\n\n' +
+        '  pip install flask          download flask and its dependencies for every Python sandbox\n' +
+        '  pip install -r reqs.txt    install every line of a requirements file\n' +
+        '  pip install -U flask       upgrade to the newest version\n' +
+        '  pip uninstall flask        remove it again\n\n' +
+        'Pure-Python packages (py3-none-any wheels) and packages built for Pyodide 0.26.4 work. ' +
+        'Bundled with the sandbox: ' + BUNDLED.join(', ') + '.' };
     }
     if (sub === '--version' || sub === '-V') return { text: PIP };
-    if (sub === 'list') {
-      return { text: 'Package    Version   Location\n---------- --------- ----------------------------------------------\n' +
-        'matplotlib 3.5.2     /web/vendor/pyodide\n' +
-        'numpy      1.26.4    /web/vendor/pyodide\n' +
-        'pandas     2.2.0     /web/vendor/pyodide\n' +
-        'pillow     10.2.0    /web/vendor/pyodide\n' +
-        'scipy      1.12.0    /web/vendor/pyodide\n' +
-        'chess      1.11.1    /libs/chess.zip' };
-    }
-    if (sub === 'freeze') return { text: 'chess==1.11.1\nmatplotlib==3.5.2\nnumpy==1.26.4\npandas==2.2.0\npillow==10.2.0\nscipy==1.12.0' };
-    if (sub === 'show') {
-      const name = String(args[1] || '').toLowerCase();
-      if (!BUNDLED.includes(name)) return { text: 'WARNING: Package(s) not found: ' + (args[1] || '') };
-      return { text: 'Name: ' + name + '\nVersion: bundled\nLocation: /web/vendor/pyodide' };
-    }
     if (sub === 'install' || sub === 'download') {
-      const wanted = args.slice(1).filter(arg => !arg.startsWith('-'));
-      const known = wanted.filter(name => BUNDLED.includes(name.split(/[=<>~!]/)[0].toLowerCase()));
-      const unknown = wanted.filter(name => !BUNDLED.includes(name.split(/[=<>~!]/)[0].toLowerCase()));
-      const lines = [];
-      for (const name of known) lines.push('Requirement already satisfied: ' + name + ' (bundled)');
-      if (unknown.length) {
-        lines.push('ERROR: this sandbox is offline, so nothing can be downloaded. Not installed: ' + unknown.join(', '));
-        lines.push('Bundled here: ' + BUNDLED.join(', ') + '.');
+      const rest = args.slice(1), names = [];
+      let upgrade = false;
+      for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
+        if (a === '-U' || a === '--upgrade') { upgrade = true; continue; }
+        if (a === '-r' || a === '--requirement') {
+          const file = rest[++i];
+          const node = file == null ? undefined : nodeAt(ctx.tree, resolvePath(file, ctx));
+          const text = textOf(node);
+          if (text == null) return { text: 'ERROR: Could not open requirements file: [Errno 2] No such file or directory: \'' + (file || '') + '\'' };
+          text.split(/\r?\n/).map(l => l.replace(/#.*/, '').trim()).filter(l => l && !l.startsWith('-')).forEach(l => names.push(l));
+          continue;
+        }
+        if (a.startsWith('-')) continue;
+        names.push(a);
       }
-      if (!lines.length) lines.push('ERROR: You must give at least one requirement to install.');
-      return { text: lines.join('\n') };
+      if (!names.length) return { text: 'ERROR: You must give at least one requirement to install (see "pip help install")' };
+      return { pip: { op: 'install', names, upgrade } };
     }
-    return { text: 'pip: unknown command "' + sub + '" (try pip list)' };
+    if (sub === 'uninstall') {
+      const names = args.slice(1).filter(a => !a.startsWith('-'));
+      if (!names.length) return { text: 'ERROR: You must give at least one requirement to uninstall (see "pip help uninstall")' };
+      return { pip: { op: 'uninstall', names } };
+    }
+    if (sub === 'list' || sub === 'freeze') return { pip: { op: sub } };
+    if (sub === 'show') {
+      if (!args[1]) return { text: 'ERROR: Please provide a package name or names.' };
+      return { pip: { op: 'show', names: args.slice(1) } };
+    }
+    return { text: 'ERROR: unknown command "' + sub + '" (try pip help)' };
+  }
+
+  async function pipCall(path, body) {
+    const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+    if (!r.ok) throw new Error('the app server answered ' + r.status);
+    return r.json();
+  }
+  async function pipRun(job) {
+    try {
+      if (job.op === 'install') {
+        const lines = [], send = [];
+        for (const n of job.names) {
+          if (BUNDLED.includes(baseName(n))) lines.push('Requirement already satisfied: ' + n + ' (bundled with the sandbox)');
+          else send.push(n);
+        }
+        if (send.length) {
+          const res = await pipCall('/api/pylibs/install', { names: send, upgrade: !!job.upgrade });
+          lines.push(...(res.lines || []));
+          if (res.installed && res.installed.length) { A.interp.refreshLibs?.(); close(); }
+        }
+        return { ok: true, text: lines.join('\n') };
+      }
+      if (job.op === 'uninstall') {
+        const res = await pipCall('/api/pylibs/uninstall', { names: job.names.filter(n => !BUNDLED.includes(baseName(n))) });
+        const lines = job.names.filter(n => BUNDLED.includes(baseName(n))).map(n => 'ERROR: ' + n + ' is bundled with the sandbox and cannot be removed');
+        lines.push(...(res.lines || []));
+        A.interp.refreshLibs?.(); close();
+        return { ok: true, text: lines.join('\n') };
+      }
+      const installed = (await pipCall('/api/pylibs')).packages || [];
+      if (job.op === 'freeze') {
+        return { ok: true, text: SHIPPED.map(([n, v]) => [n, v]).concat(installed.map(p => [p.name, p.version]))
+          .sort((a, b) => a[0].localeCompare(b[0])).map(([n, v]) => n + '==' + v).join('\n') };
+      }
+      if (job.op === 'list') {
+        const rows = SHIPPED.concat(installed.map(p => [p.name, p.version, 'data\\python-libs'])).sort((a, b) => a[0].localeCompare(b[0]));
+        const w0 = Math.max(7, ...rows.map(r => r[0].length)), w1 = Math.max(7, ...rows.map(r => r[1].length));
+        const line = r => r[0].padEnd(w0) + ' ' + r[1].padEnd(w1) + ' ' + r[2];
+        return { ok: true, text: [line(['Package', 'Version', 'Location']), '-'.repeat(w0) + ' ' + '-'.repeat(w1) + ' ' + '-'.repeat(20), ...rows.map(line)].join('\n') };
+      }
+      if (job.op === 'show') {
+        const out = [];
+        for (const n of job.names) {
+          const s = SHIPPED.find(r => r[0] === baseName(n));
+          const p = installed.find(x => baseName(x.name) === baseName(n));
+          if (s) out.push('Name: ' + s[0] + '\nVersion: ' + s[1] + '\nLocation: ' + s[2] + '\nRequires: \nInstaller: bundled');
+          else if (p) out.push('Name: ' + p.name + '\nVersion: ' + p.version + '\nLocation: data\\python-libs\\' + p.file + '\nRequires: ' + (p.requires || []).join(', ') + '\nTop-level: ' + (p.top || []).join(', ') + '\nSource: ' + (p.source || ''));
+          else out.push('WARNING: Package(s) not found: ' + n);
+        }
+        return { ok: true, text: out.join('\n---\n') };
+      }
+      return { ok: false, text: 'pip: unknown command' };
+    } catch (e) {
+      return { ok: false, text: 'ERROR: pip could not reach the app server (' + (e && e.message || e) + '). Packages can only be installed in the Moundshroud app with its server running.' };
+    }
   }
 
   function parse(cmd, ctx) {
@@ -160,7 +232,7 @@
     const tail = line.slice(match[0].length).trim();
     if (shellSyntax(tail)) return null;
     const args = words(tail);
-    return /^pip/.test(match[1]) ? pip(args) : python(args, ctx);
+    return /^pip/.test(match[1]) ? pip(args, ctx) : python(args, ctx);
   }
 
   /* ---- running it ---- */
@@ -191,6 +263,7 @@
 
   async function run(spec) {
     if (typeof A === 'undefined' || !A.interp || !A.interp.session) return { ok: false, text: 'python: the code interpreter is not loaded.' };
+    if (spec.pip) return pipRun(spec.pip);
     if (!session) session = A.interp.session();
     try {
       const libsReady = await libs();

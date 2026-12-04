@@ -43,7 +43,8 @@
   const fmtOpt = m => {
     const base = A.modelOrder ? A.modelOrder.label(m) : (m.name + (m.size ? ' \u00b7 ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''));
     const tag = srcTag(m.source);
-    return tag ? (base + ' [' + tag + ']') : base;
+    const vis = (m.hasVision || m.hasProjector) ? ' \u00b7 \uD83D\uDC41\uFE0F Vision' : '';
+    return (tag ? (base + ' [' + tag + ']') : base) + vis;
   };
 
   async function render(el) {
@@ -51,16 +52,16 @@
       '<div class="hr-hero"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 style="flex:1">\u2697\uFE0F Heretic</h2>' +
       '<button class="ib2" id="hrtut" type="button" title="Step-by-step interactive guide">\uD83C\uDF93 Guide</button>' +
       '<a class="ib2" href="https://github.com/p-e-w/heretic" target="_blank" rel="noopener noreferrer" style="text-decoration:none">GitHub: p-e-w/heretic \u2197</a></div>' +
-      '<div class="mute">Make a separate Heretic version of a supported language model. Choose a downloaded model, a GGUF file, or a Hugging Face model folder or ID.</div></div>' +
+      '<div class="mute">Make a separate Heretic (abliterated) version of any text or vision/multimodal AI model. Choose a downloaded Ollama, LM Studio, or Hugging Face model — vision encoders and projectors are preserved automatically.</div></div>' +
       '<div id="hrsetup"></div>' +
       '<div class="hr-grid">' +
         '<div>' +
           '<div class="hr-card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><b>Runs</b><button class="ib2" id="hrnew" type="button">+ New run</button></div><div id="hrjobs"></div></div>' +
           '<div class="hr-card"><b>How it works</b><ol style="padding-left:18px;margin:8px 0 0;font-size:12.5px;color:var(--mute);line-height:1.55">' +
-            '<li><b>Pick your model.</b> Heretic must support its architecture, and it must fit your hardware. Compatible GGUF files can be unpacked locally.</li>' +
+            '<li><b>Pick any model (text or vision).</b> Downloaded GGUFs (including vision models with separate <code>mmproj</code> projectors or embedded vision weights) unpack locally and keep their vision weights intact.</li>' +
             '<li><b>Choose a preset</b> (Decensor, Reduce AI slop, Reduce sycophancy, Make terse, or custom TOML).</li>' +
-            '<li><b>Optuna TPE optimizes</b> the steering parameters while preserving model intelligence (low KL divergence).</li>' +
-            '<li><b>Save a separate version.</b> A merged model uses disk space for its changed weights and needs temporary workspace. An adapter uses less space and depends on its base model.</li>' +
+            '<li><b>Optuna TPE optimizes</b> the language-layer steering parameters while preserving intelligence (low KL divergence) and leaving vision/audio encoders untouched.</li>' +
+            '<li><b>Save a separate version.</b> Merged models import straight into Ollama &amp; LM Studio with vision weights preserved. Adapters use less space and depend on a Hugging Face base.</li>' +
           '</ol></div>' +
         '</div>' +
         '<div id="hrmain"></div>' +
@@ -252,9 +253,12 @@
         if (outNameInp && !outNameInp.dataset.edited) outNameInp.value = slugify(hit.name);
         if (note) {
           note.textContent = hit.source === 'hf-cache'
-            ? 'Ready in local Hugging Face cache (no unpacking needed).'
-            : hit.hasProjector ? 'This model has separate vision weights. Use the complete Hugging Face model.'
-              : 'Heretic will try to unpack this ' + srcTag(hit.source) + ' GGUF locally.';
+            ? (hit.hasVision ? '\uD83D\uDC41\uFE0F Vision model ready in local Hugging Face cache (vision encoder preserved automatically).' : 'Ready in local Hugging Face cache (no unpacking needed).')
+            : hit.hasProjector
+              ? '\uD83D\uDC41\uFE0F Vision model (separate projector detected) \u2014 Heretic will unpack the ' + srcTag(hit.source) + ' language weights and automatically preserve & re-attach the original vision projector.'
+              : hit.hasVision
+                ? '\uD83D\uDC41\uFE0F Vision model \u2014 Heretic will unpack this ' + srcTag(hit.source) + ' GGUF locally and preserve its vision weights automatically.'
+                : 'Heretic will unpack this ' + srcTag(hit.source) + ' GGUF locally (or fall back to Hugging Face if needed).';
         }
       } else if (note) {
         note.textContent = 'Enter a Hugging Face model ID or browse for a local model.';
@@ -357,7 +361,9 @@
 
       main.innerHTML = '<div class="hr-card">' +
         '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<b style="font-size:16px;flex:1">' + esc(j.mode === 'reproduce' ? j.reproduce : j.model) + '</b>' + badge +
+          '<b style="font-size:16px;flex:1">' + esc(j.mode === 'reproduce' ? j.reproduce : j.model) + '</b>' +
+          (j.visionPreserved ? '<span class="hr-badge ok">\uD83D\uDC41\uFE0F Vision preserved</span>' : j.hasVision ? '<span class="hr-badge">\uD83D\uDC41\uFE0F Vision</span>' : '') +
+          badge +
           (active ? '<button class="ib2 dang" id="hrstop" type="button">\u25A0 Stop</button>' : '<button class="ib2" id="hropen" type="button">\uD83D\uDCC2 Open folder</button><button class="ib2" id="hrback" type="button">+ New run</button>') +
         '</div>' +
         '<div class="mute" style="margin-top:4px">Mode: <b>' + esc(j.mode) + '</b> \u00b7 Preset: <b>' + esc(j.preset) + '</b> \u00b7 Quant: <b>' + esc(j.quantization) + '</b>' + (j.nTrials ? ' \u00b7 Trials: <b>' + (p.trial || 0) + '/' + j.nTrials + '</b>' : '') + ' \u00b7 Started ' + esc(fmtWhen(j.startedAt)) + '</div>' +

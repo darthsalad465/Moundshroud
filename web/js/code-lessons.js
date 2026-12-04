@@ -64,11 +64,12 @@
   const keysTip = what => '<div class="small mute cl-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> ' + what + ' · <kbd>Enter</kbd> new line (keeps the indent) · <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> indent · <kbd>Ctrl</kbd>+<kbd>/</kbd> comment · <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo</div>';
   /* make a textarea behave like a code editor. Edits go through insertText so Ctrl+Z and Ctrl+Y still undo and redo them.
      data-ownkeys excludes app-wide shortcuts. Capture lets these language-specific edits run before the shared editor's defaults. */
-  function editorKeys(ed, lg, submit, profile) {
+  function editorKeys(ed, language, submit, profile) {
     ed.setAttribute('data-ownkeys', '');
     const put = (text, a, b) => PW.replace(ed, text, a, b);
     ed.addEventListener('keydown', e => {
       if (e.defaultPrevented || e.isComposing || ed.readOnly) return;
+      const lg = typeof language === 'function' ? language() : language;
       const ind = lg === 'python' || /^(c|cpp|holyc|java|csharp|go|rust|kotlin|swift|php|asm)$/.test(lg) ? '    ' : '  ';
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); submit(); return; }
       const v = ed.value, s = ed.selectionStart, n = ed.selectionEnd, ls0 = s ? v.lastIndexOf('\n', s - 1) + 1 : 0;
@@ -219,7 +220,9 @@
     if (ex.k === 'predict') return '<b>' + esc(ex.q || 'What does this print?') + '</b>' + codeWithLines(ex.code) + '<div class="row" style="gap:8px;flex-wrap:wrap"><textarea id="clans" class="cl-ans" rows="1" spellcheck="false" autocomplete="off" placeholder="Type the output (Enter makes a new line)"></textarea><button class="pri" data-cl="check">✓ Check</button>' + hs + '</div><div class="small mute cl-keys"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> checks · <kbd>Enter</kbd> new line</div>';
     if (ex.k === 'fix') return '<b>Line ' + ex.line + ' has a bug. Type the corrected line.</b>' + codeWithLines(ex.code, ex.line) + '<div class="row" style="gap:8px;flex-wrap:wrap"><textarea id="clans" class="cl-ans" rows="1" spellcheck="false" autocomplete="off">' + esc(ex.code.split('\n')[ex.line - 1].trim()) + '</textarea><button class="pri" data-cl="check">✓ Check</button>' + hs + '</div>' + keysTip('checks');
     if (ex.k === 'blank') return '<b>Fill in the blank' + (ex.ans.length > 1 ? 's' : '') + '.</b>' + blanksHtml(ex.code) + '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="pri" data-cl="check">✓ Check</button>' + hs + '</div><div class="small mute cl-keys"><kbd>Enter</kbd> or <kbd>Tab</kbd> next blank · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> checks</div>';
-    if (ex.k === 'choice') return '<b>' + esc(ex.q) + '</b>' + (ex.code ? codeWithLines(ex.code) : '') + ex.opts.map((o, k) => '<button class="ib cl-opt" data-cl="pick" data-i="' + k + '">' + esc(o) + '</button>').join('');
+    if (ex.k === 'choice') return '<b>' + esc(ex.q) + '</b>' + (ex.code ? codeWithLines(ex.code) : '') +
+      (ex.result == null ? '' : '<div class="small">Recorded result</div><pre class="cl-pre">' + esc(ex.result) + '</pre>') +
+      ex.opts.map((o, k) => '<button class="ib cl-opt" data-cl="pick" data-i="' + k + '">' + esc(o) + '</button>').join('') + hs;
     return '';
   }
   /* ----- Scratch lessons get the real block editor, not a textarea: the lesson's script arrives as blocks ----- */
@@ -251,6 +254,11 @@
       (u ? unitGuideHtml(u.id, false) : '') +
       '<div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button class="ib" data-cl="lwhy">🤖 Explain WHY this works step-by-step</button><button class="ib" data-cl="lwhystop" id="clwhystop" hidden>■ Stop</button></div><div id="clwhy" class="cl-ai"></div>';
     const resume = mission?.lesson === l.id ? '<button class="ib" data-cl="mission" data-id="' + l.lang + '">Return to mission</button>' : '';
+    const source = l.source && lessonById(l.source);
+    const reference = source ? '<button class="ib" data-cl="lesson" data-id="' + esc(source.id) + '">Review ' + esc(source.t) + '</button>' : '';
+    const worked = l.worked ? '<details class="cl-guide" open><summary>Worked example</summary><div class="cl-guide-body">' +
+      '<pre class="cl-pre">' + esc(l.worked.code) + '</pre><p><strong>Result</strong> <code>' + esc(l.worked.result) +
+      '</code></p><p>' + esc(l.worked.rule) + '</p></div></details>' : '';
     const instructions = {
       run: 'Read the starter code. Make one small change, then choose Run and check. The Output box below shows what happened.',
       html: 'Change one part of the starter text, then look at the preview. Choose Check when the page matches the task.',
@@ -261,9 +269,9 @@
     };
     return '<div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap"><button class="ib" data-cl="lang" data-id="' + l.lang + '">← ' + esc(x.n) + '</button>' + resume + (u ? unitStepsButton(u, load()) : '') + '<span class="small mute">' + (u ? 'Unit ' + u.n + ' · ' + esc(u.t) + ' · ' : '') + C.LEVELS[l.lv] + ' · ' + (l.proj ? '🛠 mini project' : 'lesson ' + (i + 1) + ' of ' + list.length) + (done ? ' · ✅ done' : '') + '</span></div>' +
       '<div class="cl-card"><b style="font-size:18px">' + (l.proj ? '🛠️' : x.ic) + ' ' + esc(l.t) + '</b><div style="margin-top:6px;line-height:1.6">' + esc(l.teach) + '</div>' +
-      (extras ? '<details class="cl-guide"><summary>More detail and reference notes</summary>' + extras + '</details>' : '') +
-      '</div><div class="cl-card"><p><strong>What to do</strong><br>' + esc(instructions[l.ex.k] || '') + '</p>' + exBody(l, true) + '<div id="clfb"></div></div>' +
-      (l.lang === 'scratch' ? scratchLessonBody(l) : '');
+      worked + reference + (extras ? '<details class="cl-guide"><summary>More detail and reference notes</summary>' + extras + '</details>' : '') +
+      '</div><div class="cl-card"><p><strong>What to do</strong><br>' + esc(instructions[l.ex.k] || '') + '</p>' + exBody(l, true) + '<div id="clfb" role="status"></div></div>' +
+      (l.lang === 'scratch' && !l.source && !l.worked ? scratchLessonBody(l) : '');
   }
   async function explainLessonWhy() {
     const l = curL, box = H && H.querySelector('#clwhy'), stop = H && H.querySelector('#clwhystop');
@@ -1372,6 +1380,13 @@
   }
 
   /* every answer comes here; lessons award points, bosses and speed rounds keep score, AI practice counts toward its badge */
+  function lessonExplanation(l) {
+    const { ex } = l;
+    const rule = ex.explain || l.deep || l.teach;
+    const answer = ex.k === 'choice' ? ex.opts[ex.a] : ex.k === 'predict' ? ex.ans[0] : '';
+    return (answer ? '<p><strong>Answer</strong> <code>' + esc(answer).replace(/\n/g, '<br>') + '</code></p>' : '') +
+      (rule ? '<p><strong>Why it works</strong><br>' + esc(rule).replace(/\n/g, '<br>') + '</p>' : '');
+  }
   function feedback(ok, msg) {
     if (view === 'boss') return bossAnswer(ok);
     if (view === 'speed') return speedAnswer(ok);
@@ -1383,7 +1398,8 @@
       const step = nx ? '<button class="pri" data-cl="lesson" data-id="' + nx.id + '">Next: ' + esc(nx.t) + ' →</button>' : u && C.hasBoss(u) && !s.boss[u.id] ? '<button class="pri" data-cl="boss" data-id="' + u.id + '">👑 Unit done! Face the boss →</button>' : '<button class="pri" data-cl="lang" data-id="' + l.lang + '">Back to ' + esc(langOf(l.lang).n) + '</button>';
       extra = '<div class="small" style="margin-top:4px">+' + (s.xp - xp0) + ' points' + (first ? '' : ' for practice') + ' · 🔥 ' + s.streak + '</div><div class="row" style="gap:8px;margin-top:8px">' + step + '</div>';
     }
-    fb.className = 'cl-fb ' + (ok ? 'cl-ok' : 'cl-no'); fb.innerHTML = '<b>' + (ok ? '✅ Correct!' : '❌ Not yet.') + '</b> ' + (msg || '') + extra;
+    const explanation = ok || l.ex.k === 'choice' ? lessonExplanation(l) : '';
+    fb.className = 'cl-fb ' + (ok ? 'cl-ok' : 'cl-no'); fb.innerHTML = '<b>' + (ok ? '✅ Correct!' : '❌ Not yet.') + '</b> ' + explanation + (msg || '') + extra;
   }
   async function run() {
     const l = curL, ed = H.querySelector('#clcode'), out = H.querySelector('#clout'), btn = H.querySelector('[data-cl="run"]'); if (!l || !ed) return;
@@ -1412,7 +1428,7 @@
     else if (ex.k === 'predict' || ex.k === 'fix') H.querySelector('#clans').value = ex.ans[0];
     else if (ex.k === 'blank') H.querySelectorAll('[data-blank]').forEach((inp, k) => { inp.value = ex.ans[k][0]; });
     else if (ex.k === 'choice') H.querySelectorAll('.cl-opt').forEach(b => { if (+b.dataset.i === ex.a) b.style.outline = '2px solid var(--ok,#3a3)'; });
-    const fb = H.querySelector('#clfb'); fb.className = 'cl-fb'; fb.innerHTML = '<span class="small mute">Here is the answer. ' + (ex.k === 'run' ? 'Run it to see it work.' : 'Check it to move on.') + (view === 'lesson' ? ' (Fewer points when the answer was shown.)' : '') + '</span>';
+    const fb = H.querySelector('#clfb'); fb.className = 'cl-fb'; fb.innerHTML = '<span class="small mute">Here is the answer. ' + (ex.k === 'run' ? 'Run it to see it work.' : ex.k === 'choice' ? 'Choose it to move on.' : 'Check it to move on.') + (view === 'lesson' ? ' (Fewer points when the answer was shown.)' : '') + '</span>' + (view === 'lesson' ? lessonExplanation(l) : '');
   }
   function onClick(e) {
     const el = e.target.closest('[data-cl]'); if (!el || !H.contains(el)) return; const k = el.dataset.cl;
@@ -1547,12 +1563,13 @@
     if (k === 'hint') { const fb = H.querySelector('#clfb'); fb.className = 'cl-fb'; fb.innerHTML = '💡 <code style="white-space:pre-wrap">' + esc(curL.ex.hint || 'Read the lesson text again.') + '</code>'; return; }
     if (k === 'pick') {
       const l = curL, i = +el.dataset.i, ok = i === l.ex.a; H.querySelectorAll('.cl-opt').forEach(b => { b.disabled = true; if (+b.dataset.i === l.ex.a) b.style.outline = '2px solid var(--ok,#3a3)'; }); if (!ok) el.style.outline = '2px solid var(--bad,#c33)';
-      if (view === 'lesson') return feedback(ok, ok ? '' : 'The right answer is marked in green. <button class="ib" data-cl="lesson" data-id="' + l.id + '">Try again</button>');
+      if (view === 'lesson') return feedback(ok, ok ? '' : '<button class="ib" data-cl="lesson" data-id="' + l.id + '">Try again</button>');
       if (view === 'ai' && !ok) { const fb = H.querySelector('#clfb'); fb.className = 'cl-fb cl-no'; fb.innerHTML = '<b>❌ Not this time.</b> The right answer is marked in green.<div style="margin-top:8px"><button class="pri" data-cl="aq">✏️ Another question</button></div>'; return; }
       return feedback(ok);
     }
   }
   A.codeLessons = {
+    bindEditor: editorKeys,
     velatoMidi: velatoMidiNotes,       // for checks: a Velato .mid file to note names, as Open a .mid reads it
     render: host => {
       cancelPlay(); H = host; if (!document.getElementById('codelcss')) { const s = document.createElement('style'); s.id = 'codelcss'; s.textContent = css + playCss; document.head.appendChild(s); }

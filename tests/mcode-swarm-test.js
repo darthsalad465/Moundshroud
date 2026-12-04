@@ -1,3 +1,4 @@
+// Tests mcode swarm and team runs against scripted fake models: planning, direction from the orchestrator, review and results.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');

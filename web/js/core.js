@@ -9,6 +9,25 @@ const A = { caps: {}, tabs: {}, order: [], cur: 'home', ready: [], version: '1.1
 /* the helpers pages reach for most often. `esc` lives on A as well as at the top level, because half the pages call
    A.esc() inside a virtual-list renderer; without it those lists drew nothing at all. */
 A.esc = esc;
+(() => {
+  const dp = (typeof window !== 'undefined' && window.MOUNDSHROUD_DESKTOP && window.MOUNDSHROUD_DESKTOP.platform) || '';
+  const nav = (typeof navigator !== 'undefined' && (navigator.platform || navigator.userAgent || '')) || '';
+  const isWin = dp ? dp === 'win32' : /win/i.test(nav);
+  const isLinux = dp ? dp === 'linux' : (!isWin && /linux|x11/i.test(nav));
+  A.platform = {
+    platform: dp || (isWin ? 'win32' : isLinux ? 'linux' : 'darwin'),
+    os: isWin ? 'windows' : isLinux ? 'linux' : 'mac',
+    isWin, isLinux,
+    labels: isWin
+      ? { os: 'Windows', fileManager: 'File Explorer', shell: 'PowerShell', terminal: 'Windows Terminal', startAtLogin: 'Start with Windows', settings: 'Windows Settings', trash: 'Recycle Bin', dataDir: '%LOCALAPPDATA%\\Moundshroud', exeSuffix: '.exe' }
+      : { os: 'Linux', fileManager: 'Files', shell: 'Bash', terminal: 'Terminal', startAtLogin: 'Start at login', settings: 'System Settings', trash: 'Trash', dataDir: '~/.local/share/moundshroud', exeSuffix: '' }
+  };
+  if (typeof fetch === 'function') {
+    fetch('/api/platform').then(r => r.ok ? r.json() : null).then(d => {
+      if (d && d.labels) Object.assign(A.platform, d);
+    }).catch(() => {});
+  }
+})();
 
 const nowMs = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
 A.api = async (path, body) => {

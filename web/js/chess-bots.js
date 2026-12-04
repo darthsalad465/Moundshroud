@@ -143,7 +143,7 @@
     q('bpick').onclick = () => gallery(ctx);
     head(); deals();
     const api = {
-      head, say, deals,
+      head, say, deals, choose: tab => gallery(ctx, tab),
       reset() { log = []; L().innerHTML = ''; head(); },
       event(ev, d) {
         if (dead) return; const c = ctx.get(), b = cur(c.elo), n = c.hist.length;
@@ -168,17 +168,19 @@
     ui = api; return api;
   };
 
-  const gallery = ctx => {
-    let tab = mode === 'elo' ? 'chars' : 'learn';
-    A.dlg('<div class="hd"><b>🎭 Choose your opponent</b></div><div class="bd" style="max-height:70vh;overflow:auto"><div class="row" id="gtabs" style="gap:6px;margin-bottom:10px"><button class="ib" data-t="chars">🎭 Characters (' + R.length + ')</button><button class="ib" data-t="learn">🧠 Learning bots</button></div><div id="gbody"></div><div class="row" style="margin-top:10px"><span class="sp"></span><button class="pri" id="bgx">Close</button></div></div>', true);
+  const gallery = (ctx, initial) => {
+    let tab = initial || (ctx.get().agent ? 'agents' : mode === 'elo' ? 'chars' : 'learn');
+    A.dlg('<div class="hd"><b>🎭 Choose your opponent</b></div><div class="bd" style="max-height:70vh;overflow:auto"><div class="row" id="gtabs" style="gap:6px;margin-bottom:10px"><button class="ib" data-t="chars">🎭 Characters (' + R.length + ')</button><button class="ib" data-t="learn">🧠 Learning bots</button>' + (ctx.selectAgent ? '<button class="ib" data-t="agents">My AI agents</button>' : '') + '</div><div id="gbody"></div><div class="row" style="margin-top:10px"><span class="sp"></span><button class="pri" id="bgx">Close</button></div></div>', true);
     const body = () => document.getElementById('gbody');
     const show = t => {
       tab = t; document.querySelectorAll('#gtabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+      body()._chessAgents = null; body().onclick = null;
+      if (t === 'agents') { ChessAgents.select(body(), ctx); return; }
       if (t === 'learn') { if (window.ChessNeg && ChessNeg.renderSpecial) ChessNeg.renderSpecial(body(), ctx); else body().textContent = 'Not available.'; return; }
       const cur0 = mode === 'elo' ? bot(ctx.get().elo).e : -1;
       body().innerHTML = '<div class="small mute" style="margin-bottom:8px">Every strength level is a different character. Higher means stronger. Starting a new game applies the choice.</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px">' +
         R.map(b => '<button class="thm" data-e="' + b.e + '" style="text-align:left;padding:10px;border-radius:12px;border:2px solid ' + (b.e === cur0 ? 'var(--acc)' : 'var(--line)') + ';background:var(--panel2);color:var(--text)"><div class="row" style="gap:8px"><span style="font-size:28px">' + (window.PetAnim ? PetAnim.html(b.i) : b.i) + '</span><div><b>' + esc(b.n) + '</b><div class="small" style="color:var(--acc2)">' + b.e + ' Elo</div></div></div><div class="small" style="margin-top:4px">' + esc(b.t) + '</div><div class="small mute">' + esc(b.bio) + '</div></button>').join('') + '</div>';
-      body().onclick = e => { const c = e.target.closest('[data-e]'); if (c) { api.setMode('elo'); ctx.setElo(+c.dataset.e); A.closeDlg(); A.toast('Opponent: ' + bot(+c.dataset.e).n + '. Start a new game to play them.', 3500); } };
+      body().onclick = async e => { const c = e.target.closest('[data-e]'); if (c) { if (ctx.selectBuiltIn) { if (!await ctx.selectBuiltIn('elo', +c.dataset.e)) return; } else { api.setMode('elo'); ctx.setElo(+c.dataset.e); } A.closeDlg(); A.toast('Opponent: ' + bot(+c.dataset.e).n + '. Start a new game to play them.', 3500); } };
     };
     document.getElementById('gtabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
     document.getElementById('bgx').onclick = A.closeDlg; show(tab);

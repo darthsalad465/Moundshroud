@@ -1,3 +1,5 @@
+// Agent › Team page: set up the roles and models of an mcode team, pick its project folder, start it, and follow
+// each member's work live through /api/mcode-team/.
 (() => {
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const prefix = '/api/mcode-team/';

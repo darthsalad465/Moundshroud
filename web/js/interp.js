@@ -147,7 +147,21 @@
     '    _plt.show = lambda *a, **k: None\n' +
     'except Exception:\n' +
     '    pass';
-  let bundledLibs = null;
+  /* Under flask, app.run() would try to open a network port, which the sealed sandbox does not have. It is replaced
+     with a request to the app's own test client, so running a Flask script prints the page at / instead of failing. */
+  const FLASK_RUN = 'try:\n' +
+    '    import flask as _fl\n' +
+    '    def _sandbox_run(self, host=None, port=None, debug=None, load_dotenv=True, **kw):\n' +
+    '        print(" * Serving Flask app %r (sandbox: no network port can be opened, so GET / is shown instead)" % self.name)\n' +
+    '        with self.test_client() as _c:\n' +
+    '            _r = _c.get("/")\n' +
+    '            print(" * GET / ->", _r.status)\n' +
+    '            _b = _r.get_data(as_text=True)\n' +
+    '            print(_b[:4000] + ("\\n[... truncated]" if len(_b) > 4000 else ""))\n' +
+    '    _fl.Flask.run = _sandbox_run\n' +
+    'except Exception:\n' +
+    '    pass';
+  let bundledLibs = null, installedLibs = null;
   function loadBundled() {
     if (!bundledLibs) {
       const base = A.interpreterAssets || location.origin + '/web/vendor/';
@@ -157,7 +171,29 @@
         return { name: lib.name, data: new Uint8Array(await response.arrayBuffer()) };
       })).catch(() => { bundledLibs = null; return []; });
     }
-    return bundledLibs;
+    return Promise.all([bundledLibs, loadInstalled()]).then(([a, b]) => a.concat(b));
+  }
+  /* Packages added with pip install in the moundshell: the server keeps the wheels in data\python-libs (lib/pylibs.js).
+     Without the server (the standalone desktop build) this is simply empty. */
+  function loadInstalled() {
+    if (!installedLibs) {
+      installedLibs = (async () => {
+        const r = await fetch('/api/pylibs', { cache: 'no-store' });
+        if (!r.ok) return [];
+        const list = ((await r.json()).packages || []).filter(p => p && /^[A-Za-z0-9._+-]+\.whl$/.test(p.file));
+        return Promise.all(list.map(async p => {
+          const w = await fetch('/api/pylibs/file?name=' + encodeURIComponent(p.file), { cache: 'no-store' });
+          if (!w.ok) throw new Error(p.file + ' is unavailable');
+          return { name: p.file, data: new Uint8Array(await w.arrayBuffer()), top: Array.isArray(p.top) ? p.top.map(String) : [] };
+        }));
+      })().catch(() => { installedLibs = null; return []; });
+    }
+    return installedLibs;
+  }
+  /* after pip install or uninstall: fetch the list again, and start a fresh shared worker so a removed package is gone */
+  function refreshLibs() {
+    installedLibs = null;
+    if (py) { try { py.close(); } catch (e) { } py = null; }
   }
 
   /* ---------- Python ---------- */
@@ -180,13 +216,16 @@
       'self.onmessage=async e=>{if(e.data&&e.data.hostReply){const q=self.__msPend.get(e.data.hostReply.id);if(q){self.__msPend.delete(e.data.hostReply.id);const d=e.data.hostReply;d.error?q.no(new Error(String(d.error))):q.ok(d.value);}return;}' +
       'const {id,code,files,collectFigures,libs,argv}=e.data;out=[];err=[];cut.o=0;cut.ox=0;cut.e=0;cut.ex=0;const t0=Date.now();let res={id},pkgErr="";' +
       'try{await ready;' +
-      'if(libs&&libs.length){try{P.FS.mkdir("/libs");}catch(x){}for(const l of libs){try{P.FS.writeFile("/libs/"+l.name,new Uint8Array(l.data));}catch(x){}}' +
-      'try{await P.runPython("import sys; [sys.path.insert(0, p) for p in "+JSON.stringify(libs.map(l=>"/libs/"+l.name))+"]");}catch(x){}}' +
+      /* a .zip goes on sys.path as it is; a .whl (from pip install in the moundshell) is unpacked once into /libs/site,
+         which also lets a compiled Pyodide wheel such as MarkupSafe load its .so */
+      'if(libs&&libs.length){try{P.FS.mkdir("/libs");}catch(x){}self.__whl=self.__whl||new Set();const zips=[];let site=false;for(const l of libs){try{if(/\\.whl$/i.test(l.name)){site=true;if(!self.__whl.has(l.name)){P.unpackArchive(new Uint8Array(l.data),"zip",{extractDir:"/libs/site"});self.__whl.add(l.name);}}else{P.FS.writeFile("/libs/"+l.name,new Uint8Array(l.data));zips.push("/libs/"+l.name);}}catch(x){err.push("warning: "+l.name+" could not be loaded: "+(x&&x.message||x)+"\\n");}}' +
+      'try{await P.runPython("import sys, importlib\\nfor p in "+JSON.stringify(zips.concat(site?["/libs/site"]:[]))+":\\n    if p not in sys.path: sys.path.insert(0, p)\\nimportlib.invalidate_caches()");}catch(x){}}' +
       'try{await P.runPython(argv?"import os, sys; os.makedirs(\'/data\', exist_ok=True); os.chdir(\'/data\'); sys.argv = "+JSON.stringify(argv):"import os; os.makedirs(\'/data\', exist_ok=True); os.chdir(\'/data\')");}catch(x){}' +
       '(files||[]).forEach(f=>{try{P.FS.writeFile("/data/"+f.name.replace(/[\\\\/:*?"<>|]/g,"_"),f.text);}catch(x){}});' +
       '// pygame, turtle and tkinter come from the bundled shim, so the import scan must not look for a wheel of them\n' +
       'const scan=String(code).replace(/^[ \\t]*(?:import|from)[ \\t]+(?:pygame|turtle|tkinter(?:\.[a-z_]+)?)\\b.*$/gm,"");' +
-      'const noscan=e.data.noScan||[];const scan2=noscan.length?scan.split("\\n").filter(l=>{const t=l.trim();return !noscan.some(n=>t==="import "+n||t.startsWith("import "+n+" ")||t.startsWith("from "+n+" ")||t.startsWith("from "+n+"."));}).join("\\n"):scan;' +
+      /* the import names of installed wheels are already on disk, so the bundled package loader must not look them up */
+      'const noscan=(e.data.noScan||[]).concat(...(libs||[]).map(l=>Array.isArray(l.top)?l.top:[]));const scan2=noscan.length?scan.split("\\n").filter(l=>{const t=l.trim();return !noscan.some(n=>t==="import "+n||t.startsWith("import "+n+" ")||t.startsWith("from "+n+" ")||t.startsWith("from "+n+"."));}).join("\\n"):scan;' +
       'for(let a=0;a<2;a++){try{await P.loadPackagesFromImports(scan2,{messageCallback:()=>{},errorCallback:m=>{if(!pkgErr)pkgErr=String(m);}});break;}catch(x){if(a)throw x;}}' +
       'if(/matplotlib|pygame|turtle|plt\\./.test(code)){try{await P.loadPackage("matplotlib",{messageCallback:()=>{},errorCallback:m=>{if(!pkgErr)pkgErr=String(m);}});}catch(x){}try{await P.runPythonAsync("import matplotlib\\nmatplotlib.use(\\"AGG\\")");}catch(x){}}' +
       /* Pillow is what actually draws a tkinter window, so it is fetched and then *verified* three times: one failed
@@ -199,6 +238,8 @@
       'if(!pil){try{pil=await pilWheel();}catch(y){const w=String(y&&y.message||y);pkgErr=(pkgErr?pkgErr+"; ":"")+"the wheel itself: "+w;}}' +
       'if(!pil)err.push("warning: Pillow could not be loaded, and it is what draws a tkinter window here. Every run tries again."+(pkgErr?" ("+pkgErr+")":"")+"\\n");' +
       'try{await P.runPythonAsync("import tkinter");}catch(x){}}' +
+      /* Flask cannot open a port in the sandbox: app.run() shows the response to GET / instead */
+      'if(libs&&libs.some(l=>Array.isArray(l.top)&&l.top.includes("flask"))&&/\\bflask\\b/i.test(code)){try{await P.runPythonAsync(' + JSON.stringify(FLASK_RUN) + ');}catch(x){}}' +
       'try{await P.runPythonAsync(' + JSON.stringify(CLEAR_FIGS) + ');}catch(x){}' +
       /* show() has no window here; the figures are collected after the run, so it must not print a warning */
       'try{await P.runPythonAsync(' + JSON.stringify(SILENT_SHOW) + ');}catch(x){}' +
@@ -217,7 +258,7 @@
   }
   async function runPython(code, opts = {}) {
     const { files, isolated, signal, collectFigures = true, libs, argv } = opts;
-    const bundled = libs && libs.length ? libs : await loadBundled();
+    const bundled = libs && libs.length ? libs.concat((await loadInstalled()).filter(w => !libs.some(l => l.name === w.name))) : await loadBundled();
     if (isolated) {
       const me = pyWorker();
       let abort;
@@ -246,11 +287,15 @@
     const figures = Array.isArray(result.figures)
       ? result.figures.filter(item => typeof item === 'string' && item.length <= 4 * 1024 * 1024 && /^[A-Za-z0-9+/]+={0,2}$/.test(item)).slice(-4)
       : [];
+    /* a missing package can be added from the moundshell, so the error says how */
+    const missing = /No module named '([A-Za-z0-9_]+)/.exec(String(result.error || ''));
+    const PIPNAME = { PIL: 'pillow', yaml: 'pyyaml', bs4: 'beautifulsoup4', sklearn: 'scikit-learn', dateutil: 'python-dateutil', cv2: 'opencv-python' };
+    const hint = missing ? '\nTo add it, open the Terminal (moundshell) and run: pip install ' + (PIPNAME[missing[1]] || missing[1]) + '\nThen run this code again.' : '';
     return {
       ok: !!result.ok,
       stdout: text(result.stdout),
       stderr: text(result.stderr),
-      error: result.error ? text(result.error) : undefined,
+      error: result.error ? text(result.error) + hint : undefined,
       value: result.value === undefined || result.value === null ? undefined : String(result.value).slice(0, 20000),
       figures,
       ms: Number(result.ms) || 0
@@ -385,7 +430,7 @@
         const job = chain.then(async () => {
           const w = ensure();
           await w.ready;
-          return pythonResult(w, code, o.files, o.signal, !!o.collectFigures, o.libs && o.libs.length ? o.libs : await loadBundled(), o.argv, undefined, o.hostCall, o.noScan);
+          return pythonResult(w, code, o.files, o.signal, !!o.collectFigures, o.libs && o.libs.length ? o.libs.concat((await loadInstalled()).filter(w => !o.libs.some(l => l.name === w.name))) : await loadBundled(), o.argv, undefined, o.hostCall, o.noScan);
         }).then(result => {
           if (result && !result.ok && /Stopped after|Run stopped/.test(String(result.error || ''))) api.close();
           return result;
@@ -447,7 +492,7 @@
   /* the result, as text for the AI to read */
   const asText = r => ((r.stdout || '').trim() + (r.value ? '\n' + r.value : '') + (r.ok ? '' : '\nERROR: ' + (r.error || '')) + (r.figures && r.figures.length ? '\n[' + r.figures.length + ' chart(s) shown to the user]' : '')).trim().slice(0, 6000) || '(no output)';
   const warm = () => { if (!py) { py = pyWorker(); py.ready.catch(() => { py = null; }); } };
-  A.interp = { run, firstBlock, asText, warm, LANG, session };
+  A.interp = { run, firstBlock, asText, warm, LANG, session, refreshLibs, installedLibs: loadInstalled };
   /* Automatic code execution is opt-in. Remember explicit choices. */
   const sw = document.getElementById('runcode');
   if (sw) { try { sw.checked = ls.get('runcode', '0') === '1'; } catch (e) { sw.checked = false; } sw.addEventListener('change', () => { try { ls.set('runcode', sw.checked ? '1' : '0'); } catch (e) { } }); }

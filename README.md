@@ -208,6 +208,20 @@ That launcher starts the local server if needed and opens the app window. To sta
 5. Press **Ctrl+K** to search chats, notes, files, library content, app pages, and commands.
 6. Press **F1** to open the Guide or use the walkthroughs in Settings.
 
+## Multiplayer coding workspace
+
+Open **Chat → Multiplayer workspace**, enter your display name, and choose **Host a room**. Share the room code privately. Participants paste the same code into **Join room**. The default limit is 128 people including the host.
+
+**Room chat** shows names, typing activity, human messages, and labeled model replies. Use replies and file attachments to keep context, and mark a message as an idea, task, or decision. **Ask my model in chat** runs an installed Ollama model on your device and posts its reply to the room. The private draft assistant and JavaScript or Python run output stay on your device unless you explicitly share a draft.
+
+**Analytics** shows contributor activity, model replies, tasks, decisions, edits, conflicts, and the most-edited files. It includes open tasks from recent chat with links back to their messages. **Project map** groups files by folder and shows detected references and dependents. Select a file to open it or discuss it in chat. The active room retains up to 140 recent messages, subject to its size limit. Encrypted project exports save the files.
+
+The group can edit up to 24 text files with a combined limit of 300 KB. Independent changes to the same file merge automatically. When edits overlap, the editor keeps the local draft and shows the shared version for comparison. Use **Export encrypted project** before closing the app if you want to reopen the project later. Save the displayed recovery key separately from the project file.
+
+Rooms use an invitation-authenticated ML-KEM-768 key exchange with AES-256-GCM for project contents. Each room update is encrypted once, with its key wrapped separately for each recipient. Exports use AES-256-GCM with a separately generated recovery key. The desktop build includes the required cryptography. A source checkout needs Node 24.7 or newer for room connections.
+
+The host can use a temporary Cloudflare tunnel, which exposes only a dedicated encrypted-message relay. For a stable endpoint, run `node lib/collab-relay.js` behind an HTTPS reverse proxy. It binds to `127.0.0.1:8787` by default. A self-hosted relay can use `MOUNDSHROUD_COLLAB_MAX_PARTICIPANTS` to allow up to 256 people per room. Enter the public HTTPS origin under **Relay settings**, or set `MOUNDSHROUD_COLLAB_RELAY` before launching the app. A guest only needs the invitation code. App Offline Lockdown ends the connection.
+
 ## Moundshroud Code swarm
 
 Launch `mcode --dir C:\work\your-project` from a terminal. A swarm can mix installed local models with hosted models that support tool calling.

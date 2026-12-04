@@ -168,29 +168,50 @@ const CodeFirstSteps = (() => {
   };
 
   function lessons(catalog, id) {
-    if (Object.hasOwn(starts, id)) return starts[id];
-    // Reuse the first reviewed course exercise so the syntax and answer agree with the class.
-    const item = M.deck(catalog, id)[0];
-    return item ? [fromLesson(item, orientation[id])] : [];
+    const written = starts[id] || [];
+    if (written.length >= starts.python.length) return written;
+    const unit = catalog.unitsOf(id)[0];
+    if (!unit) return written;
+    const opening = M.deck(catalog, id)[0];
+    const material = catalog.unitLessons(unit).filter(item => !item.proj && !item.source && !item.worked);
+    const examples = [...new Set([written.length ? null : opening, ...material.filter(item => item.ex.code), ...material])]
+      .filter(Boolean).slice(0, starts.python.length - written.length);
+    return written.concat(examples.map((item, i) => fromLesson(item, i === 0 && !written.length ? orientation[id] : '')));
   }
 
   function fromLesson(item, lead) {
     const { ex } = item;
+    if (item.worked && ex.k === 'predict') {
+      const { title, code, result, rule } = item.worked;
+      return {
+        title, code, result,
+        steps: [lead, rule, 'Follow the same rule with the next input and compare the two results.'].filter(Boolean),
+        practice: { prompt: 'What result do you get for this case?', code: ex.code, why: 'Result: ' + ex.ans[0] + '. ' + rule }
+      };
+    }
     const choice = ex.k === 'choice', blank = ex.k === 'blank', fix = ex.k === 'fix';
     const complete = ex.k === 'run' || ex.k === 'html';
     let code = ex.code || '', index = 0;
     if (blank) code = code.replace(/___/g, () => ex.ans[index++][0]);
     if (fix) code = code.split('\n').map((line, i) => i + 1 === ex.line ? (line.match(/^\s*/) || [''])[0] + ex.ans[0].trimStart() : line).join('\n');
     if (complete) code = ex.sol;
-    const result = choice ? ex.opts[ex.a] : blank ? ex.ans.map(words => words[0]).join(' · ') : complete ? ex.expect : ex.ans[0];
+    const answer = choice ? ex.opts[ex.a] : blank ? ex.ans.map(words => words[0]).join(' · ') : ex.k === 'html' ? item.teach : complete ? ex.expect : ex.ans[0];
     const prompt = choice || ex.q ? ex.q : blank ? 'Which piece completes the example, and what does it do?' :
-      fix ? 'What changed on the repaired line?' : complete ? 'Point to the line that does the main job. What happens if you leave it out?' :
-      'What does the example show as its result?';
+      fix ? 'Which rule tells you what the highlighted line should do?' : ex.k === 'html' ? 'Which element or rule produces the effect described above?' :
+      'Point to the expression that gives the result and explain how it gets there.';
+    const focus = {
+      run: 'Find the starting values, then trace how they reach the output.',
+      html: 'Find the opening tag or selector, then look at what it applies to.',
+      choice: code ? 'Find the part of the example that the question is about.' : 'Read the rule and think of a situation where it applies.',
+      predict: 'Find the starting values, then follow each change in order.',
+      blank: 'Read the filled piece together with the symbols or words on either side.',
+      fix: 'Check the repaired line against the surrounding instructions.'
+    };
     return {
-      title: item.t, code, result,
-      resultLabel: blank ? 'What fills the blank' : fix ? 'The repaired line' : choice ? 'What to notice' : 'Result',
-      steps: [lead, item.teach].filter(Boolean),
-      practice: { prompt, options: choice ? ex.opts : null, a: choice ? ex.a : null, why: ex.hint || item.teach }
+      title: item.t, code, result: answer,
+      resultLabel: blank ? 'What fills the blank' : fix ? 'The repaired line' : choice ? 'What to notice' : ex.k === 'html' ? 'What the markup does' : 'Result',
+      steps: [...new Set([lead || focus[ex.k], item.teach, lead ? focus[ex.k] : null, ex.explain || ex.hint].filter(Boolean))],
+      practice: { prompt, options: choice ? ex.opts : null, a: choice ? ex.a : null, why: ex.explain || ex.hint || item.teach }
     };
   }
 
@@ -224,6 +245,7 @@ const CodeFirstSteps = (() => {
           '<ol class="cl-first-explain">' + tips + '</ol>' + (item.result == null ? '' :
             '<div class="small">' + esc(item.resultLabel || 'What you would see') + '</div><pre class="cl-mission-code"><code>' + esc(item.result) + '</code></pre>') + '</section>' +
           '<section class="cl-card cl-mission-question"><h3>Try it with help</h3><p>' + esc(practice.prompt) + '</p>' +
+          (practice.code ? '<pre class="cl-mission-code"><code>' + esc(practice.code) + '</code></pre>' : '') +
           (picks || '<p class="small mute">Say the answer to yourself, then select Show me why to compare.</p>') +
           '<div data-first-feedback role="status"></div><div class="row cl-mission-actions">' +
           (index > 0 ? button('previous', '← Previous example') : '') + button('explain', 'Show me why') +

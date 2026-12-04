@@ -15,6 +15,7 @@ const CORE_DIR = app.isPackaged
   ? path.join(process.resourcesPath, 'app-core')
   : path.resolve(__dirname, '..');
 const cyberDesktopAssets = require(path.join(CORE_DIR, 'lib', 'cyber-desktop-assets'));
+const platform = require(path.join(CORE_DIR, 'lib', 'platform'));
 
 if (!app.isPackaged) {
   app.setPath('userData', path.join(CORE_DIR, 'desktop-profile'));
@@ -29,7 +30,7 @@ const EDGE_LEVELDB_DIR = path.join(CORE_DIR, 'edge-profile', 'Default', 'Local S
 const MIGRATED_MARK = path.join(DATA_DIR, '.edge-ls-migrated');
 const MIGRATED_BACKUP = path.join(DATA_DIR, 'edge-localstorage-backup.json');
 
-const ICON_PATH = path.join(WEB_DIR, 'moundshroud.ico');
+const ICON_PATH = path.join(WEB_DIR, process.platform === 'win32' ? 'moundshroud.ico' : 'logo-256.png');
 const TRAY_PNG = path.join(WEB_DIR, 'logo-64.png');
 
 const MIME = {
@@ -511,7 +512,9 @@ function registerHotkeys(attempt = 1) {
 }
 
 function buildTray() {
-  const iconFile = fs.existsSync(ICON_PATH) ? ICON_PATH : (fs.existsSync(TRAY_PNG) ? TRAY_PNG : null);
+  const iconFile = process.platform === 'win32'
+    ? (fs.existsSync(ICON_PATH) ? ICON_PATH : (fs.existsSync(TRAY_PNG) ? TRAY_PNG : null))
+    : (fs.existsSync(TRAY_PNG) ? TRAY_PNG : (fs.existsSync(ICON_PATH) ? ICON_PATH : null));
   if (!iconFile) return;
   try {
     const img = iconFile.endsWith('.ico') ? nativeImage.createFromPath(iconFile) : nativeImage.createFromPath(iconFile).resize({ width: 16, height: 16 });
@@ -520,17 +523,18 @@ function buildTray() {
     const loginArgs = app.isPackaged ? ['--background'] : [__dirname, '--background'];
     const rebuildMenu = () => {
       let openAtLogin = false;
-      try { openAtLogin = !!app.getLoginItemSettings({ path: process.execPath, args: loginArgs }).openAtLogin; } catch (e) { }
+      try { const linuxAuto = platform.autostartEnabled(); openAtLogin = linuxAuto !== null ? !!linuxAuto : !!app.getLoginItemSettings({ path: process.execPath, args: loginArgs }).openAtLogin; } catch (e) { }
       tray.setContextMenu(Menu.buildFromTemplate([
         { label: 'Open / Hide Moundshroud  (Ctrl+Alt+A)', click: toggleMainWindow },
         { type: 'separator' },
         {
-          label: 'Start with Windows (for Ctrl+Alt+A)',
+          label: platform.labels().startAtLogin + ' (for Ctrl+Alt+A)',
           type: 'checkbox',
           checked: openAtLogin,
           click: item => {
             try {
-              app.setLoginItemSettings({
+              if (!platform.isWin() && process.platform !== 'darwin') platform.setAutostart(!!item.checked, process.execPath, loginArgs, { icon: 'moundshroud' });
+              else app.setLoginItemSettings({
                 openAtLogin: !!item.checked,
                 path: process.execPath,
                 args: loginArgs

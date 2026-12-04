@@ -1,4 +1,4 @@
-name: Build Windows Desktop Installer
+name: Build Desktop Installers (Windows & Linux)
 
 on:
   push:
@@ -26,14 +26,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: Security & Regression Gate
         run: |
-          foreach ($suite in 'security', 'offline', 'globe', 'chat-ux') {
+          foreach ($suite in 'security', 'offline', 'globe', 'chat-ux', 'collab') {
             node "tests/$suite-test.js"
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
@@ -137,7 +137,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           fail_on_unmatched_files: true
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.APP_VERSION) }}
-          name: Moundshroud ${{ env.APP_VERSION }} (Windows Desktop App)
+          name: Moundshroud ${{ env.APP_VERSION }} (Windows & Linux Desktop App)
           generate_release_notes: true
           body: |
             ## Moundshroud ${{ env.APP_VERSION }} — Windows Desktop App
@@ -145,7 +145,7 @@ jobs:
             ### Quick Install (No Setup Scripts Needed)
             1. Download **`Moundshroud-Setup-${{ env.APP_VERSION }}.exe`** below.
             2. Double-click to install (adds Start Menu & Desktop shortcuts + clean Windows Uninstaller).
-            3. Launch **Moundshroud** — runs as a true standalone desktop app (`app://moundshroud/`) with zero localhost server, zero open ports, and built-in `Ctrl+Alt+A` toggle.
+            3. Launch **Moundshroud** — runs as a standalone desktop app (`app://moundshroud/`) without a local app server. Hosting a multiplayer room can start a separate loopback relay.
 
             On the first launch Moundshroud fetches what an installer cannot carry: its own copy of Ollama, the small Qwen 3.5 models and the offline library reader (about 5 GB, one time). The welcome window shows the progress; an interrupted download carries on at the next launch, and the same items stay manageable in **Prepare → Stock up**.
 
@@ -155,3 +155,80 @@ jobs:
             desktop/dist/Moundshroud-Portable-*.exe
             desktop/dist/SHA256SUMS.txt
             ${{ steps.standalones.outputs.files }}
+
+  build-linux-installer:
+    name: Build Linux Packages (AppImage, deb, rpm, tar.gz x64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install Linux packaging tools (rpm)
+        run: sudo apt-get update && sudo apt-get install -y rpm
+
+      - name: Security, Collab & Linux Port Gate
+        run: |
+          for suite in security offline globe chat-ux collab linux-port; do
+            node "tests/${suite}-test.js"
+          done
+
+      - name: Sync version from VERSION file
+        run: |
+          VER="$(tr -d '[:space:]' < VERSION)"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VER" ]; then
+            echo "Tag must match VERSION ($VER)" >&2
+            exit 1
+          fi
+          node -e "
+            const fs = require('fs');
+            const ver = process.argv[1];
+            const pkg = JSON.parse(fs.readFileSync('desktop/package.json', 'utf8'));
+            pkg.version = ver.split('.').slice(0, 3).join('.');
+            pkg.build.buildVersion = ver;
+            fs.writeFileSync('desktop/package.json', JSON.stringify(pkg, null, 2) + '\n');
+          " "$VER"
+          echo "APP_VERSION=$VER" >> "$GITHUB_ENV"
+
+      - name: Install desktop packager dependencies
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Build Linux AppImage, deb, rpm & tar.gz
+        working-directory: desktop
+        run: npm run dist:linux -- --publish never
+
+      - name: Generate Linux SHA-256 checksums
+        run: |
+          (cd desktop/dist && sha256sum Moundshroud-*.AppImage moundshroud_*.deb moundshroud-*.rpm Moundshroud-*.tar.gz > SHA256SUMS-linux.txt)
+          cat desktop/dist/SHA256SUMS-linux.txt
+
+      - name: Upload Linux installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moundshroud-Linux-x64-${{ env.APP_VERSION }}
+          path: |
+            desktop/dist/Moundshroud-*.AppImage
+            desktop/dist/moundshroud_*.deb
+            desktop/dist/moundshroud-*.rpm
+            desktop/dist/Moundshroud-*.tar.gz
+            desktop/dist/SHA256SUMS-linux.txt
+
+      - name: Attach Linux packages to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          target_commitish: ${{ github.sha }}
+          fail_on_unmatched_files: true
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', env.APP_VERSION) }}
+          name: Moundshroud ${{ env.APP_VERSION }} (Windows & Linux Desktop App)
+          files: |
+            desktop/dist/Moundshroud-*.AppImage
+            desktop/dist/moundshroud_*.deb
+            desktop/dist/moundshroud-*.rpm
+            desktop/dist/Moundshroud-*.tar.gz
+            desktop/dist/SHA256SUMS-linux.txt

@@ -258,7 +258,7 @@
   const infoHtml = (b, kk) => { const x = info(b, kk); return (x.plays ? '<div class="small" style="margin-top:2px">Plays: ' + esc(x.plays) + '</div>' : '') + (x.trick ? '<div class="small">Its trick: ' + esc(x.trick) + '</div>' : '') + (x.weak ? '<div class="small mute">Weak spot: ' + esc(x.weak) + '</div>' : ''); };
   const gallery = ctx => {
     let tab = mode === 'elo' ? 'chars' : 'learn';
-    A.dlg('<div class="hd"><b>Choose your opponent</b></div><div class="bd" style="max-height:70vh;overflow:auto"><div class="row" id="gtabs" style="gap:6px;margin-bottom:10px"><button class="ib" data-t="chars">Characters (' + R.length + ')</button><button class="ib" data-t="learn">Learning bots</button></div><div id="gbody"></div><div class="row" style="margin-top:10px"><span class="sp"></span><button class="pri" id="bgx">Close</button></div></div>', true);
+    A.dlg('<div class="hd"><b>Choose your opponent</b></div><div class="bd" style="max-height:70vh;overflow:auto"><div class="row" id="gtabs" style="gap:6px;margin-bottom:10px"><button class="ib" data-t="chars">Characters (' + R.length + ')</button><button class="ib" data-t="learn">Learning bots</button>' + (window.MS_EMBED?.chooseAIAgent ? '<button class="ib" data-t="agents">My AI agents · Classic</button>' : '') + '</div><div id="gbody"></div><div class="row" style="margin-top:10px"><span class="sp"></span><button class="pri" id="bgx">Close</button></div></div>', true);
     const body = () => document.getElementById('gbody');
     const show = t => {
       tab = t; document.querySelectorAll('#gtabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
@@ -268,7 +268,7 @@
         R.map(b => '<button class="thm" data-e="' + b.e + '" style="text-align:left;padding:10px;border-radius:12px;border:2px solid ' + (b.e === cur0 ? 'var(--acc)' : 'var(--line)') + ';background:var(--panel2);color:var(--text)"><div class="row" style="gap:8px"><span style="font-size:28px">' + (window.PetAnim ? PetAnim.html(b.i) : pic(b.i)) + '</span><div><b>' + esc(b.dn || b.n) + '</b><div class="small" style="color:var(--acc2)">Elo ' + rt(b.e, b) + '</div></div></div><div class="small" style="margin-top:4px">' + (hid(b) ? '' : esc(b.t)) + (window.Opponents && Opponents.beatenHtml ? Opponents.beatenHtml(Opponents.keyOf(b)) : '') + '</div><div class="small mute">' + esc(hid(b) ? Opponents.HIDDEN : b.bio) + '</div>' + infoHtml(b) + '</button>').join('') + '</div>';
       body().onclick = e => { const c = e.target.closest('[data-e]'); if (c) { api.setMode('elo'); ctx.setElo(+c.dataset.e); A.closeDlg(); A.toast('Opponent: ' + bot(+c.dataset.e).n + '. Start a new game to play them.', 3500); } };
     };
-    document.getElementById('gtabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) show(b.dataset.t); };
+    document.getElementById('gtabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t === 'agents') { A.closeDlg(); window.MS_EMBED.chooseAIAgent(); } else show(b.dataset.t); };
     document.getElementById('bgx').onclick = A.closeDlg; show(tab);
   };
 

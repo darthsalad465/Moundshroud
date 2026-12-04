@@ -204,7 +204,14 @@
       q('lboot').onclick = () => { const n = L.bootstrap(); A.toast(n ? 'Echo learned ' + n + ' more moves from your saved games.' : 'No new saved games to learn from yet.'); draw(); };
       q('lreset').onclick = async () => { if (!(await A.confirm('Make Echo forget everything it has learned about your style?'))) return; L.resetLearning(); draw(); };
       q('lrset').onclick = () => { L.setRate(+q('lrate').value); A.toast('Rating set to ' + L.rate().r); draw(); };
-      const choose = m => { B.setMode(m); ctx.setElo(clamp(Math.round(L.rate().r / 100) * 100, 400, 2400)); A.closeDlg(); A.toast({ mirror: 'Echo', twin: 'Rival', draw: 'Equinox', tide: 'Tide', trainer: 'Trainer' }[m] + ' will be your opponent. Start a new game to play.', 3500); };
+      const choose = async m => {
+        const rating = clamp(Math.round(L.rate().r / 100) * 100, 400, 2400);
+        if (ctx.selectBuiltIn) {
+          if (!await ctx.selectBuiltIn(m, rating)) return;
+        } else { B.setMode(m); ctx.setElo(rating); }
+        A.closeDlg();
+        A.toast({ mirror: 'Echo', twin: 'Rival', draw: 'Equinox', tide: 'Tide', trainer: 'Trainer' }[m] + ' will be your opponent. Start a new game to play.', 3500);
+      };
       q('lpm').onclick = () => choose('mirror'); q('ltw').onclick = () => choose('twin'); q('leq').onclick = () => choose('draw'); q('ltd').onclick = () => choose('tide'); if (q('ltr')) q('ltr').onclick = () => choose('trainer');
       q('ltdr').onclick = async () => { if (!(await A.confirm('Reset Tide to its starting skill?'))) return; L.resetTide(); draw(); };
       /* the Trainer's two jobs from one place: turn your own games into puzzles, and open them */

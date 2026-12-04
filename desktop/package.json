@@ -1,14 +1,19 @@
 {
   "name": "moundshroud-desktop",
   "productName": "Moundshroud",
-  "version": "1.4.8",
+  "version": "2.0.0",
   "description": "Moundshroud — Private Offline AI Assistant, 3D World Globe, 3D Brain & Local Workspace",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis portable --x64",
-    "dist:nsis": "electron-builder --win nsis --x64"
+    "dist:nsis": "electron-builder --win nsis --x64",
+    "dist:linux": "electron-builder --linux AppImage deb rpm tar.gz --x64",
+    "dist:linux:arm64": "electron-builder --linux AppImage deb rpm tar.gz --arm64",
+    "dist:appimage": "electron-builder --linux AppImage --x64",
+    "dist:deb": "electron-builder --linux deb --x64",
+    "dist:rpm": "electron-builder --linux rpm --x64"
   },
   "dependencies": {
     "@xterm/addon-fit": "0.10.0",
@@ -16,19 +21,21 @@
     "node-pty": "1.1.0"
   },
   "devDependencies": {
-    "electron": "^35.2.0",
+    "electron": "44.12.1",
     "electron-builder": "^26.0.12"
   },
   "build": {
     "appId": "org.moundshroud.desktop",
     "productName": "Moundshroud",
     "copyright": "Copyright © Moundshroud",
-    "buildVersion": "1.4.8.5",
+    "buildVersion": "2.0.0",
     "directories": {
       "output": "dist"
     },
     "asar": true,
-    "asarUnpack": ["**/node_modules/node-pty/**"],
+    "asarUnpack": [
+      "**/node_modules/node-pty/**"
+    ],
     "npmRebuild": false,
     "files": [
       "main.js",
@@ -39,7 +46,7 @@
       "splash.html",
       "package.json",
       "!**/node-pty/**/*.pdb",
-      "!**/node-pty/prebuilds/!(*win32-x64)/**",
+      "!**/node-pty/prebuilds/!(*win32-x64|*linux-x64|*linux-arm64)/**",
       "!**/node-pty/{deps,src,third_party}/**"
     ],
     "extraResources": [
@@ -63,6 +70,8 @@
           "scripts/heretic-setup.ps1",
           "scripts/heretic_cli.py",
           "scripts/heretic_prepare.py",
+          "scripts/heretic_vision.py",
+          "scripts/heretic_gguf_vision.py",
           "scripts/ft-setup.ps1",
           "data/cmudict.dict",
           "data/cmudict-LICENSE.txt",
@@ -76,7 +85,13 @@
           "!**/.env*",
           "!**/*.key",
           "!**/*.pem",
-          "!.author-copy"
+          "!.author-copy",
+          "setup.sh",
+          "open-moundshroud.sh",
+          "scripts/heretic-setup.sh",
+          "scripts/ft-setup.sh",
+          "scripts/toolkit-setup.sh",
+          "engines/micro/{rg,fd,jq,sd}"
         ]
       },
       {
@@ -89,11 +104,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
@@ -112,6 +131,73 @@
     },
     "portable": {
       "artifactName": "Moundshroud-Portable-${buildVersion}.${ext}"
+    },
+    "linux": {
+      "icon": "../web/logo-256.png",
+      "category": "Utility;Education;Development;",
+      "maintainer": "Moundshroud",
+      "desktop": {
+        "Name": "Moundshroud",
+        "Comment": "Private Offline AI Assistant, 3D World Globe, 3D Brain & Local Workspace",
+        "StartupWMClass": "Moundshroud",
+        "Categories": "Utility;Education;Development;"
+      },
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Moundshroud--."
+    },
+    "appImage": {
+      "artifactName": "Moundshroud--.AppImage"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libsecret-1-0"
+      ],
+      "artifactName": "moundshroud__.deb"
+    },
+    "rpm": {
+      "depends": [
+        "gtk3",
+        "libnotify",
+        "nss",
+        "libXScrnSaver",
+        "libXtst",
+        "xdg-utils",
+        "at-spi2-core",
+        "libsecret"
+      ],
+      "artifactName": "moundshroud--.rpm"
     }
   }
 }

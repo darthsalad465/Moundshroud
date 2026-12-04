@@ -156,7 +156,8 @@
   }
 
   async function changeGroup(ids, action) {
-    if (action === 'recycle' && !(await A.confirm('Move ' + ids.length + ' selected photos to the Recycle Bin?', { title: 'Recycle photos', okLabel: 'Move to Recycle Bin', danger: true }))) return;
+    const trashName = (A.platform && A.platform.labels && A.platform.labels.trash) || 'Recycle Bin';
+    if (action === 'recycle' && !(await A.confirm('Move ' + ids.length + ' selected photos to the ' + trashName + '?', { title: 'Move photos to ' + trashName, okLabel: 'Move to ' + trashName, danger: true }))) return;
     const result = await A.api('/api/photos/group', { ids, action });
     if (!result.ok) throw new Error(result.error);
     const done = new Set(result.done);

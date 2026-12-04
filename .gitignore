@@ -12,9 +12,11 @@
 !/server.js
 !/Listener.cs
 !/setup.ps1
+!/setup.sh
 !/Setup-Moundshroud.bat
 !/make-release.ps1
 !/open-moundshroud.ps1
+!/open-moundshroud.sh
 !/ocr.ps1
 !/pc-volume.ps1
 !/snapshot.ps1
@@ -59,8 +61,13 @@
 !/scripts/install-git-safety.ps1
 !/scripts/install-micro-repos.ps1
 !/scripts/heretic-setup.ps1
+!/scripts/heretic-setup.sh
+!/scripts/ft-setup.sh
+!/scripts/toolkit-setup.sh
 !/scripts/heretic_cli.py
 !/scripts/heretic_prepare.py
+!/scripts/heretic_vision.py
+!/scripts/heretic_gguf_vision.py
 !/scripts/opsec-bible-mirror.js
 !/scripts/build-sheetmusic.js
 !/scripts/chessbooks-upgrade.js

@@ -138,6 +138,7 @@ async function run(ok) {
 
   const loadOrder = [
     'web/js/cyber-dark-leaks.js',
+    'web/js/cyber-hidden-wiki.js',
     'web/js/cyber-user-pcs.js',
     'web/js/cyber-dark-web.js',
     'web/js/cyber-web-universe.js',
@@ -250,8 +251,8 @@ async function run(ok) {
   ok('moundshell maps the Fake Dark Web section like the fake internet (curl, browser dark/read/source, paths, JSON API)',
     darkHosts.length >= 10 && darkHosts.every(h => /\.onion$/.test(h)) &&
     /Nightfall Market/.test(darkCurl) && /Vendor|listing/i.test(darkCatalog) &&
-    darkList.includes('nightfall-market.onion') && darkList.includes('ghostleaks.onion') &&
-    /GHOST COLLECTIVE|current victims/i.test(darkRead) && darkScan.includes('/') &&
+    darkList.includes('nightfall-market.onion') &&
+    /The Incident Ledger/.test(darkRead) && darkScan.includes('/') &&
     /simulated probes|"services"/.test(darkJson) && /<!doctype html>/i.test(darkSource),
     JSON.stringify({ darkHosts: darkHosts.length, darkCurl: darkCurl.slice(0, 90), darkScan: darkScan.slice(0, 90) }));
 
@@ -263,7 +264,6 @@ async function run(ok) {
   const leakGov = await execText('curl -s https://ghostleaks.onion/raw/kestrel-brief/briefing.md');
   const leakPol = await execText('curl -s https://ghostleaks.onion/raw/party-2027/strategy.md');
   const leakHealth = await execText('curl -s https://ghostleaks.onion/raw/trial-adverse/adverse-events.csv');
-  const leakTorrent = await execText('curl -s https://ghostleaks.onion/download/petrichor-build.torrent');
   const leakWget = await execText('wget https://ghostleaks.onion/raw/scada-grid/credentials.txt');
   const leakCat = await execText('cat credentials.txt');
   await execText('sandbox breach');
@@ -274,8 +274,18 @@ async function run(ok) {
     /credentials\.txt/.test(leakCatPage) && /svc-vendor/.test(leakCat) &&
     /engine_init/.test(leakCode) && /publisher was told/.test(leakGame) &&
     /PROJECT KESTREL/.test(leakGov) && /wedge/i.test(leakPol) && /hepatic/.test(leakHealth) &&
-    /announce/.test(leakTorrent) && /created credentials\.txt/.test(leakWget) && leakPaths.includes('/archive'),
+    /Saving to: 'credentials\.txt'/.test(leakWget) && leakPaths.includes('/archive'),
     JSON.stringify({ index: leakIndex.slice(0, 70), code: leakCode.slice(0, 70), gov: leakGov.slice(0, 70), paths: leakPaths.slice(0, 200) }));
+
+  /* 1e. The leak archive lives under The Hidden Wiki: its Leaks entry opens it, and the dark web lists leave it out */
+  const wikiHost = ctx.A.hiddenWiki ? ctx.A.hiddenWiki.host : '';
+  const wikiPage = wikiHost ? await execText('curl -s https://' + wikiHost + '/') : '';
+  const darkSearch = await execText('curl -s "https://darknet-index.onion/?q=incident"');
+  ok('the leak archive is reached through The Hidden Wiki, not the dark web site lists',
+    !!wikiHost && ctx.A.hiddenWiki.hostFor('The Incident Ledger') === 'ghostleaks.onion' &&
+    wikiPage.includes('https://ghostleaks.onion/') && ctx.A.cyberDark.find('ghostleaks.onion').brand === 'The Incident Ledger' &&
+    !darkList.includes('ghostleaks.onion') && !ctx.A.cyberDark.all().some(s => s.host === 'ghostleaks.onion') && !darkSearch.includes('ghostleaks.onion'),
+    JSON.stringify({ wikiHost, wikiLinks: wikiPage.includes('ghostleaks.onion'), listed: darkList.includes('ghostleaks.onion'), search: darkSearch.slice(0, 200) }));
 
   /* 1c. Every website leaks its users and their IPs, and those IPs are machines you can break into and read */
   const leakSite = allSites.find(s => !s.portal && !s.hub && !s.dark) || allSites[0];

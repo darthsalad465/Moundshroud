@@ -1,3 +1,4 @@
+// Worker for the coding playground: compiles TypeScript to JavaScript and WebAssembly text to a module.
 'use strict';
 
 // TypeScript 5.9.3 and WABT 1.0.39 ship locally with their licenses in web/vendor.

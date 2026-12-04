@@ -124,7 +124,8 @@
       if (!cs.some(c => c.id === st.cat)) st.cat = sel.cat && cs.some(c => c.id === sel.cat) ? sel.cat : cs[0].id;
       const resume = g ? '<div class="pbresume"><span>Game in progress or finished: ' + esc(ChessBots.name(g.elo)) + ', ' + g.moves.length + ' moves.</span><button class="ib" id="pbres">Resume / review</button></div>' : '';
       host.innerHTML = '<div class="pbw pb-' + look + '"><h2 class="pbh">Bots</h2>' + strip('quick') + resume +
-        '<div class="pbmodes pbcats">' + cs.map(c => '<button class="ib' + (c.id === st.cat ? ' on' : '') + '" data-cat="' + c.id + '" aria-pressed="' + (c.id === st.cat) + '">' + esc(c.name) + '</button>').join('') + '</div>' +
+        '<div class="pbmodes pbcats">' + cs.map(c => '<button class="ib' + (c.id === st.cat ? ' on' : '') + '" data-cat="' + c.id + '" aria-pressed="' + (c.id === st.cat) + '">' + esc(c.name) + '</button>').join('') +
+        (window.MS_EMBED?.chooseAIAgent ? '<button class="ib" data-ai-agents>My AI agents · Classic</button>' : '') + '</div>' +
         '<div class="small mute">Bots are simulated: each one plays in the style of its character, it is not a real person.</div>' +
         (st.cat === 'mine' ? '<div id="pbmine" style="margin-top:10px"></div>' : '<div class="acw pbacw"><div class="pbleft"><div id="pbd"></div></div><div class="acside pbside2"><div id="pbside">' + setup() + '</div><div class="pblist" id="pblist">' + listHtml(st.cat) + '</div></div></div>') + '</div>';
       if (st.cat === 'mine') { const m = host.querySelector('#pbmine'); if (window.MyBots && MyBots.section) modeInner = MyBots.section(m, api, ctx); else m.innerHTML = '<div class="small mute">My bots are not available here.</div>'; }
@@ -149,6 +150,7 @@
       wire(); if (sd && window.matchMedia && matchMedia('(max-width:700px)').matches) sd.scrollIntoView({ block: 'nearest' });   // phone: the setup is above the list
     };
     host.onclick = e => {
+      if (e.target.closest('[data-ai-agents]')) { window.MS_EMBED?.chooseAIAgent(); return; }
       const pm = e.target.closest('[data-pm]'); if (pm) { setMode(pm.dataset.pm); return; }
       const ct = e.target.closest('[data-cat]'); if (ct) { st.cat = ct.dataset.cat; stopMode(); lobby(); return; }
       const so = e.target.closest('[data-scout]'); if (so) { openScout(+so.dataset.scout); return; }

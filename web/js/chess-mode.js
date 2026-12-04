@@ -57,6 +57,11 @@
           if (typeof A !== 'undefined' && A.power && A.power.on) me.send({ ms: 'low-power', on: true });
           if (ls.get(COPIED, '') !== '1') me.send({ ms: 'import', data: classicData() });
           if (opts.book) me.send({ ms: 'open-book', id: opts.book }); else if (opts.page) me.send({ ms: 'tab', id: opts.page });
+        } else if (m.ms === 'my-ai-agents' && !opts.book && !opts.page && host.closest('#plstage')) {
+          if (window.ChessFair?.live) return;
+          window.ChessUI.pickAIAgent = true;
+          window.ChessUI.startTab = 'play';   /* classic chess opens on Play; its own tab key is never written here */
+          set('classic');
         } else if (m.ms === 'imported') { ls.set(COPIED, '1'); if (m.n) A.toast('Copied your chess progress into Fianchetto (' + m.n + ' items).', 3500); }
         else if (m.ms === 'book-opened' && !m.ok) A.toast('Fianchetto could not find that book. Press Rescan in its Library.', 4000);
         else if (m.ms === 'error') A.toast('Fianchetto: ' + m.error, 4000);

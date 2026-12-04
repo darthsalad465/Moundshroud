@@ -69,7 +69,7 @@
   const GS = {
     list() { try { return JSON.parse(ls.get('chgames', '[]')); } catch (e) { return []; } },
     save(a) { const trimmed = a.slice(0, 80); try { ls.set('chgames', JSON.stringify(trimmed)); } catch (e) { try { ls.set('chgames', JSON.stringify(trimmed.slice(0, 30))); } catch (x) { } } },
-    add(g) { const a = GS.list(), key = (g.startFen || '') + '|' + g.moves.join(' '), dup = a.find(x => (x.startFen || '') + '|' + x.moves.join(' ') === key); if (dup) { Object.assign(dup, g, { id: dup.id, ana: g.ana || dup.ana }); GS.save(a); return dup; } g.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); g.date = g.date || new Date().toISOString(); a.unshift(g); GS.save(a); return g; },
+    add(g) { const a = GS.list(), keyOf = x => JSON.stringify([x.startFen || '', x.moves.join(' '), x.src === 'ai-agent' ? [x.agentModel, x.white, x.black] : null]), key = keyOf(g), dup = a.find(x => keyOf(x) === key); if (dup) { Object.assign(dup, g, { id: dup.id, ana: g.ana || dup.ana }); GS.save(a); return dup; } g.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5); g.date = g.date || new Date().toISOString(); a.unshift(g); GS.save(a); return g; },
     get: id => GS.list().find(x => x.id === id),
     patch(id, p) { const a = GS.list(), g = a.find(x => x.id === id); if (g) { Object.assign(g, p); GS.save(a); } return g; },
     remove(id) { GS.save(GS.list().filter(x => x.id !== id)); }

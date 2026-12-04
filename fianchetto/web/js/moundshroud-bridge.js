@@ -22,6 +22,7 @@
 
   var NOTE = '<div class="card" style="padding:12px"><b>Not inside Moundshroud</b><p class="mute small" style="margin:6px 0 0">Playing on real chess sites opens another window, and Moundshroud keeps everything in its own window. Use the Online tab or the bots here instead.</p></div>';
   var post = function (m) { try { window.parent.postMessage(m, parentOrigin); } catch (e) { } };
+  window.MS_EMBED.chooseAIAgent = function () { post({ ms: 'my-ai-agents' }); };
   var hasA = function () { return typeof A !== 'undefined'; };
 
   function onMessage(e) {

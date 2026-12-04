@@ -156,7 +156,9 @@ const CodeUnitSteps = (() => {
   function examples(catalog, unit) {
     if (unit.id === 'python-u1') return F.lessons(catalog, 'python');
     if (unit.id === 'sql-u7' || unit.id === 'asm-u6') return prepared[unit.id];
-    const available = catalog.unitLessons(unit).filter(item => !item.proj && !omit.has(item.id) && Object.hasOwn(guidance, item.ex.k));
+    const candidates = catalog.unitLessons(unit).filter(item => !item.proj && !omit.has(item.id) && Object.hasOwn(guidance, item.ex.k));
+    const original = candidates.filter(item => !item.source && !item.worked);
+    const available = original.length >= 2 ? original : candidates;
     const pathEntry = Object.hasOwn(paths, unit.lang) ? paths[unit.lang][unit.n - 1] : null;
     let authored = prepared[unit.id] || [];
     if (pathEntry) {

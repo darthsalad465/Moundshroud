@@ -111,7 +111,7 @@
           rowsFor(added) + '<p class="nav">' + MORE_BUTTON + '</p>') };
       }
       const q = String(query.get('q') || '').trim();
-      const all = sites().filter(s => s !== site);
+      const all = listed().filter(s => s !== site);
       const list = rank(all, q);
       const groups = {};
       for (const s of list) (groups[s.kind] = groups[s.kind] || []).push(s);
@@ -868,6 +868,10 @@
 
   /* ------------------------------------------------------------------ catalogue ----------------------------------------------------------- */
   const CATALOGUE = [directory, market, leaks, crew, carding, whistle, negotiate, news, forum, broker, pharmacy, mirrors];
+  /* the leak archive is reached through The Hidden Wiki (Leaks & whistleblowing › The Incident Ledger): its address
+     still answers, but the index, the search and the site lists leave it out */
+  leaks.unlisted = true;
+  const listed = () => sites().filter(s => !s.unlisted);
   let booted = false;
 
   /* the standard fields the fake internet relies on, without letting the generated design system touch these pages */
@@ -979,7 +983,7 @@
       .map(x => x.s);
   }
   function search(q) {
-    const list = sites().slice();
+    const list = listed().slice();
     return rank(list, q);
   }
   const darkHost = raw => /\.onion(?:$|\/|\?|:)/i.test(String(raw || ''));
@@ -1113,8 +1117,8 @@
 
   A.cyberDark = {
     sites, find, search, serve, scan, darkHost, rank, register, more, difficulty,
-    all: () => sites(),
-    count: () => sites().length,
+    all: () => listed(),
+    count: () => listed().length,
     /* the government and police portals, listed separately for `tor gov` and the Browser */
     agencies: () => sites().filter(s => s.gov),
     generated: () => sites().filter(s => s.generated),

@@ -922,6 +922,7 @@
   /* ---- the tabs of the Chat page: the normal chat, the agent, and the swarm (web/js/swarm.js) ---- */
   const panel = document.getElementById('p-chat'), bar = document.getElementById('chattabs');
   const PANES = { agent: { el: document.getElementById('agentpane'), draw: p => render(p) }, swarm: { el: document.getElementById('swarmpane'), draw: p => A.swarm && A.swarm.render(p) }, olympics: { el: document.getElementById('olympane'), draw: p => A.olympics && A.olympics.render(p) }, debate: { el: document.getElementById('debatepane'), draw: p => A.debate && A.debate.render(p) } };
+  PANES.collab = { el: document.getElementById('collabpane'), draw: p => A.collabWorkspace?.mount(p) };
   let mode = 'chat';
   /* the panes are made once and kept (like A.keep): switching between Chat, Agent and Swarm never loses a conversation,
      a running swarm or teams being edited */
@@ -943,6 +944,7 @@
   A.agent = { render, tab, open, integrate, mode: () => mode };
   if (A.cmd && A.cmd.reg) A.cmd.reg([
     { title: 'Open the coding agent', sub: 'A free helper that builds and fixes code on this PC', icon: '🤖', group: 'Go to', tags: 'agent coding code program gemma qwen assistant developer build game', run: () => open() },
+    { title: 'Open the multiplayer workspace', sub: 'Code together in an encrypted Chat room', icon: '◈', group: 'Go to', tags: 'collab group coding multiplayer room invite pair programming', run: () => { A.showTab('chat'); tab('collab'); } },
     { title: 'Moundshroud Code team workspace', sub: 'Run local and hosted agents together', icon: '◈', group: 'Go to', tags: 'swarm agents mcode orchestrator pc monitor', run: () => open('team') },
     { title: 'Agent routines', sub: 'Tasks the agent does by itself on a schedule, and their results', icon: '⏱', group: 'Go to', tags: 'agent routine schedule automatic daily task cron', run: () => open('routines') },
   ]);

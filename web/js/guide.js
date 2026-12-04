@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-12-02';
+  const GUIDE_UPDATED = '2026-12-04';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -26,6 +26,13 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-12-04', [
+      '<b>📦 pip install in moundshell.</b> Run <code>pip install flask</code> (or <code>pip install -r requirements.txt</code>) in the Terminal sandbox to add Python packages and their dependencies. The app downloads the wheels once, checks their SHA-256 and keeps them in <code>data\\python-libs</code>. The Code playground, code lessons, the chat\'s Run button and moundshell\'s python3 all use them. Pure-Python packages and packages built for Pyodide 0.26.4 work. <code>pip list</code>, <code>pip show</code>, <code>pip freeze</code> and <code>pip uninstall</code> work too. A Flask <code>app.run()</code> prints the page at / because the sandbox cannot open a port. A "No module named" error now names the pip command to run.',
+      '<b>📚 The leak archive moved into The Hidden Wiki.</b> The Incident Ledger (ghostleaks.onion, its archive of leaked code, briefings and data) is no longer listed on the Onion Index, in dark web search or in <code>browser dark</code>. Open it from The Hidden Wiki › Leaks &amp; whistleblowing › The Incident Ledger. Its address still works in the browser and in moundshell.',
+    ]],
+    ['2026-12-03', [
+      '<b>⚡ Faster gpt-oss-20b.</b> When a gpt-oss-20b GGUF file runs straight from disk, Moundshroud keeps the expert weights of its first 13 layers in system memory and puts the rest on the graphics card. On an 8 GB card that gives about 17 words a second with an 8k memory window, against about 15 before. If the split does not fit, llama.cpp sizes the model itself as before. Set <code>MOUNDSHROUD_LLAMA_NCMOE</code> to choose another layer count, or 0 to turn it off.',
+    ]],
     ['2026-12-02', [
       '<b>🤖 AI draws in the Sketchpad.</b> Studio › Sketchpad › <b>🤖 AI draws</b> lets a model on this PC draw a picture while you watch. Pick the model, type what to draw, choose a style (cartoon, pencil sketch, marker, flat poster) and a speed, and press <b>Draw it</b>. The model writes the picture as shapes, and each shape is painted on its own layer the moment it arrives: outlines are traced with the real brushes, colours fill in one by one. <b>➕ Add details</b> asks the same model for shading and highlights on top, <b>■ Stop</b> ends it, and Ctrl+Z takes back one shape at a time. A model that starts repeating itself is cut off. Bigger models (9B and up) draw clearer pictures than small ones.'
     ]],
