@@ -10,7 +10,7 @@ Moundshroud is a Windows desktop assistant that brings local AI, research tools,
 ## Live app reference
 
 - **App version:** 1.4.8.5
-- **In-app Guide last updated:** 2026-11-28
+- **In-app Guide last updated:** 2026-11-29
 
 ### Main sections
 
