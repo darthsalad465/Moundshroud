@@ -224,7 +224,7 @@ async function main() {
         buildNumber: version.split('.')[3] || '0',
         npmRebuild: false,
         electronVersion: require('electron/package.json').version,
-        electronDist,
+        ...(fs.existsSync(electronDist) ? { electronDist } : {}),
         directories: { output: path.join(output, id) },
         files: ['**/*.js', '**/*.cjs', 'package.json', 'edition.json', 'splash.html', 'LICENSE', '!app-core/**'],
         extraResources: [{ from: 'app-core', to: 'app-core' }],
