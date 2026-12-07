@@ -175,6 +175,109 @@
   const wrap = (el, inner) => { el.innerHTML = '<div class="lab"><div class="lab-wrap" style="max-width:1000px">' + inner + '</div></div>'; return el.querySelector('.lab-wrap'); };
   const MAXREAD = 8 * 1024 * 1024;      /* a very big file: the first 8 MB still shows every header, and keeps the page quick */
 
+  /* ---------- Decompile with Ghidra: the server runs Ghidra headless (lib/ghidra.js); no Ghidra window ever opens ---------- */
+  const api = async (p, opt) => { try { const r = await fetch(p, opt); return await r.json(); } catch (e) { return { error: 'Moundshroud did not answer: ' + e.message }; } };
+  const post = (p, b) => api(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b || {}) });
+  const dur = ms => { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min ' + (s % 60) + ' s'; };
+
+  function ghidraPanel(box, file) {
+    if (!box) return;
+    let timer = 0, picked = 0;
+    const alive = () => document.body.contains(box);
+    const poll = (fn, ms) => { clearTimeout(timer); timer = setTimeout(() => { if (alive()) fn(); }, ms || 1500); };
+    const card = inner => { box.innerHTML = '<div class="card"><h4 style="margin:0 0 6px">🐉 Decompile with Ghidra</h4>' + inner + '</div>'; };
+
+    async function refresh() {
+      const st = await api('/api/ghidra/status');
+      if (!alive()) return;
+      if (st.error) { card('<div class="rev-bad">' + esc(st.error) + '</div>'); return; }
+      if (st.busy) return watch();
+      if (!st.installed) return showInstall(st);
+      const tooBig = file && file.size > st.maxBytes;
+      card('<div class="small" style="line-height:1.5">Ghidra turns the machine code into readable C, function by function. It reads the file only and never runs it. Big programs take a few minutes.</div>' +
+        '<div class="row" style="gap:8px;margin-top:8px;align-items:center">' +
+        '<button class="ib2" id="gh-go"' + (file && !tooBig ? '' : ' disabled') + '>🐉 Decompile with Ghidra</button>' +
+        '<label class="small">first <select id="gh-max"><option value="100">100</option><option value="400" selected>400</option><option value="2000">2,000</option><option value="5000">5,000</option></select> functions</label>' +
+        '<span class="small rev-mute">' + esc(st.ghidra) + '</span></div>' +
+        (tooBig ? '<div class="rev-bad small" style="margin-top:6px">This file is over ' + bs(st.maxBytes) + ', which would take Ghidra too long.</div>' : ''));
+      box.querySelector('#gh-go').onclick = startRun;
+    }
+
+    function showInstall(st) {
+      const s = st.setup;
+      const running = s && s.state === 'running';
+      card('<div class="small" style="line-height:1.5">Ghidra is the NSA’s free reverse-engineering suite (Apache-2.0). It needs a one-time download into <b>engines\\ghidra</b>: Ghidra from its GitHub releases (about 400 MB) and the Java it needs, from Eclipse Temurin (about 200 MB). It then works with no internet.</div>' +
+        (running ? '<div style="margin-top:8px"><b>' + esc(s.step) + '</b> ' + (s.pct ? s.pct + '%' : '') + '<div style="height:6px;background:var(--panel2);border-radius:4px;margin-top:4px"><div style="height:6px;width:' + (s.pct || 0) + '%;background:var(--acc);border-radius:4px"></div></div></div>'
+          : '<div class="row" style="gap:8px;margin-top:8px"><button class="ib2" id="gh-install">⬇ Install Ghidra (about 600 MB)</button></div>') +
+        (s && s.state === 'error' ? '<div class="rev-bad small" style="margin-top:6px">The install stopped: ' + esc(s.error) + '</div>' : ''));
+      if (running) return poll(refresh, 1500);
+      box.querySelector('#gh-install').onclick = async () => { await post('/api/ghidra/install'); refresh(); };
+    }
+
+    async function startRun() {
+      if (!file) return;
+      const max = box.querySelector('#gh-max').value;
+      card('<div class="rev-mute">Sending ' + esc(file.name) + ' to Ghidra…</div>');
+      const r = await api('/api/ghidra/decompile?name=' + encodeURIComponent(file.name) + '&max=' + max, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file });
+      if (!alive()) return;
+      if (r.error) { card('<div class="rev-bad">' + esc(r.error) + '</div><button class="ib2" id="gh-back" style="margin-top:8px">Back</button>'); box.querySelector('#gh-back').onclick = refresh; return; }
+      watch();
+    }
+
+    async function watch() {
+      const v = await api('/api/ghidra/job');
+      if (!alive()) return;
+      if (v.state === 'running') {
+        card('<div><b>' + esc(v.phase) + '</b> · ' + esc(v.file) + ' · ' + dur(v.elapsed) + (v.done ? ' · ' + nb(v.done) + ' of up to ' + nb(v.max) + ' functions' : '') + '</div>' +
+          '<div class="rev-str" style="max-height:110px;margin-top:6px">' + v.log.slice(-8).map(esc).join('<br>') + '</div>' +
+          '<button class="ib2" id="gh-cancel" style="margin-top:8px">Cancel</button>');
+        box.querySelector('#gh-cancel').onclick = async () => { await post('/api/ghidra/cancel'); refresh(); };
+        return poll(watch, 1500);
+      }
+      if (v.state === 'done' && v.result) return showResult(v);
+      if (v.state === 'error') { card('<div class="rev-bad">' + esc(v.error) + '</div><button class="ib2" id="gh-back" style="margin-top:8px">Back</button>'); box.querySelector('#gh-back').onclick = refresh; return; }
+      refresh();
+    }
+
+    function showResult(v) {
+      const r = v.result, fns = r.functions || [];
+      card('<div class="rev-kv"><b>Program</b><span>' + esc(r.program) + '</span><b>Processor</b><span class="mono">' + esc(r.language) + ' · ' + esc(r.compiler) + '</span>' +
+        '<b>Functions</b><span>' + nb(r.total) + ' found' + (r.shown < r.total ? ', first ' + nb(r.shown) + ' decompiled' : ', all decompiled') + ' in ' + dur(v.elapsed) + '</span></div>' +
+        '<div class="row" style="gap:6px;margin:6px 0"><input id="gh-filter" placeholder="filter functions… (try: main, entry, crypt)" style="flex:1;min-width:160px" spellcheck="false">' +
+        '<button class="ib2" id="gh-save">💾 Save all as .c</button><button class="ib2" id="gh-again">↻ Run again</button></div>' +
+        '<div style="display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:8px">' +
+        '<div class="rev-str" id="gh-list" style="max-height:480px"></div>' +
+        '<pre class="rev-hex" id="gh-code" style="max-height:480px;margin:0;white-space:pre"></pre></div>');
+      const list = box.querySelector('#gh-list'), code = box.querySelector('#gh-code'), filter = box.querySelector('#gh-filter');
+      const pick = i => {
+        picked = i; const f = fns[i]; if (!f) { code.textContent = ''; return; }
+        code.textContent = f.c || ('/* Ghidra could not decompile ' + f.name + ': ' + (f.error || 'no reason given') + ' */');
+        list.querySelectorAll('div').forEach(d => d.classList.toggle('hit', +d.dataset.i === i));
+      };
+      const draw = () => {
+        const q = filter.value.trim().toLowerCase();
+        list.innerHTML = fns.map((f, i) => (!q || f.name.toLowerCase().indexOf(q) >= 0 || (f.c || '').toLowerCase().indexOf(q) >= 0)
+          ? '<div data-i="' + i + '" style="cursor:pointer" title="' + esc(f.signature) + '"><span class="rev-mute">' + esc(f.entry) + '</span> ' + esc(f.name) + (f.c ? '' : ' <span class="rev-bad">✗</span>') + '</div>' : '').join('') || '<span class="rev-mute">No function matches.</span>';
+        const shown = [...list.querySelectorAll('div[data-i]')];
+        shown.forEach(d => { d.onclick = () => pick(+d.dataset.i); });
+        /* keep the open function if the filter still shows it, else open the first match */
+        pick(shown.length && !shown.some(d => +d.dataset.i === picked) ? +shown[0].dataset.i : picked);
+      };
+      filter.oninput = draw;
+      const mainAt = fns.findIndex(f => /^(main|wmain|WinMain|wWinMain|entry)$/.test(f.name));
+      picked = mainAt >= 0 ? mainAt : 0; draw();
+      box.querySelector('#gh-again').onclick = refresh;
+      box.querySelector('#gh-save').onclick = () => {
+        const text = '// Decompiled by Ghidra (' + r.language + ') from ' + r.program + '\n\n' + fns.map(f => '// ' + f.entry + '  ' + f.name + '\n' + (f.c || '/* not decompiled: ' + (f.error || '') + ' */\n')).join('\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/x-c' }));
+        a.download = String(r.program || 'program').replace(/\.[^.]*$/, '') + '.decompiled.c'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      };
+    }
+
+    refresh();
+  }
+
   function re(el) {
     inject();
     const w = wrap(el, '<h2>🔬 Reverse engineering lab</h2><div class="sub">Open a program — an <b>.exe</b>, <b>.dll</b>, <b>.sys</b>, <b>.elf</b>, <b>.so</b> or any binary file — and Moundshroud takes it apart on this PC: what kind of file it is, whether it is 32- or 64-bit, the sections inside and how scrambled each one looks, the Windows/Linux functions it asks for, every readable string, and a hex view. Nothing is uploaded, nothing is run.<br><br><b>Why bother:</b> this is the first, safe half of reverse engineering — reading a program without executing it. It is how people check whether a downloaded file is packed, what a program talks to, and what it is really made of.</div>' +
@@ -182,7 +285,7 @@
       '<div id="rev-out" style="margin-top:14px"></div>' +
       '<div class="note" style="margin-top:14px">Only your own files: read programs you downloaded or wrote. Taking apart software you do not own may break its licence, and patching it to get round a payment is a crime.</div>');
     const out = w.querySelector('#rev-out'), nameEl = w.querySelector('#rev-name'), zone = w.querySelector('#rev-drop'), file = w.querySelector('#rev-file');
-    let page = 0, last = null;
+    let page = 0, last = null, cur = null;
     const pick = () => file.click();
     zone.onclick = e => { if (e.target === file) return; pick(); };
     zone.ondragover = e => { e.preventDefault(); zone.classList.add('over'); };
@@ -196,6 +299,7 @@
       const fr = new FileReader();
       fr.onerror = () => { out.innerHTML = '<div class="rev-bad">That file could not be read.</div>'; };
       fr.onload = () => { try { show(f.name, new Uint8Array(fr.result)); } catch (err) { out.innerHTML = '<div class="rev-bad">That file could not be taken apart: ' + esc(err.message) + '</div>'; } };
+      cur = f;
       fr.readAsArrayBuffer(f.slice(0, MAXREAD));
     }
 
@@ -221,6 +325,7 @@
         '<div class="card"><h4 style="margin:0 0 4px">What stands out</h4>' + a.notes.map(n => '<div class="rev-note">' + esc(n) + '</div>').join('') +
         (a.clues.length ? '<div style="margin-top:8px;font-size:12px">Names found inside: ' + a.clues.slice(0, 18).map(c => '<span class="ct-tag" style="display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border:1px solid var(--line);border-radius:6px">' + esc(c.k) + (c.n > 1 ? ' ×' + c.n : '') + '</span>').join('') + '</div>' : '') +
         '</div></div>' +
+        '<div id="rev-ghidra" style="margin-top:12px"></div>' +
         (secs.length ? '<h4 style="margin:16px 0 2px">Sections inside</h4><table class="rev-tbl"><tr><th>Section</th><th>Where</th><th>Size</th><th>Scramble (0–8)</th><th>Looks like</th></tr>' + rows + '</table>' : '') +
         (imp ? '<h4 style="margin:16px 0 2px">What it asks the system for (' + info.imports.length + ' libraries)</h4><table class="rev-tbl"><tr><th>Library</th><th>Functions</th></tr>' + imp + '</table>' : '') +
         ((info.exports || []).length ? '<h4 style="margin:16px 0 2px">What it offers (' + info.exports.length + ' exports)</h4><div class="rev-str" style="max-height:120px">' + info.exports.slice(0, 300).map(esc).join('<br>') + '</div>' : '') +
@@ -255,6 +360,7 @@
         if (!isNaN(n) && n >= 0 && n < buf.length) { page = Math.floor(n / 512); drawHex(); } else A.notify && A.notify('warn', 'That offset is not inside the file.');
       };
       drawHex();
+      ghidraPanel(out.querySelector('#rev-ghidra'), cur);
     }
 
     /* the AI in Chat can use this on a file too (web/js/actions.js) */

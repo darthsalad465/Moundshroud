@@ -579,6 +579,7 @@ try {
     try { await require('./librarian-test.js')(ok); } catch (e) { ok('the Librarian test loads', false, e.message); }
     try { await require('./sheetmusic-test.js')(ok); } catch (e) { ok('the sheet music test loads', false, e.message); }
     try { await require('./kronos-test.js')(ok); } catch (e) { ok('the Kronos test loads', false, e.message); }
+    try { await require('./ghidra-test.js')(ok); } catch (e) { ok('the Ghidra test loads', false, e.message); }
     try { await require('./office-lan-test.js')(ok); } catch (e) { ok('the sandbox office network test loads', false, e.message); }
     try { await require('./playground-langs-test.js')(ok); } catch (e) { ok('the playground languages test loads', false, e.message); }
     try { await require('./code-sandbox-test.js')(ok); } catch (e) { ok('the safe sandbox test loads', false, e.message); }

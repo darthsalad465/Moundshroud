@@ -24,6 +24,7 @@ const secGuard = require('./lib/sec-guard');
 offline.installGuard();
 const markets = require('./lib/markets');
 const kronos = require('./lib/kronos');                          /* Markets > Kronos forecast: the candle forecasting model in engines\kronos */
+const ghidra = require('./lib/ghidra');                          /* Cyber > Reverse engineering lab: headless Ghidra decompiler in engines\ghidra */
 const inventory = require('./lib/inventory');
 const toolbox = require('./lib/toolbox');
 const vault = require('./lib/vault');
@@ -108,6 +109,7 @@ function cleanup() {
   try { lmstudioSync.stopWatcher(); } catch (e) {} // and the Ollama -> LM Studio model sync watcher
   try { require('./lib/fianchetto').stop(); } catch (e) {} // and Fianchetto mode's child server, with the Stockfish it started
   try { kronos.stopAll(); } catch (e) {}     // and a Kronos forecast, if one is running
+  try { ghidra.stopAll(); } catch (e) {}     // and a Ghidra decompile, if one is running
 }
 try { require('./lib/chess-sf').setActive(() => Date.now() - lastPing < 90000); } catch (e) { }
 const EMBEDDED = process.env.MOUNDSHROUD_EMBEDDED === '1' || require.main !== module;
@@ -1095,6 +1097,16 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/kronos/job') return json(res, 200, kronos.view());
     if (url === '/api/kronos/forecast' && req.method === 'POST') { const b = await jbody(req, 4e6); return json(res, 200, kronos.start(b)); }
     if (url === '/api/kronos/cancel' && req.method === 'POST') return json(res, 200, kronos.cancel());
+
+    /* ---- Ghidra decompiler for the reverse engineering lab (engines\ghidra, headless: no Ghidra window opens) ---- */
+    if (url === '/api/ghidra/status') return json(res, 200, ghidra.status());
+    if (url === '/api/ghidra/job') return json(res, 200, ghidra.view());
+    if (url === '/api/ghidra/install' && req.method === 'POST') return json(res, 200, ghidra.install());
+    if (url === '/api/ghidra/decompile' && req.method === 'POST') {
+      let buf; try { buf = await bodyBuf(req, ghidra.MAX_BYTES + 1); } catch (e) { return json(res, 413, { error: 'That file is too big for the decompiler.' }); }
+      return json(res, 200, ghidra.start(buf, q.get('name') || 'program', { max: q.get('max') }));
+    }
+    if (url === '/api/ghidra/cancel' && req.method === 'POST') return json(res, 200, ghidra.cancel());
     if (url === '/api/news/research' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await news.research(b.q)); }
     if (url === '/api/news/search') return json(res, 200, news.search(q.get('q') || ''));
     if (url === '/api/news/img') return news.image(new URL(req.url, 'http://x').searchParams.get('u') || '', res);

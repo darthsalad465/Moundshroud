@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-12-04';
+  const GUIDE_UPDATED = '2026-12-07';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -26,6 +26,9 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-12-07', [
+      '<b>🐉 Ghidra decompiler in the Reverse engineering lab.</b> After you drop a program into Cyber › 🔬 Reverse engineering lab, <b>Decompile with Ghidra</b> shows each function as readable C in a panel on the same page, with a filter and <b>Save all as .c</b>. The first use offers <b>Install Ghidra</b>: a one-time download of about 600 MB (Ghidra and its Java) into <code>engines\\ghidra</code>. Ghidra runs headless, so it never opens its own window, and it only reads the file.',
+    ]],
     ['2026-12-04', [
       '<b>🤖 AI models in MoundLounge.</b> In Chat › Lounge, @mention a model on your PC (<code>@gemma12b</code>, or <code>@ai</code> for your default) and it answers in the room for everyone; it stays quiet otherwise. Type <b>@</b> or press 🤖 for the list. Live rooms also got fixes: after two pictures, the host\'s updates grew past the relay\'s 420 KB limit and guests stopped seeing new messages; the host now sends each change on its own. Messages typed before the encrypted link was ready are now sent once it is, a guest can no longer post under someone else\'s name, and reactions no longer flip back.',
       '<b>📦 pip install in moundshell.</b> Run <code>pip install flask</code> (or <code>pip install -r requirements.txt</code>) in the Terminal sandbox to add Python packages and their dependencies. The app downloads the wheels once, checks their SHA-256 and keeps them in <code>data\\python-libs</code>. The Code playground, code lessons, the chat\'s Run button and moundshell\'s python3 all use them. Pure-Python packages and packages built for Pyodide 0.26.4 work. <code>pip list</code>, <code>pip show</code>, <code>pip freeze</code> and <code>pip uninstall</code> work too. A Flask <code>app.run()</code> prints the page at / because the sandbox cannot open a port. A "No module named" error now names the pip command to run.',
@@ -733,6 +736,7 @@
 <li>Use the search box and category chips to find a guide. Guides you have opened get a tick.</li>
 <li>Each guide has <b>Practise</b> buttons that jump straight into the matching game, an <b>Open CyberChef</b> button where it helps, and <b>Ask Moundshroud about this</b>, which sends a ready-made question to the chat so Moundshroud can explain it and quiz you.</li>
 <li><b>🔑 Password lab</b>: type a password to see an honest strength estimate and how long a fast attack or a normal website login would take to guess it. It checks common passwords and common patterns (a word plus digits plus a symbol, years, keyboard runs). <b>Make a passphrase</b> builds a random one. Nothing you type is saved or sent anywhere.</li>
+<li><b>🔬 Reverse engineering lab</b> (Cyber): drop a program file (.exe, .dll, .sys, .elf) to see its format, sections and entropy, imports and exports, strings and a hex view. <b>🐉 Decompile with Ghidra</b> then turns its machine code into readable C, function by function, in a panel on the same page: pick a function on the left to read its code, filter by name or text, or save everything as one .c file. The first use needs <b>Install Ghidra</b>, a one-time download of about 600 MB (Ghidra from the NSA's GitHub releases and the Java it needs, Java 25 for Ghidra 12, from Eclipse Temurin) into <code>engines\\ghidra</code>. Ghidra runs headless, so no Ghidra window opens, and it only reads the file: nothing is executed. Files up to 64 MB; big programs take a few minutes.</li>
 <li><b>🧰 CyberChef</b> (the cyber swiss-army knife) sits right beside it for encoding, decoding, hashing and converting data, fully offline. Try <i>From Base64</i>, <i>ROT13</i>, <i>From Hex</i>, and the <i>Magic</i> operation on mystery text.</li>
 </ul>
 
