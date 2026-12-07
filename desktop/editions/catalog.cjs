@@ -33,7 +33,7 @@ const editions = {
   media: {
     name: 'Moundshroud Media', tabs: ['music', 'radio', 'tv'],
     description: 'Music, radio, TV and local playback.',
-    routes: ['music', 'radio', 'tv', 'audio', 'nowplaying', 'ytdl']
+    routes: ['music', 'radio', 'tv', 'audio', 'nowplaying', 'ytdl', 'jellyfin']
   }
 };
 

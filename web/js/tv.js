@@ -17,6 +17,8 @@
   let S = null, view = ls.get('tv_view', 'mine'), more = false, found = null, findT = 0, list = null, cat = '', filter = '', yt = { q: '', res: null, busy: false, err: '', seq: 0 }, busy = '', addOpen = false;
   /* 🌍 Cameras: a hand-checked list of public 24/7 webcams (lib/cams.js), with YouTube search for fresh ones */
   let CAM = null, camCat = ls.get('tv_camcat', ''), camFound = null, camBusy = '', camList = [], camShown = 90;
+  /* 🎬 Jellyfin: self-hosted open-source media server (lib/jellyfin.js, github.com/jellyfin/jellyfin) */
+  let JF = null, jfBusy = '', jfAddOpen = false, jfPoll = 0;
   const P = { kind: '', item: null, state: '', why: '', seq: 0 };          // what the player shows: '' | 'video' | 'yt'
 
   /* ---------- the player ---------- */
@@ -119,23 +121,23 @@
 
   /* ---------- drawing ---------- */
   function shell() {
-    root.innerHTML = '<div class="rd-top"><h2>📺 TV</h2><div class="tv-seg"><button class="ib" data-v="mine">📡 My channels</button><button class="ib" data-v="cams">🌍 Cameras</button><button class="ib" data-v="yt">▶ YouTube</button><button class="ib" data-v="dl">📥 Downloads</button></div>' +
+    root.innerHTML = '<div class="rd-top"><h2>📺 TV</h2><div class="tv-seg"><button class="ib" data-v="mine">📡 My channels</button><button class="ib" data-v="jf">🎬 Jellyfin</button><button class="ib" data-v="cams">🌍 Cameras</button><button class="ib" data-v="yt">▶ YouTube</button><button class="ib" data-v="dl">📥 Downloads</button></div>' +
       '<input id="tvq" type="search" autocomplete="off"></div><div id="tvban"></div><div class="tv-player" id="tvp" style="display:none"></div><div class="scroll pad" id="tvbody" data-selection-area style="flex:1;min-height:0"></div>';
     root.onclick = onClick;
-    q$('#tvq').addEventListener('input', e => { if (view === 'dl') { dlq = e.target.value.trim(); return drawBody(); } if (view !== 'yt') { filter = e.target.value.trim(); found = null; camShown = 90; drawBody(); clearTimeout(findT); if (!list && !more && filter.length > 1) findT = setTimeout(findAll, 350); } });
+    q$('#tvq').addEventListener('input', e => { if (view === 'jf') return; if (view === 'dl') { dlq = e.target.value.trim(); return drawBody(); } if (view !== 'yt') { filter = e.target.value.trim(); found = null; camShown = 90; drawBody(); clearTimeout(findT); if (!list && !more && filter.length > 1) findT = setTimeout(findAll, 350); } });
     root.addEventListener('change', async e => { const m = e.target.closest('[data-dmv]'); if (!m) return; const r = await post('/api/tv/dl/move', { id: m.dataset.dmv, folder: m.value }); if (r) { S.dl = r; drawBody(); } });
-    q$('#tvq').addEventListener('keydown', e => { if (e.key === 'Enter' && view === 'yt') ytSearch(e.target.value); });
+    q$('#tvq').addEventListener('keydown', e => { if (e.key === 'Enter' && view === 'yt') ytSearch(e.target.value); if (e.key === 'Enter' && view === 'jf') jfConnect(e.target.value); });
   }
   function drawTop() {
     root.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === view));
-    const qi = q$('#tvq');     qi.placeholder = view === 'dl' ? 'Find a download by name...' : view === 'cams' ? 'Filter the cameras: a place, a kind...  (← and → flip through them)' : view === 'yt' ? 'Search YouTube, or paste a YouTube link, then press Enter' : list ? 'Filter these channels: a name, news, sports...' : 'Find a channel by name or kind...';
-    qi.value = view === 'dl' ? dlq : view === 'yt' ? yt.q : filter;
-    q$('#tvban').innerHTML = S.internet ? '' : '<div class="rd-banner"><span style="flex:1;min-width:200px">🔌 <b>Internet access is off.</b> TV and YouTube come over the internet, so nothing can play until it is on.</span><button class="pri" data-a="neton">Turn on internet access</button></div>';
+    const qi = q$('#tvq');     qi.placeholder = view === 'jf' ? 'Connect to a Jellyfin server URL (local, LAN, or Tailscale 100.x.y.z:8096) and press Enter' : view === 'dl' ? 'Find a download by name...' : view === 'cams' ? 'Filter the cameras: a place, a kind...  (← and → flip through them)' : view === 'yt' ? 'Search YouTube, or paste a YouTube link, then press Enter' : list ? 'Filter these channels: a name, news, sports...' : 'Find a channel by name or kind...';
+    qi.value = view === 'jf' ? '' : view === 'dl' ? dlq : view === 'yt' ? yt.q : filter;
+    q$('#tvban').innerHTML = (S.internet || view === 'jf') ? '' : '<div class="rd-banner"><span style="flex:1;min-width:200px">🔌 <b>Internet access is off.</b> TV and YouTube come over the internet, so nothing can play until it is on.</span><button class="pri" data-a="neton">Turn on internet access</button></div>';
   }
   function drawBody() {
     const el = q$('#tvbody'); if (!el) return;
     if (busy) { el.innerHTML = '<div class="rd-empty">⏳ ' + esc(busy) + '</div>'; return; }
-    el.innerHTML = view === 'dl' ? drawDl() : view === 'cams' ? drawCams() : view === 'yt' ? drawYt() : list ? drawList() : more ? drawMore() : drawMine();
+    el.innerHTML = view === 'jf' ? drawJf() : view === 'dl' ? drawDl() : view === 'cams' ? drawCams() : view === 'yt' ? drawYt() : list ? drawList() : more ? drawMore() : drawMine();
     const actions = view === 'yt' ? '<button class="ib" data-selection="download">Download selected</button>' :
       view === 'dl' ? '<button class="ib" data-selection="move">Move to folder</button><button class="ib dang" data-selection="remove">Delete selected</button>' :
       '<button class="ib dang" data-selection="remove">Remove selected</button>';
@@ -365,16 +367,179 @@
       drawBody();
     };
   }
+  /* ---------- 🎬 Jellyfin: self-hosted open-source media server (github.com/jellyfin/jellyfin) ---------- */
+  async function loadJf() {
+    try { JF = await A.api('/api/jellyfin/status'); } catch (e) { JF = JF || { ok: false, installed: false, activeUrl: 'http://127.0.0.1:8096', active: { online: false }, servers: [], install: {} }; }
+    return JF;
+  }
+  function pollJf() {
+    clearTimeout(jfPoll);
+    if (!JF || !JF.install || !JF.install.active) return;
+    jfPoll = setTimeout(async () => {
+      await loadJf();
+      if (view === 'jf') drawBody();
+      if (JF && JF.install && JF.install.active) pollJf();
+      else if (JF && JF.install && JF.install.done) A.notify('ok', '🎬 Jellyfin ' + (JF.install.version || '') + ' installed! Click Start Local Jellyfin.');
+      else if (JF && JF.install && JF.install.error) A.notify('err', 'Jellyfin install failed: ' + JF.install.error);
+    }, 1200);
+  }
+  async function jfConnect(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return;
+    const r = await post('/api/jellyfin/config', { url: u });
+    if (!r) return;
+    await loadJf();
+    drawBody();
+    if (JF && JF.active && JF.active.online) A.notify('ok', 'Connected to ' + (JF.active.serverName || 'Jellyfin') + '.');
+    else A.notify('warn', 'Saved ' + r.activeUrl + ' (server not reachable right now).');
+  }
+  function drawJf() {
+    if (!JF) return '<div class="rd-empty">⏳ Checking Jellyfin…</div>';
+    const inst = JF.install || {}, online = !!(JF.active && JF.active.online), isLocal = JF.activeUrl === JF.localUrl;
+    const statusDot = online ? '<span style="color:var(--ok);font-weight:600">● Online</span>' :
+      inst.active ? '<span style="color:var(--warn);font-weight:600">⏳ Installing…</span>' :
+      JF.installed ? '<span class="mute">○ Local server stopped</span>' :
+      '<span class="mute">○ Not installed locally</span>';
+    const srvInfo = online && JF.active.serverName ? ' · <b>' + esc(JF.active.serverName) + '</b>' + (JF.active.version ? ' <span class="mute">v' + esc(JF.active.version) + '</span>' : '') : '';
+
+    let h = '<div class="card" style="margin-bottom:10px;padding:12px 14px">' +
+      '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">' +
+        '<div style="flex:1;min-width:220px"><div class="row" style="gap:8px;align-items:center"><b style="font-size:15px">🎬 Jellyfin Media Server</b>' + statusDot + '<span class="small">' + srvInfo + '</span></div>' +
+        '<div class="small mute" style="margin-top:2px">Open-source personal media server from <code>github.com/jellyfin/jellyfin</code> · Active: <code>' + esc(JF.activeUrl) + '</code></div></div>' +
+        (!JF.installed && !inst.active ? '<button class="pri" data-a="jfinstall">⬇ Install Jellyfin</button>' : '') +
+        (JF.installed && !JF.localOnline && !inst.active ? '<button class="pri" data-a="jfstart"' + (jfBusy ? ' disabled' : '') + '>▶ Start Local Jellyfin</button>' : '') +
+        (JF.managedRunning ? '<button class="ib" data-a="jfstop">■ Stop Local</button>' : '') +
+        (online ? '<button class="ib" data-a="jfreload" title="Reload Jellyfin">🔄 Reload</button>' : '<button class="ib" data-a="jfrefresh">🔄 Check</button>') +
+        (online && JF.embeddable ? '<button class="ib" data-a="jffs" title="Full screen">⛶ Full screen</button>' : '') +
+        (online ? '<button class="ib" data-a="jfopen" title="Open in system browser">↗ Open in Browser</button>' : '') +
+        '<button class="ib" data-a="jfaddtog">＋ Connect Server</button>' +
+      '</div>';
+
+    if (inst.active || inst.error) {
+      h += '<div style="margin-top:10px">' +
+        (inst.active ? '<div class="row small" style="gap:10px;align-items:center"><span class="tv-bar" style="flex:1"><i style="width:' + Math.max(3, inst.pct || 0) + '%"></i></span><span class="mute">' + esc(inst.phase || 'Installing…') + ' (' + Math.round(inst.pct || 0) + '%)</span></div>' : '') +
+        (inst.error ? '<div class="small rd-bad" style="margin-top:4px">Install error: ' + esc(inst.error) + '</div>' : '') +
+      '</div>';
+    }
+    if (jfBusy) h += '<div class="small" style="margin-top:8px;color:var(--acc2)">⏳ ' + esc(jfBusy) + '</div>';
+
+    if (jfAddOpen) {
+      h += '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">' +
+        '<div class="small mute" style="margin-bottom:6px">Connect to a Jellyfin server on your local network, Tailscale mesh (<code>http://100.x.y.z:8096</code>), or home domain:</div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+          '<input id="jf-srv-name" placeholder="Name (e.g. Home NAS or Friend Tailscale)" style="flex:1;min-width:160px" maxlength="60">' +
+          '<input id="jf-srv-url" placeholder="http://100.x.y.z:8096" style="flex:2;min-width:220px" maxlength="300">' +
+          '<button class="pri" data-a="jfaddsave">Connect &amp; Save</button>' +
+        '</div></div>';
+    }
+
+    if ((JF.servers && JF.servers.length) || !isLocal) {
+      h += '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:8px;border-top:1px solid var(--line)">' +
+        '<span class="small mute">Servers:</span>' +
+        '<button class="ib' + (isLocal ? ' on' : '') + '" data-a="jfuse" data-jfurl="' + esc(JF.localUrl) + '">💻 Local PC</button>' +
+        (JF.servers || []).map(s => '<span class="row" style="gap:2px"><button class="ib' + (JF.activeUrl === s.url ? ' on' : '') + '" data-a="jfuse" data-jfurl="' + esc(s.url) + '" title="' + esc(s.url) + '">🌐 ' + esc(s.name) + '</button><button class="ib" data-a="jfdel" data-jfid="' + esc(s.id) + '" title="Remove server" style="padding:2px 6px">✕</button></span>').join('') +
+      '</div>';
+    }
+    h += '</div>';
+
+    if (online && JF.embeddable) {
+      h += '<div style="position:relative;width:100%;height:calc(100vh - 260px);min-height:460px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0b0d14">' +
+        '<iframe id="tv-jf-frame" src="' + esc(JF.activeUrl) + '" style="width:100%;height:100%;border:0;display:block;background:#0b0d14" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>' +
+      '</div>';
+      return h;
+    }
+
+    if (online && !JF.embeddable) {
+      h += '<div class="card" style="padding:24px;text-align:center">' +
+        '<div style="font-size:32px;margin-bottom:8px">🎬</div>' +
+        '<h3 style="margin:0 0 6px">' + esc(JF.active.serverName || 'Jellyfin Server') + ' is Online</h3>' +
+        '<div class="small mute" style="margin-bottom:14px"><code>' + esc(JF.activeUrl) + '</code>' + (JF.active.version ? ' · Jellyfin ' + esc(JF.active.version) : '') + '<br>External / LAN / Tailscale servers open in your browser to keep Moundshroud\'s strict sandbox intact.</div>' +
+        '<button class="pri" data-a="jfopen">↗ Open Jellyfin in Browser</button>' +
+      '</div>';
+      return h;
+    }
+
+    h += '<div class="card" style="padding:24px;max-width:720px;margin:12px auto">' +
+      '<div class="row" style="gap:12px;align-items:flex-start">' +
+        '<div style="font-size:36px;line-height:1">🎬</div>' +
+        '<div style="flex:1">' +
+          '<h3 style="margin:0 0 6px">Your Private, Open-Source Media Server</h3>' +
+          '<div class="small mute" style="line-height:1.55;margin-bottom:14px"><b>Jellyfin</b> (<code>github.com/jellyfin/jellyfin</code>) streams your own movies, TV shows, music, and live TV right inside Moundshroud — 100% free, zero tracking, works completely offline on this PC or across your <b>Tailscale</b> mesh.</div>' +
+          '<div class="row" style="gap:8px;flex-wrap:wrap">' +
+            (!JF.installed ? '<button class="pri" data-a="jfinstall"' + (inst.active ? ' disabled' : '') + '>⬇ Install Jellyfin (Portable)</button>' : '<button class="pri" data-a="jfstart"' + (jfBusy ? ' disabled' : '') + '>▶ Start Local Jellyfin</button>') +
+            '<button class="ib" data-a="jfaddtog">🌐 Connect to LAN / Tailscale Server</button>' +
+            '<button class="ib" data-a="jfgithub">🐙 View on GitHub</button>' +
+          '</div>' +
+          (JF.installed ? '<div class="small mute" style="margin-top:10px">Detected binary (' + esc(JF.source) + '): <code>' + esc(JF.binary) + '</code></div>' : '<div class="small mute" style="margin-top:10px">Installs the official portable Jellyfin build into <code>runtime/jellyfin</code> and keeps all data isolated in <code>data/jellyfin</code>.</div>') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+    return h;
+  }
+  async function jfClick(a, b) {
+    if (a === 'jfrefresh') { await loadJf(); return drawBody(); }
+    if (a === 'jfreload') { const f = q$('#tv-jf-frame'); if (f) { f.src = f.src; return; } await loadJf(); return drawBody(); }
+    if (a === 'jffs') { const f = q$('#tv-jf-frame'); if (f && f.requestFullscreen) f.requestFullscreen().catch(() => {}); return; }
+    if (a === 'jfopen') { await post('/api/jellyfin/open', { url: JF && JF.activeUrl }); return; }
+    if (a === 'jfgithub') { await post('/api/jellyfin/open', { url: 'https://github.com/jellyfin/jellyfin' }); return; }
+    if (a === 'jfaddtog') { jfAddOpen = !jfAddOpen; return drawBody(); }
+    if (a === 'jfinstall') {
+      const r = await post('/api/jellyfin/install', {});
+      if (!r) return;
+      await loadJf(); drawBody(); pollJf();
+      A.notify('ok', 'Downloading official Jellyfin server…');
+      return;
+    }
+    if (a === 'jfstart') {
+      jfBusy = 'Starting local Jellyfin server (first launch takes ~10 seconds)…'; drawBody();
+      const r = await post('/api/jellyfin/start', {});
+      jfBusy = '';
+      await loadJf(); drawBody();
+      if (r && r.ok) A.notify('ok', '🎬 Local Jellyfin server is running on port 8096!');
+      return;
+    }
+    if (a === 'jfstop') {
+      await post('/api/jellyfin/stop', {});
+      await loadJf(); drawBody();
+      A.notify('ok', 'Stopped local Jellyfin server.');
+      return;
+    }
+    if (a === 'jfaddsave') {
+      const name = (q$('#jf-srv-name') || {}).value || '', url = (q$('#jf-srv-url') || {}).value || '';
+      if (!url.trim()) return A.notify('warn', 'Enter a Jellyfin server URL.');
+      const r = await post('/api/jellyfin/config', { action: 'add', name: name.trim(), url: url.trim() });
+      if (!r) return;
+      jfAddOpen = false;
+      await loadJf(); drawBody();
+      A.notify('ok', 'Saved Jellyfin server.');
+      return;
+    }
+    if (a === 'jfuse') {
+      const u = b.dataset.jfurl;
+      if (!u) return;
+      await post('/api/jellyfin/config', { url: u });
+      await loadJf(); drawBody();
+      return;
+    }
+    if (a === 'jfdel') {
+      const id = b.dataset.jfid;
+      if (!id || !(await A.confirm('Remove this saved Jellyfin server?'))) return;
+      await post('/api/jellyfin/config', { action: 'remove', id });
+      await loadJf(); drawBody();
+      return;
+    }
+  }
   function draw() { drawTop(); drawPlayer(); drawBody(); }
 
   /* ---------- clicks ---------- */
   async function post(path, body) { try { const r = await A.api(path, body); if (r && r.error) { A.notify('err', r.error); return null; } return r; } catch (e) { A.notify('err', 'That did not work: ' + e.message); return null; } }
   async function onClick(e) {
-    const v = e.target.closest('[data-v]'); if (v) { selection.reset(); view = v.dataset.v; ls.set('tv_view', view); filter = ''; found = null; if (view === 'dl') { await loadDl(); pollDl(); } if (view === 'cams') await loadCams(); return draw(); }
+    const v = e.target.closest('[data-v]'); if (v) { selection.reset(); view = v.dataset.v; ls.set('tv_view', view); filter = ''; found = null; if (view === 'dl') { await loadDl(); pollDl(); } if (view === 'cams') await loadCams(); if (view === 'jf') { await loadJf(); pollJf(); } return draw(); }
     const cc = e.target.closest('[data-camcat]'); if (cc) { camCat = cc.dataset.camcat; ls.set('tv_camcat', camCat); filter = ''; camShown = 90; return draw(); }
     const tp = e.target.closest('[data-yt]'); if (tp) return ytSearch(tp.dataset.yt);
     const df = e.target.closest('[data-dlf]'); if (df) { selection.reset(); dlF = df.dataset.dlf; ls.set('tv_dlf', dlF); return drawBody(); }
-    const db0 = e.target.closest('[data-a]'); if (db0 && /^dl(?!cur)/.test(db0.dataset.a)) return dlClick(db0.dataset.a, db0);
+    const db0 = e.target.closest('[data-a]'); if (db0 && /^jf/.test(db0.dataset.a)) return jfClick(db0.dataset.a, db0);
+    if (db0 && /^dl(?!cur)/.test(db0.dataset.a)) return dlClick(db0.dataset.a, db0);
     if (db0 && db0.dataset.a === 'dlcur') return P.kind === 'yt' && askDownload(P.item);
     if (db0 && db0.dataset.a === 'ytdl') { e.stopPropagation(); const v0 = (yt.res || []).find(x => x.id === db0.closest('[data-id]').dataset.id); return v0 && askDownload(v0); }
     const ct = e.target.closest('[data-cat]'); if (ct) { cat = ct.dataset.cat; return drawBody(); }
@@ -425,6 +590,7 @@
     const first = !q$('#tvbody'); if (first) shell();
     more = false;
     if (view === 'cams') await loadCams();
+    if (view === 'jf') { await loadJf(); pollJf(); }
     await load(); draw();
   });
   A.tv = { stop, escape: () => { if (filled()) { exitFs(); return true; } if (P.kind) { stop(); return true; } return false; }, playing: () => P.kind ? { kind: P.kind, name: P.kind === 'yt' ? P.item.title : P.item.name } : null, search: q => { A.showTab('tv'); view = 'yt'; setTimeout(() => { draw(); ytSearch(q); }, 100); } };

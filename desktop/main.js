@@ -62,7 +62,8 @@ const MIME = {
 };
 
 const FIANCHETTO_FRAMES = Array.from({ length: 10 }, (_, i) => 'http://127.0.0.1:' + (47260 + i)).join(' ');   /* Fianchetto mode (lib/fianchetto.js PORTS): Leif's chess app from its own local server */
-const APP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib " + FIANCHETTO_FRAMES + " https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const JELLYFIN_FRAMES = 'http://127.0.0.1:8096 http://localhost:8096';                                          /* Jellyfin local media server (lib/jellyfin.js) */
+const APP_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib " + FIANCHETTO_FRAMES + " " + JELLYFIN_FRAMES + " https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 // Must run before app.whenReady(): marks app:// as a secure, standard origin so
 // crypto.subtle (Password Vault), localStorage, clipboard, fetch, and streaming work natively.

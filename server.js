@@ -108,6 +108,7 @@ function cleanup() {
   try { pcshell.stopAll(); } catch (e) {}    // and any Whole-PC moundshell command
   try { lmstudioSync.stopWatcher(); } catch (e) {} // and the Ollama -> LM Studio model sync watcher
   try { require('./lib/fianchetto').stop(); } catch (e) {} // and Fianchetto mode's child server, with the Stockfish it started
+  try { require('./lib/jellyfin').stop(); } catch (e) {} // and local Jellyfin media server, if started
   try { kronos.stopAll(); } catch (e) {}     // and a Kronos forecast, if one is running
   try { ghidra.stopAll(); } catch (e) {}     // and a Ghidra decompile, if one is running
 }
@@ -279,6 +280,7 @@ const harnessStore = harnessLib.store(DATA), jcodeLib = require('./lib/harness-j
 const hfLib = require('./lib/hf-gguf');
 const modelUses = require('./lib/model-uses'), codeFind = require('./lib/code-find'), openaiBridge = require('./lib/openai-bridge');
 const globeLib = require('./lib/globe').create(DATA, cams);
+const directionsLib = require('./lib/directions').create({ dataDir: DATA, isOffline: () => offline.isAppOffline() });   /* 3D Globe directions: Photon autocomplete, OSRM alternatives, Open-Meteo elevation */
 /* the lines a command leaves behind after it has answered (a model finishing its pull, a craft run): the Agent tab
    asks for the new ones as it polls, so a long job can report while the page is still open */
 const CMDNOTE = { seq: 0, list: [] };
@@ -588,7 +590,8 @@ const mmParamCount = v => {
   return (parseFloat(m[1]) || 0) * unit(m[2]);
 };
 const FIANCHETTO_FRAMES = require('./lib/fianchetto').FRAME_SRC;   /* Fianchetto mode: Leif's chess app from its own local server, ports 47260-47269 */
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib http://127.0.0.1:" + LIBPORT + " http://localhost:" + LIBPORT + " http://127.0.0.1:" + artexmod.PORT + " http://localhost:" + artexmod.PORT + " http://127.0.0.1:" + artexmod.PROXY_PORT + " http://localhost:" + artexmod.PROXY_PORT + " http://127.0.0.1:" + juiceshop.FRAME + " http://localhost:" + juiceshop.FRAME + " " + FIANCHETTO_FRAMES + " https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+const JELLYFIN_FRAMES = require('./lib/jellyfin').FRAME_SRC;       /* Jellyfin local media server (TV > Jellyfin), port 8096 */
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob: data: app://moundshroud-lib http://127.0.0.1:" + LIBPORT + " http://localhost:" + LIBPORT + " http://127.0.0.1:" + artexmod.PORT + " http://localhost:" + artexmod.PORT + " http://127.0.0.1:" + artexmod.PROXY_PORT + " http://localhost:" + artexmod.PROXY_PORT + " http://127.0.0.1:" + juiceshop.FRAME + " http://localhost:" + juiceshop.FRAME + " " + FIANCHETTO_FRAMES + " " + JELLYFIN_FRAMES + " https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 const CSP_OFFLINE = CSP.replace(' https://www.youtube-nocookie.com', '');
 const cyberDesktopAssets = require('./lib/cyber-desktop-assets');
 function allowedCaller(req) {
@@ -1119,7 +1122,8 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/radio/fav' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await radio.fav(b.id, !!b.on)); }
     if (url === '/api/radio/recent' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await radio.recent(b.id)); }
     if (url === '/api/radio/custom' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await radio.custom(b)); }
-    /* ---- TV: live video links (see lib/tv.js) ---- */
+    /* ---- TV: live video links (see lib/tv.js) & Jellyfin (lib/jellyfin.js) ---- */
+    if (url.startsWith('/api/jellyfin/') && await require('./lib/jellyfin').handle(url, req, res, json, jbody)) return;
     if (url === '/api/tv') return json(res, 200, tv.status());
     if (url === '/api/tv/cams') return json(res, 200, cams.catalog());
     if (url === '/api/tv/cams/add' && req.method === 'POST') { const b = await jbody(req, 2e5); const list = cams.addAll(b.cams); return json(res, 200, { ok: true, added: list.length, cams: list }); }
@@ -1145,6 +1149,11 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/globe/status') return json(res, 200, globeLib.status());
     if (url === '/api/globe/tile') return globeLib.serveTile(q, res);
     if (url === '/api/globe/geocode') return json(res, 200, await globeLib.geocode(q.get('q') || ''));
+    if (url === '/api/globe/suggest') return json(res, 200, await directionsLib.suggest(q.get('q') || '', { lat: parseFloat(q.get('lat')), lon: parseFloat(q.get('lon')) }));
+    if (url === '/api/globe/route' && req.method === 'POST') return json(res, 200, await directionsLib.route(await jbody(req, 2e4)));
+    if (url === '/api/globe/roads' && req.method === 'GET') return json(res, 200, directionsLib.roadsList());
+    if (url === '/api/globe/roads/download' && req.method === 'POST') return json(res, 200, directionsLib.roadsDownload(await jbody(req, 1e4)));
+    if (url === '/api/globe/roads/delete' && req.method === 'POST') return json(res, 200, directionsLib.roadsRemove((await jbody(req, 1e4)).id));
     if (url === '/api/globe/feed') return json(res, 200, await globeLib.getFeed(q.get('k') || '', q));
     if (url === '/api/globe/cache/clear' && req.method === 'POST') return json(res, 200, globeLib.clearCache());
     if (url === '/api/globe/packs' && req.method === 'GET') return json(res, 200, globeLib.listPacks());

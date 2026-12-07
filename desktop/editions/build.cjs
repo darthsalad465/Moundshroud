@@ -132,7 +132,7 @@ function stageApp(stage, baseline, id, version) {
     if (!page.includes('src="/web/edition.js"')) throw new Error('Missing desktop renderer setup');
     fs.writeFileSync(html, page);
     replace(path.join(web, 'js', 'main.js'), 'incoming(); A.guide.firstRun();', '');
-    for (const name of ['main.js', 'backend-worker.js', 'inprocess-bridge.js', 'preload.js', 'splash.html']) {
+    for (const name of ['main.js', 'backend-worker.js', 'inprocess-bridge.js', 'preload.js', 'splash.html', 'first-run.js']) {
       copy(path.join(baseline, 'desktop', name), path.join(project, name));
     }
     const main = path.join(project, 'main.js');
@@ -152,6 +152,7 @@ function stageApp(stage, baseline, id, version) {
     replace(main, "  mainWin.on('close', ev => {\n    if (!quitting) {\n      ev.preventDefault();\n      mainWin.hide();\n    }\n  });", '');
     replace(main, "  createMainWindow(START_HIDDEN);", `  createMainWindow(START_HIDDEN || process.argv.includes('--edition-smoke'));
   if (process.argv.includes('--edition-smoke')) require('./smoke.cjs')(mainWin, edition);`);
+    replace(main, "  provisionFirstRun();", '');
     replace(main, "  if (quitting) app.quit();", "  app.quit();");
     if (id === 'library') {
       copy(path.join(__dirname, 'library-setup.cjs'), path.join(project, 'library-setup.cjs'));
