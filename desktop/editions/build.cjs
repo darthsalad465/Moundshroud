@@ -62,7 +62,9 @@ function stagedCore(baseline, destination) {
   const lib = path.join(destination, 'lib');
   fs.writeFileSync(path.join(lib, 'artex.js'), "module.exports = { PORT: 8787, PROXY_PORT: 8788, installed: () => false, stopAll() {} };\n");
   fs.writeFileSync(path.join(lib, 'cybertools.js'), 'module.exports = {};\n');
-  fs.writeFileSync(path.join(lib, 'juiceshop.js'), 'module.exports = { FRAME: 8789, stop() {} };\n');
+  fs.writeFileSync(path.join(lib, 'juiceshop.js'), 'module.exports = { FRAME: 8789, stop() {}, stopAll() {} };\n');
+  fs.writeFileSync(path.join(lib, 'deepeye.js'), 'module.exports = { stop() {}, stopAll() {} };\n');
+  fs.writeFileSync(path.join(lib, 'pcshell.js'), 'module.exports = { stop() {}, stopAll() {} };\n');
 }
 
 function stageCodingMissions(baseline, web) {
