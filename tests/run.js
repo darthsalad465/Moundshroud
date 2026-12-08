@@ -642,6 +642,7 @@ try {
     try { await require('./security-test.js')(ok); } catch (e) { ok('the defensive release checks load', false, e.message); }
     try { await require('./offline-test.js')(ok); } catch (e) { ok('the offline mode checks load', false, e.message); }
     try { await require('./linux-port-test.js')(ok); } catch (e) { ok('the cross-platform Linux/Windows port tests load', false, e.message); }
+    try { await require('./chess-wars-test.js')(ok); } catch (e) { ok('the Chess Wars test loads', false, e.message); }
     const switchyard = require('node:child_process').spawnSync(process.execPath,
       ['--test', path.join(__dirname, 'switchyard-test.js')], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
     ok('switchyard: standalone board rules pass', switchyard.status === 0,

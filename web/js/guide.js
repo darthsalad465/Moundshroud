@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-12-07';
+  const GUIDE_UPDATED = '2026-12-08';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -26,6 +26,9 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-12-08', [
+      '<b>⚔ Chess Wars.</b> A new <b>Wars</b> tab in Chess plays battles on boards from 36 to 1,024 squares with any armies. The <b>Sandbox</b> sets the board size and how many of each piece each side gets (uneven armies are fine) against the computer or a second player on this PC. Each side places its own army in a formation on its home rows before the fight. The <b>Campaign</b> has ten battles that grow to a 24&times;24 war, and your wins are saved. Kings are captured rather than checkmated, and pawns become queens on the far edge.',
+    ]],
     ['2026-12-07', [
       '<b>🐉 Ghidra decompiler in the Reverse engineering lab.</b> After you drop a program into Cyber › 🔬 Reverse engineering lab, <b>Decompile with Ghidra</b> shows each function as readable C in a panel on the same page, with a filter and <b>Save all as .c</b>. The first use offers <b>Install Ghidra</b>: a one-time download of about 600 MB (Ghidra and its Java) into <code>engines\\ghidra</code>. Ghidra runs headless, so it never opens its own window, and it only reads the file.',
     ]],
@@ -1258,6 +1261,21 @@
 </ul>
 <h3>After it ends</h3>
 <p>A results card shows the podium and your place; finishing in the top three throws confetti. Every tournament is kept in your list (place, score, performance), and the new <b>Tournaments</b> trophies (18 of them: play, win, podium, each format, Elite field, perfect score, performance rating) are in Chess &rarr; Trophies.</p>` },
+    { id: 'chesswars', icon: '⚔', title: 'Chess Wars: big battles with any armies', html: `
+<p><b>Chess &rarr; ⚔ Wars</b> plays chess battles on boards from 36 squares (6&times;6) up to 1,024 squares (32&times;32), with any number of pieces on each side.</p>
+<ul>
+<li><b>Sandbox.</b> Pick the board by its total number of squares (preset buttons from 36 to 1,024, or type a number; it becomes the closest board, for example 300 &rarr; 19&times;16). Set how many kings, queens, rooks, bishops, knights and pawns White and Black get. Uneven armies are fine. Buttons fill in a classic army, fill both setup areas, copy White's army to Black, or make a pawn horde. Then choose <b>Computer plays Black</b> (Easy, Normal or Hard) or <b>Two players on this PC</b>, with the option to hide each army while the other side sets up.</li>
+<li><b>Setup.</b> Each side places its own army on its home rows, shown in blue: its half of the board less one row, so at least two empty rows separate the armies. Click a piece type, then click squares. Click a placed piece to take it back. <b>Auto: lines</b> puts kings in the back centre and pawns in front; <b>Auto: random</b> scatters them; <b>Place the rest</b> fills in what is left.</li>
+<li><b>Campaign.</b> Ten battles against the computer, from an 8&times;8 skirmish to a 24&times;24 war, with uneven armies, a kingless enemy horde and battles where you have two kings. Winning a battle unlocks the next; your wins are saved on this PC.</li>
+<li>A battle in progress is saved after every move and offered under <b>Resume</b>.</li>
+</ul>
+<h3>Rules</h3>
+<ul>
+<li>Pieces move as in chess. Pawns step one square (two on their first move) and capture diagonally. There is no castling and no en passant. A pawn that reaches the far edge becomes a queen.</li>
+<li>Kings are captured, not checkmated. An army that started with kings loses when its last king is taken; an army without kings loses when every piece is gone. A king under attack is marked in red.</li>
+<li>A side with no legal move, only kings left on both sides, or a long quiet spell (no capture or pawn move for the larger of 100 half-moves or the number of squares) is a draw.</li>
+<li>The computer is Moundshroud's own Chess Wars engine, which works on any board size. It thinks in the background, for up to about 1.5 seconds on Hard.</li>
+</ul>` },
     { id: 'newtabs', icon: '🏡', title: 'Calendar, Kitchen, Garden, Lab, Timeline and Money', html: `
 <h3>📅 Calendar</h3><p>Month, week and day views. Press <b>+ Event</b> for a title, date, optional time, repeat (daily to yearly), colour and notes. Tick <b>Notify me</b> and the event also becomes a normal reminder, so Windows notifies you even when Moundshroud is closed. Switch on or off: your reminders, holidays, feasts, moon phases, equinoxes and solstices, and study cards due. Pick a day to see sunrise, sunset, the moon and the verse of the day.</p>
 <h3>🍳 Kitchen</h3><p><b>Meal planner</b>: a week of breakfast, lunch and dinner; press ＋ on a meal to pick a recipe or type your own. <b>🎲 Surprise me</b> fills empty dinners from your pantry. <b>Pantry</b>: what you have, with optional use-by dates. <b>Shopping list</b>: add items, or add a recipe's ingredients (the old cookbooks are plain running text, so Moundshroud picks out the amounts and foods; check the list). Items you may already have are marked. <b>Recipes</b>: all 8,000 recipes, searchable by ingredient and by your pantry, with amounts you can double or halve, a ✨ <b>Modernize</b> button and the same favourites as Prepare.</p>
