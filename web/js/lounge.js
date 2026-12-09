@@ -80,8 +80,14 @@
 
   // WebRTC Voice & Screen Share
   let inVoice = false, micMuted = false, deafened = false, sharingScreen = false, pttEnabled = false, pttActive = false;
-  let localAudioStream = null, localScreenStream = null;
+  let camOn = false, screenQuality = '1080p30', activeThreadId = '';
+  let localAudioStream = null, localScreenStream = null, localCamStream = null;
   const peers = new Map();
+  const speakingSet = new Set();
+  const audioMeters = new Map(); // id -> { analyser, data, source }
+  const peerVolumes = new Map(); // id -> 0..1.5
+  const keyChangeAlerts = new Map(); // peerId -> { name, oldFp, newFp }
+  let audioCtx = null, meterTimer = 0;
   let activeScreenPeer = '';
 
   const el = name => view?.querySelector('[data-lg="' + name + '"]');
@@ -422,6 +428,11 @@
     if (evt.type === 'lg-profile') {
       const p = { ...evt, id: sender };
       const wasHere = people.get(p.id)?.online && greeted.has(p.id);
+      if (p.id !== me && p.fp && p.name) {
+        const matchByName = friends.find(f => f.name.toLowerCase() === String(p.name).toLowerCase() && f.fp !== p.fp);
+        if (matchByName) keyChangeAlerts.set(p.id, { name: p.name, oldFp: matchByName.fp, newFp: p.fp });
+        else keyChangeAlerts.delete(p.id);
+      }
       upsertPerson(p);
       if (role === 'host' && p.id !== me) {
         if (p.online === false) greeted.delete(p.id);
@@ -485,6 +496,35 @@
       renderFeed();
       return;
     }
+    if (evt.type === 'lg-edit' && sp) {
+      const m = sp.messages.find(x => x.id === evt.msgId);
+      if (!m || m.author !== sender) return;
+      m.text = String(evt.text || '').slice(0, 4000);
+      m.edited = true;
+      if (!sp.ephemeral) saveSpaces();
+      relay({ type: 'lg-edit', msgId: m.id, text: m.text }, sender, sp);
+      renderFeed();
+      return;
+    }
+    if (evt.type === 'lg-delete' && sp) {
+      const idx = sp.messages.findIndex(x => x.id === evt.msgId);
+      if (idx < 0) return;
+      const m = sp.messages[idx];
+      if (m.author !== sender && sender !== 'host') return;
+      sp.messages.splice(idx, 1);
+      if (!sp.ephemeral) saveSpaces();
+      relay({ type: 'lg-delete', msgId: m.id }, sender, sp);
+      renderFeed();
+      return;
+    }
+    if (evt.type === 'lg-burn' && sp) {
+      sp.messages = [];
+      if (!sp.ephemeral) saveSpaces();
+      if (role === 'host') relay({ type: 'lg-burn' }, sender, sp);
+      A.toast?.('🔥 Room cryptographically burned from RAM.');
+      disconnected('Room was burned by host.');
+      return;
+    }
     if (evt.type === 'lg-pin' && sp) {
       const m = sp.messages.find(x => x.id === evt.msgId);
       if (!m) return;
@@ -543,7 +583,9 @@
         renderStage();
       } else if (ev.track.kind === 'audio') {
         if (!entry.audioEl) { entry.audioEl = document.createElement('audio'); entry.audioEl.autoplay = true; entry.audioEl.muted = deafened; }
+        entry.audioEl.volume = Math.min(1, peerVolumes.get(peerId) ?? 1);
         entry.audioEl.srcObject = stream;
+        attachMeter(peerId, stream);
       }
     };
     pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') closePeer(peerId); };
@@ -572,31 +614,109 @@
       } else if (msg.ice) await pc.addIceCandidate(new RTCIceCandidate(msg.ice));
     } catch { }
   }
+  function attachMeter(id, stream) {
+    try {
+      if (!stream || !stream.getAudioTracks().length) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => { });
+      detachMeter(id);
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      audioMeters.set(id, { analyser, data: new Uint8Array(analyser.fftSize), source });
+      if (!meterTimer) {
+        meterTimer = setInterval(() => {
+          let changed = false;
+          for (const [mid, m] of audioMeters.entries()) {
+            m.analyser.getByteTimeDomainData(m.data);
+            let sum = 0;
+            for (let i = 0; i < m.data.length; i++) { const v = (m.data[i] - 128) / 128; sum += v * v; }
+            const rms = Math.sqrt(sum / m.data.length);
+            const active = rms > 0.025 && !(mid === (me || 'local') && micMuted);
+            if (active !== speakingSet.has(mid)) {
+              if (active) speakingSet.add(mid); else speakingSet.delete(mid);
+              changed = true;
+            }
+          }
+          if (changed && view) {
+            view.querySelectorAll('[data-speak-id]').forEach(el => {
+              el.classList.toggle('speaking', speakingSet.has(el.dataset.speakId));
+            });
+          }
+        }, 140);
+      }
+    } catch { }
+  }
+  function detachMeter(id) {
+    const m = audioMeters.get(id);
+    if (m) { try { m.source.disconnect(); } catch { } audioMeters.delete(id); }
+    speakingSet.delete(id);
+    if (!audioMeters.size && meterTimer) { clearInterval(meterTimer); meterTimer = 0; }
+  }
+  function screenConstraints() {
+    if (screenQuality === '1080p60') return { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } };
+    if (screenQuality === '720p30') return { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+    return { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+  }
+  async function toggleCamera() {
+    if (camOn) {
+      if (localCamStream) { localCamStream.getTracks().forEach(t => t.stop()); localCamStream = null; }
+      camOn = false;
+      if (activeScreenPeer === 'self-cam') activeScreenPeer = sharingScreen ? 'self' : '';
+      syncMyProfile(); renderVoicePanel(); renderStage(); return;
+    }
+    try {
+      localCamStream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 360 } }, audio: false });
+      camOn = true;
+      if (!activeScreenPeer) activeScreenPeer = 'self-cam';
+      for (const p of people.values()) {
+        if (p.online && p.id !== me) {
+          const entry = ensurePeer(p.id);
+          for (const t of localCamStream.getTracks()) entry.pc.addTrack(t, localCamStream);
+          await startRtcOffer(p.id);
+        }
+      }
+      syncMyProfile(); renderVoicePanel(); renderStage();
+      A.toast?.('Camera live (P2P encrypted)');
+    } catch (e) { A.toast?.('Camera unavailable: ' + (e.message || e)); }
+  }
+  function isFriendOnlineOnTailscale(f) {
+    if (!f || !f.tsIp || !Array.isArray(tsStatus.peers)) return false;
+    return tsStatus.peers.some(p => p && p.online && (p.ip === f.tsIp || (Array.isArray(p.ips) && p.ips.includes(f.tsIp))));
+  }
   function closePeer(peerId) {
     const entry = peers.get(peerId);
     if (!entry) return;
+    detachMeter(peerId);
     try { entry.pc.close(); } catch { }
     if (entry.audioEl) { entry.audioEl.srcObject = null; entry.audioEl = null; }
     peers.delete(peerId);
-    if (activeScreenPeer === peerId) activeScreenPeer = sharingScreen ? 'self' : '';
+    if (activeScreenPeer === peerId) activeScreenPeer = sharingScreen ? 'self' : camOn ? 'self-cam' : '';
     renderStage();
   }
   function stopAllMedia() {
+    detachMeter(me || 'local');
     if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
     if (localScreenStream) { localScreenStream.getTracks().forEach(t => t.stop()); localScreenStream = null; }
+    if (localCamStream) { localCamStream.getTracks().forEach(t => t.stop()); localCamStream = null; }
     for (const id of [...peers.keys()]) closePeer(id);
-    inVoice = false; micMuted = false; sharingScreen = false; activeScreenPeer = '';
+    inVoice = false; micMuted = false; sharingScreen = false; camOn = false; activeScreenPeer = '';
   }
   async function toggleVoice() {
     if (inVoice) {
+      detachMeter(me || 'local');
       if (localAudioStream) { localAudioStream.getTracks().forEach(t => t.stop()); localAudioStream = null; }
-      inVoice = false; micMuted = false;
-      if (!sharingScreen) for (const id of [...peers.keys()]) closePeer(id);
+      inVoice = false; micMuted = false; pttActive = false;
+      if (!sharingScreen && !camOn) for (const id of [...peers.keys()]) closePeer(id);
       syncMyProfile(); renderVoicePanel(); renderStage(); return;
     }
     try {
       localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
-      inVoice = true; micMuted = false; syncMyProfile();
+      inVoice = true; micMuted = pttEnabled;
+      if (pttEnabled) localAudioStream.getAudioTracks().forEach(t => { t.enabled = false; });
+      attachMeter(me || 'local', localAudioStream);
+      syncMyProfile();
       for (const p of people.values()) {
         if (p.online && p.id !== me && (p.inVoice || p.sharing)) {
           const entry = ensurePeer(p.id);
@@ -611,11 +731,11 @@
   async function toggleScreenShare() {
     if (sharingScreen) {
       if (localScreenStream) { localScreenStream.getTracks().forEach(t => t.stop()); localScreenStream = null; }
-      sharingScreen = false; if (activeScreenPeer === 'self') activeScreenPeer = '';
+      sharingScreen = false; if (activeScreenPeer === 'self') activeScreenPeer = camOn ? 'self-cam' : '';
       syncMyProfile(); renderVoicePanel(); renderStage(); return;
     }
     try {
-      localScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true });
+      localScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: screenConstraints(), audio: true });
       sharingScreen = true; activeScreenPeer = 'self';
       const vTrack = localScreenStream.getVideoTracks()[0];
       if (vTrack) vTrack.onended = () => { if (sharingScreen) toggleScreenShare(); };
@@ -809,6 +929,77 @@
     disconnected('Disconnected from live session.');
   }
 
+  async function exportVaultBackup() {
+    const pass = typeof A.prompt === 'function' ? await A.prompt('Choose a strong passphrase to encrypt your MoundLounge backup (.mslounge):', { title: '💾 Export Encrypted Backup', okLabel: 'Encrypt & Save' }) : '';
+    if (!pass || pass.length < 4) { A.toast?.('Use a passphrase of at least 4 characters.'); return; }
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const keyMat = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, keyMat, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const payload = JSON.stringify({ v: 1, exportedAt: Date.now(), displayName, customStatus, myFingerprint, friends, spaces: spaces.filter(s => !s.ephemeral) });
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(payload)));
+    const b64 = a => btoa(String.fromCharCode(...a));
+    const blob = new Blob([JSON.stringify({ format: 'moundlounge-vault-v1', salt: b64(salt), iv: b64(iv), ct: b64(ct) })], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'moundlounge-backup-' + new Date().toISOString().slice(0, 10) + '.mslounge';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    A.toast?.('Encrypted MoundLounge backup downloaded!');
+  }
+
+  async function importVaultBackup(file) {
+    if (!file) return;
+    try {
+      const env = JSON.parse(await file.text());
+      if (!env || env.format !== 'moundlounge-vault-v1') throw new Error('Not a valid .mslounge encrypted backup.');
+      const pass = typeof A.prompt === 'function' ? await A.prompt('Enter the passphrase for this .mslounge backup:', { title: '📥 Import Encrypted Backup', okLabel: 'Decrypt & Restore' }) : '';
+      if (!pass) return;
+      const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+      const keyMat = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(env.salt), iterations: 250000, hash: 'SHA-256' }, keyMat, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, key, unb64(env.ct));
+      const data = JSON.parse(new TextDecoder().decode(pt));
+      if (data.displayName) { displayName = String(data.displayName).slice(0, 40); try { localStorage.setItem('moundshroud_lounge_name', displayName); } catch { } }
+      if (data.myFingerprint) { myFingerprint = String(data.myFingerprint); sessionFp = myFingerprint; try { localStorage.setItem('moundshroud_friend_fp', myFingerprint); } catch { } }
+      if (Array.isArray(data.friends)) { friends = data.friends.filter(f => f && f.fp && f.name); saveFriends(); }
+      if (Array.isArray(data.spaces) && data.spaces.length) { spaces = data.spaces.filter(s => s && s.id && s.name); saveSpaces(); }
+      renderAll();
+      A.toast?.('Restored ' + friends.length + ' friends and ' + spaces.length + ' spaces!');
+    } catch (e) { A.toast?.('Could not decrypt backup: ' + (e.message || 'wrong passphrase')); }
+  }
+
+  async function panicBurnRoom() {
+    const sp = liveSpace();
+    if (!sp || role !== 'host') return;
+    const ok = typeof A.confirm === 'function'
+      ? await A.confirm('Cryptographically wipe this room and all its messages from RAM on EVERY connected participant\'s device right now?', { title: '🔥 Panic Burn Room', okLabel: '🔥 Burn Everywhere', danger: true })
+      : true;
+    if (!ok) return;
+    postEvent({ type: 'lg-burn' }, sp);
+  }
+
+  function runSlashCommand(text, sp) {
+    if (!text.startsWith('/')) return false;
+    const [cmd, ...rest] = text.slice(1).trim().split(/\s+/);
+    const arg = rest.join(' ').trim();
+    const c = (cmd || '').toLowerCase();
+    if (c === 'poll') { createPoll(); return true; }
+    if (c === 'jellyfin' || c === 'jf') { shareJellyfin(); return true; }
+    if (c === 'invite') { if (invite) { navigator.clipboard.writeText(invite).catch(() => { }); A.toast?.('Invite code copied!'); } else A.toast?.('Start a live room first to copy an invite.'); return true; }
+    if (c === 'safety') { A.toast?.(safetyCode ? ('Safety Number: ' + safetyCode) : 'Join a live encrypted room to view its 20-digit Safety Number.'); return true; }
+    if (c === 'burn') {
+      const ms = arg === '5m' ? 300000 : arg === '1h' ? 3600000 : arg === 'off' || arg === '0' ? 0 : -1;
+      if (ms >= 0) { const evt = { type: 'lg-ttl', ms }; applyEvent(evt, me || 'local'); if (role === 'guest') broadcastState(evt); A.toast?.(ms ? ('Disappearing messages set to ' + arg) : 'Disappearing messages OFF'); return true; }
+      if (role === 'host') { panicBurnRoom(); return true; }
+      A.toast?.('Usage: /burn 5m | /burn 1h | /burn off'); return true;
+    }
+    if (c === 'clear') { if (sp) { sp.messages = sp.messages.filter(m => m.ch !== activeChannel); if (!sp.ephemeral) saveSpaces(); renderFeed(); A.toast?.('Cleared channel locally.'); } return true; }
+    if (c === 'shrug') { const box = el('compose'); if (box) box.value = (arg ? arg + ' ' : '') + '¯\\_(ツ)_/¯'; return false; }
+    if (c === 'help') { A.toast?.('Commands: /poll, /jellyfin, /burn 5m|1h|off, /safety, /invite, /shrug, /clear'); return true; }
+    return false;
+  }
+
   /* ---- Messaging, Polls, Images ---- */
   function sendMessage() {
     const sp = activeSpace();
@@ -816,6 +1007,12 @@
     const box = el('compose');
     const text = String(box ? box.value : '').trim();
     if (!text && !pendingImage && !pendingFile) return;
+    if (text.startsWith('/') && runSlashCommand(text, sp)) {
+      if (box) box.value = '';
+      return;
+    }
+    const threadRoot = activeThreadId ? sp.messages.find(x => x.id === activeThreadId) : null;
+    const effReply = replyTo || threadRoot;
     const evt = {
       type: 'lg-msg',
       id: crypto.randomUUID(),
@@ -826,7 +1023,7 @@
       text,
       img: pendingImage,
       file: pendingFile,
-      replyTo: replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.file ? '[file]' : '[image]')).slice(0, 90) } : null,
+      replyTo: effReply ? { id: effReply.id, name: effReply.name, text: (effReply.text || (effReply.file ? '[file]' : '[image]')).slice(0, 90) } : null,
       ttl: disappearingMs
     };
     if (box) box.value = '';
@@ -1219,19 +1416,31 @@
       } else {
         for (const p of inCall) {
           const row = node('div', null, 'lg-voice-user');
-          row.append(makeAvatar(p.name, p.id, 'lg-avatar-sm' + (!p.muted ? ' speaking' : '')), node('span', p.name, 'lg-voice-name'));
+          const av = makeAvatar(p.name, p.id, 'lg-avatar-sm' + (speakingSet.has(p.id) ? ' speaking' : ''));
+          av.dataset.speakId = p.id;
+          row.append(av, node('span', p.name, 'lg-voice-name'));
           if (p.sharing) row.append(node('span', 'LIVE', 'lg-live-tag'));
           if (p.muted) row.append(node('span', '🔇', 'lg-mute-tag'));
+          if (p.id !== me) {
+            const vol = document.createElement('input');
+            vol.type = 'range'; vol.min = '0'; vol.max = '150'; vol.step = '5';
+            vol.value = String(Math.round((peerVolumes.get(p.id) ?? 1) * 100));
+            vol.title = 'Volume for ' + p.name;
+            vol.style.width = '52px'; vol.dataset.lg = 'peer-vol'; vol.dataset.peer = p.id;
+            row.append(vol);
+          }
           panel.append(row);
         }
       }
     }
-    const vBtn = el('btn-voice'), sBtn = el('btn-screen'), mBtn = el('btn-mute'), dBtn = el('btn-deafen'), pBtn = el('btn-ptt');
+    const vBtn = el('btn-voice'), sBtn = el('btn-screen'), cBtn = el('btn-cam'), mBtn = el('btn-mute'), dBtn = el('btn-deafen'), pBtn = el('btn-ptt'), qSel = el('screen-qual');
     if (vBtn) { vBtn.disabled = !isLiveHere; vBtn.textContent = inVoice ? '📞 Leave' : '🎙️ Voice'; vBtn.classList.toggle('active-danger', inVoice); }
     if (sBtn) { sBtn.disabled = !isLiveHere; sBtn.textContent = sharingScreen ? '⏹ Stop' : '🖥️ Screen'; sBtn.classList.toggle('active-live', sharingScreen); }
+    if (cBtn) { cBtn.disabled = !isLiveHere; cBtn.textContent = camOn ? '📹 Cam Off' : '📹 Cam'; cBtn.classList.toggle('active-live', camOn); }
     if (mBtn) { mBtn.hidden = !inVoice; mBtn.textContent = micMuted ? '🔇 Unmute' : '🎤 Mute'; mBtn.classList.toggle('active-warn', micMuted); }
     if (dBtn) { dBtn.hidden = !inVoice; dBtn.textContent = deafened ? '🔇 Undeafen' : '🎧 Deafen'; dBtn.classList.toggle('active-warn', deafened); }
     if (pBtn) { pBtn.hidden = !inVoice; pBtn.textContent = pttEnabled ? (pttActive ? '🟢 Talking (PTT)' : '🎙 PTT: ON') : '🎙 PTT'; pBtn.classList.toggle('active-live', pttEnabled && pttActive); pBtn.classList.toggle('active-warn', pttEnabled && !pttActive); }
+    if (qSel) { qSel.hidden = !isLiveHere; qSel.value = screenQuality; }
   }
 
   function renderStage() {
@@ -1239,12 +1448,13 @@
     if (!stage) return;
     let stream = null, sharerName = '';
     if (activeScreenPeer === 'self' && localScreenStream) { stream = localScreenStream; sharerName = (displayName || 'You') + ' (Your Screen)'; }
-    else if (activeScreenPeer && peers.get(activeScreenPeer)?.screenStream) { stream = peers.get(activeScreenPeer).screenStream; sharerName = (people.get(activeScreenPeer)?.name || 'Friend') + '\'s Screen'; }
+    else if (activeScreenPeer === 'self-cam' && localCamStream) { stream = localCamStream; sharerName = (displayName || 'You') + ' (Camera)'; }
+    else if (activeScreenPeer && peers.get(activeScreenPeer)?.screenStream) { stream = peers.get(activeScreenPeer).screenStream; sharerName = (people.get(activeScreenPeer)?.name || 'Friend') + '\'s Stream'; }
     stage.hidden = !stream;
     if (!stream) return;
     const vid = el('stage-video'), who = el('stage-sharer');
     if (who) who.textContent = sharerName;
-    if (vid && vid.srcObject !== stream) { vid.srcObject = stream; vid.muted = activeScreenPeer === 'self' || deafened; vid.play().catch(() => { }); }
+    if (vid && vid.srcObject !== stream) { vid.srcObject = stream; vid.muted = activeScreenPeer === 'self' || activeScreenPeer === 'self-cam' || deafened; vid.play().catch(() => { }); }
   }
 
   function renderMembers() {
@@ -1283,14 +1493,20 @@
       return;
     }
     for (const f of friends) {
+      const tsOn = isFriendOnlineOnTailscale(f);
       const row = node('div', null, 'lg-member');
       const info = node('div', null, 'lg-member-info');
       const top = node('div', null, 'lg-member-top');
-      top.append(node('strong', f.name), node('span', '✓', 'lg-friend-badge'));
-      info.append(top, node('span', f.tsIp ? ('TS ' + f.tsIp) : f.fp.slice(0, 9), 'lg-member-status'));
+      top.append(node('strong', f.name), node('span', tsOn ? '🟢 TS' : '✓', 'lg-friend-badge'));
+      info.append(top, node('span', f.tsIp ? ((tsOn ? 'Online · ' : 'TS ') + f.tsIp) : f.fp.slice(0, 9), 'lg-member-status'));
       const dm = node('button', '💬', 'lg-add-friend-mini');
       dm.type = 'button'; dm.title = 'Message ' + f.name; dm.dataset.lg = 'dm-friend'; dm.dataset.fp = f.fp;
       row.append(makeAvatar(f.name, f.fp, 'lg-avatar-md'), info, dm);
+      if (tsOn) {
+        const call = node('button', '📞', 'lg-add-friend-mini');
+        call.type = 'button'; call.title = 'Start Tailscale room with ' + f.name; call.dataset.lg = 'call-ts-friend'; call.dataset.fp = f.fp;
+        row.append(call);
+      }
       list.append(row);
     }
   }
@@ -1381,6 +1597,8 @@
       mkB('🔄 Change ID', 'rotate-id'),
       mkB(stealthMode ? '🥷 Stealth: ON' : '🥷 Stealth: OFF', 'toggle-stealth'),
       mkB('🪪 Copy Card', 'copy-friend-card'),
+      mkB('💾 Backup', 'vault-export'),
+      mkB('📥 Restore', 'vault-import'),
       mkB('＋ Add Friend', 'add-friend-card', 'pri')
     );
     fHead.append(fTitle, fBtns);
@@ -1420,11 +1638,32 @@
     const q = searchQuery.trim().toLowerCase();
     const list = (sp.messages || []).filter(m => {
       if (m.ch !== activeChannel) return false;
+      if (activeThreadId && m.id !== activeThreadId && m.replyTo?.id !== activeThreadId) return false;
       if (showPins && !m.pinned) return false;
       if (q && !((m.text || '').toLowerCase().includes(q) || (m.name || '').toLowerCase().includes(q) || (m.poll?.question || '').toLowerCase().includes(q))) return false;
       return true;
     });
     feed.replaceChildren();
+    if (keyChangeAlerts.size) {
+      for (const [pid, alert] of keyChangeAlerts.entries()) {
+        const warn = node('div', null, 'lg-ctx-pill');
+        warn.style.background = 'rgba(255,107,129,0.16)'; warn.style.border = '1px solid var(--bad)'; warn.style.marginBottom = '8px';
+        warn.append(node('span', '⚠️ Safety Number Changed for ' + alert.name + ' (was ' + alert.oldFp.slice(0, 9) + ' → now ' + alert.newFp.slice(0, 9) + ')'));
+        const rv = node('button', 'Re-verify & Update Key', 'ib');
+        rv.type = 'button'; rv.dataset.lg = 'accept-key'; rv.dataset.peer = pid;
+        warn.append(rv);
+        feed.append(warn);
+      }
+    }
+    if (activeThreadId) {
+      const tbar = node('div', null, 'lg-ctx-pill');
+      tbar.style.marginBottom = '8px';
+      tbar.append(node('span', '🧵 Viewing Thread — replies stay linked to this message'));
+      const tb = node('button', '← Back to #' + activeChannel, 'ib');
+      tb.type = 'button'; tb.dataset.lg = 'close-thread';
+      tbar.append(tb);
+      feed.append(tbar);
+    }
     if (!list.length) {
       const hero = node('div', null, 'lg-feed-welcome');
       hero.append(
@@ -1446,6 +1685,7 @@
       if (m.bot) { const t = node('span', 'AI', 'lg-bot-tag'); t.title = 'AI model on ' + (m.botOwner || 'a member') + '\'s PC'; head.append(t); }
       if (m.fp && findFriend(m.fp)) head.append(node('span', '✓ Friend', 'lg-friend-badge'));
       head.append(node('time', timeFmt.format(m.at)));
+      if (m.edited) head.append(node('span', '(edited)', 'small mute'));
       if (m.pinned) head.append(node('span', '📌 Pinned', 'lg-pin-badge'));
       if (m.ttl) head.append(node('span', '⏱️', 'lg-ttl-badge'));
       body.append(head);
@@ -1502,8 +1742,17 @@
         tools.append(b);
       }
       const rep = node('button', '↩️', 'lg-tool-btn'); rep.type = 'button'; rep.dataset.lg = 'reply'; rep.dataset.msg = m.id;
+      const thr = node('button', '🧵', 'lg-tool-btn'); thr.type = 'button'; thr.title = 'Open thread'; thr.dataset.lg = 'open-thread'; thr.dataset.msg = m.id;
       const pin = node('button', '📌', 'lg-tool-btn'); pin.type = 'button'; pin.dataset.lg = 'pin'; pin.dataset.msg = m.id;
-      tools.append(rep, pin);
+      tools.append(rep, thr, pin);
+      if (m.author === selfId(sp)) {
+        const ed = node('button', '✏️', 'lg-tool-btn'); ed.type = 'button'; ed.title = 'Edit message'; ed.dataset.lg = 'edit-msg'; ed.dataset.msg = m.id;
+        tools.append(ed);
+      }
+      if (m.author === selfId(sp) || role === 'host') {
+        const dl = node('button', '🗑️', 'lg-tool-btn'); dl.type = 'button'; dl.title = 'Delete message'; dl.dataset.lg = 'del-msg'; dl.dataset.msg = m.id;
+        tools.append(dl);
+      }
       row.append(m.bot ? botAvatar(m.name) : makeAvatar(m.name, m.author, 'lg-avatar-md'), body, tools);
       feed.append(row);
     }
@@ -1525,6 +1774,8 @@
     if (selfFp) selfFp.textContent = maskedFp(myFingerprint);
     const hideBtn = el('dock-hide-id');
     if (hideBtn) hideBtn.textContent = hideId ? '👁️' : '🙈';
+    const burnBtn = el('panic-burn');
+    if (burnBtn) burnBtn.hidden = !(role === 'host' && liveSpaceId && activeSpaceId === liveSpaceId);
     renderSpacesRail();
     renderHeader();
     renderChannels();
@@ -1564,10 +1815,16 @@
             <div class="lg-voice-users" data-lg="voice-users"></div>
             <div class="lg-voice-controls">
               <button type="button" class="lg-vbtn" data-lg="btn-voice">&#127897;&#65039; Voice</button>
+              <button type="button" class="lg-vbtn" data-lg="btn-cam">&#128249; Cam</button>
               <button type="button" class="lg-vbtn" data-lg="btn-screen">&#128421;&#65039; Screen</button>
               <button type="button" class="lg-vbtn" data-lg="btn-mute" hidden>&#127908; Mute</button>
               <button type="button" class="lg-vbtn" data-lg="btn-ptt" hidden>&#127897; PTT</button>
               <button type="button" class="lg-vbtn" data-lg="btn-deafen" hidden>&#127911; Deafen</button>
+              <select class="lg-ttl-sel" data-lg="screen-qual" title="Screen share quality" hidden>
+                <option value="720p30">720p 30fps</option>
+                <option value="1080p30" selected>1080p 30fps</option>
+                <option value="1080p60">1080p 60fps</option>
+              </select>
             </div>
           </div>
 
@@ -1603,7 +1860,10 @@
               <span class="lg-ch-topic" data-lg="ch-topic"></span>
             </div>
             <div class="lg-ch-head-right">
+              <input type="file" accept=".mslounge,application/json" data-lg="vault-input" hidden>
               <input class="lg-search" data-lg="search" type="search" placeholder="Search…">
+              <button type="button" class="ib" data-lg="open-workspace" title="Open Multi-User Workspace (keeps Voice active)">&#128187; Workspace</button>
+              <button type="button" class="ib" data-lg="panic-burn" title="Host: Cryptographically burn room from RAM for everyone" hidden>&#128293;</button>
               <button type="button" class="ib" data-lg="toggle-notifs" title="Toggle desktop notifications">&#128276;</button>
               <button type="button" class="ib" data-lg="toggle-pins" title="Pinned messages">&#128204;</button>
               <button type="button" class="ib" data-lg="new-poll" title="Create poll">&#128202;</button>
@@ -1729,10 +1989,54 @@
           if (chName && chName.trim()) postEvent({ type: 'lg-channel-add', name: chName.trim() }, sp);
         }
         else if (act === 'btn-voice') await toggleVoice();
+        else if (act === 'btn-cam') await toggleCamera();
         else if (act === 'btn-screen') await toggleScreenShare();
         else if (act === 'btn-mute') toggleMute();
         else if (act === 'btn-ptt') togglePtt();
         else if (act === 'btn-deafen') toggleDeafen();
+        else if (act === 'vault-export') await exportVaultBackup();
+        else if (act === 'vault-import') el('vault-input')?.click();
+        else if (act === 'panic-burn') await panicBurnRoom();
+        else if (act === 'open-workspace') {
+          if (typeof A.showTab === 'function') A.showTab('code');
+          if (inVoice || sharingScreen || camOn) A.toast?.('💻 Opened Multi-User Workspace — MoundLounge voice stays live in the background!');
+          else A.toast?.('💻 Switched to Multi-User Workspace');
+        }
+        else if (act === 'call-ts-friend') {
+          const f = findFriend(btn.dataset.fp);
+          if (f) {
+            hostMode = 'tailscale';
+            openOrCreateDM(f);
+            await goLive(activeSpace(), 'tailscale');
+            A.toast?.('🛡️ Tailscale room live for ' + f.name + ' — click 🎙️ Voice to talk!');
+          }
+        }
+        else if (act === 'accept-key') {
+          const al = keyChangeAlerts.get(btn.dataset.peer);
+          if (al) {
+            const f = friends.find(x => x.name.toLowerCase() === al.name.toLowerCase());
+            if (f) { f.fp = al.newFp; saveFriends(); }
+            keyChangeAlerts.delete(btn.dataset.peer);
+            renderAll();
+            A.toast?.('Updated verified key for ' + al.name + '.');
+          }
+        }
+        else if (act === 'open-thread') { activeThreadId = btn.dataset.msg || ''; renderFeed(); el('compose')?.focus(); }
+        else if (act === 'close-thread') { activeThreadId = ''; renderFeed(); }
+        else if (act === 'edit-msg') {
+          const sp = activeSpace(), m = sp?.messages.find(x => x.id === btn.dataset.msg);
+          if (m && m.author === selfId(sp) && typeof A.prompt === 'function') {
+            const next = await A.prompt('Edit message:', { title: '✏️ Edit Message', defaultValue: m.text, okLabel: 'Save' });
+            if (next != null && next.trim() && next.trim() !== m.text) postEvent({ type: 'lg-edit', msgId: m.id, text: next.trim() }, sp);
+          }
+        }
+        else if (act === 'del-msg') {
+          const sp = activeSpace(), m = sp?.messages.find(x => x.id === btn.dataset.msg);
+          if (m && (m.author === selfId(sp) || role === 'host')) {
+            const ok = typeof A.confirm === 'function' ? await A.confirm('Delete this message for everyone?', { title: '🗑️ Delete Message', okLabel: 'Delete', danger: true }) : true;
+            if (ok) postEvent({ type: 'lg-delete', msgId: m.id }, sp);
+          }
+        }
         else if (act === 'stage-fs') el('stage-video')?.requestFullscreen?.().catch(() => { });
         else if (act === 'send-btn') sendMessage();
         else if (act === 'share-jf') await shareJellyfin();
@@ -1790,11 +2094,19 @@
         syncMyProfile();
       } else if (k === 'search') { searchQuery = ev.target.value; renderFeed(); }
       else if (k === 'compose') updateMentionTray();
+      else if (k === 'peer-vol') {
+        const pid = ev.target.dataset.peer, v = Math.max(0, Math.min(1.5, Number(ev.target.value) / 100));
+        peerVolumes.set(pid, v);
+        const entry = peers.get(pid);
+        if (entry && entry.audioEl) entry.audioEl.volume = Math.min(1, v);
+      }
     };
 
     view.onchange = ev => {
       const k = ev.target?.dataset?.lg;
       if (k === 'img-input' && ev.target.files?.[0]) { handleImageFile(ev.target.files[0]); ev.target.value = ''; }
+      else if (k === 'vault-input' && ev.target.files?.[0]) { importVaultBackup(ev.target.files[0]); ev.target.value = ''; }
+      else if (k === 'screen-qual') { screenQuality = ev.target.value || '1080p30'; A.toast?.('Screen quality set to ' + screenQuality); }
       else if (k === 'ttl-select') {
         const evt = { type: 'lg-ttl', ms: Number(ev.target.value) || 0 };
         applyEvent(evt, me || 'local');

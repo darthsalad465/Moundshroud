@@ -14,6 +14,7 @@
   let tab = 'chat', composer = '', kind = 'message', attachment = '', assignee = '', replyTo = null, typingUntil = 0, sharedThinking = false;
   let modelPreview = '';
   let search = '', speakerFilter = 'all', rosterFilter = '', mapFilter = '', mapSelection = '';
+  let cursorLine = 1, cursorCol = 1, followingId = '', lastFollowedSig = '', autoShareTerminal = false;
   let displayName = '', ghLogin = '', ghNoreply = '', hubRepoName = '';
   try { displayName = R.name(localStorage.getItem('moundshroud_room_name')); } catch { }
   try { ghLogin = String(localStorage.getItem('moundshroud_room_gh') || '').trim(); } catch { }
@@ -80,14 +81,85 @@
       if (!available.some(([id]) => id === assignee)) assignee = '';
       entry.value = assignee;
     }
-    roomUI.roster(room, me, rosterFilter);
+    roomUI.roster(room, me, rosterFilter, followingId);
+    renderCursorsAndFollow();
     if (tab === 'chat') roomUI.chat(room, me, pendingChat, { query: search, filter: speakerFilter, connected, reply: replyTo });
     if (tab === 'analytics') roomUI.analytics(room, files, me, connected);
     if (tab === 'map') roomUI.project(files, mapSelection || selected, mapFilter, room.totals);
   }
 
+  function renderCursorsAndFollow() {
+    const bar = el('live-cursors');
+    if (bar) {
+      const others = (room.people || []).filter(p => p.online && p.id !== me && p.focus === selected);
+      bar.replaceChildren();
+      bar.hidden = !others.length && !followingId;
+      if (followingId) {
+        const target = (room.people || []).find(p => p.id === followingId && p.online);
+        const fb = document.createElement('button');
+        fb.type = 'button'; fb.className = 'ib on'; fb.dataset.collab = 'follow-peer'; fb.dataset.peer = followingId;
+        fb.textContent = target ? ('👁 Following ' + target.name + ' (Stop)') : '👁 Stop Following';
+        bar.append(fb);
+        if (target && target.focus && find(target.focus)) {
+          const sig = target.focus + ':' + (target.cursorLine || 1);
+          if (sig !== lastFollowedSig) {
+            lastFollowedSig = sig;
+            jumpToLine(target.focus, target.cursorLine || 1, false);
+          }
+        }
+      }
+      for (const p of others) {
+        const hue = Array.from(p.id || p.name || 'u').reduce((s, c) => (s * 33 + c.codePointAt(0)) % 360, 0);
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'ib'; b.dataset.collab = 'jump-cursor';
+        b.dataset.file = p.focus; b.dataset.line = String(p.cursorLine || 1);
+        b.style.borderColor = 'hsl(' + hue + ' 75% 60% / 0.65)';
+        b.textContent = '● ' + (p.name || 'Teammate') + ' · Ln ' + (p.cursorLine || 1) + ', Col ' + (p.cursorCol || 1);
+        bar.append(b);
+      }
+    }
+  }
+
+  function jumpToLine(fileSpec, explicitLine, cancelFollow = true) {
+    const parts = String(fileSpec || '').split(':');
+    const fname = parts[0];
+    const lineNum = Math.max(1, Number(explicitLine || parts[1]) || 1);
+    if (!fname || !find(fname)) return;
+    if (cancelFollow) followingId = '';
+    selected = mapSelection = fname;
+    setTab('files');
+    renderFiles();
+    const ed = el('editor');
+    if (!ed) return;
+    const lines = ed.value.split('\n');
+    const idx = Math.min(lines.length - 1, lineNum - 1);
+    let pos = 0;
+    for (let i = 0; i < idx; i++) pos += lines[i].length + 1;
+    ed.focus();
+    ed.setSelectionRange(pos, pos + (lines[idx]?.length || 0));
+    const ratio = lines.length > 1 ? idx / lines.length : 0;
+    ed.scrollTop = Math.max(0, ratio * ed.scrollHeight - ed.clientHeight / 3);
+    updateLocalCursor();
+  }
+
+  function updateLocalCursor() {
+    const ed = el('editor');
+    if (!ed) return;
+    const before = ed.value.slice(0, ed.selectionStart || 0).split('\n');
+    const nextLine = before.length;
+    const nextCol = before[before.length - 1].length + 1;
+    if (nextLine !== cursorLine || nextCol !== cursorCol) {
+      cursorLine = nextLine;
+      cursorCol = nextCol;
+      const clBtn = el('comment-line');
+      if (clBtn) clBtn.textContent = '💬 Comment Ln ' + cursorLine;
+      changeProfile();
+    }
+  }
+
   function profile() {
     return { type: 'room-profile', name: displayName, model: chosenModel, focus: tab === 'files' ? selected : '',
+      cursorLine: tab === 'files' ? cursorLine : 0, cursorCol: tab === 'files' ? cursorCol : 0,
       ghLogin, ghNoreply, typing: Date.now() < typingUntil, thinking: sharedThinking };
   }
 
@@ -689,6 +761,12 @@
       runOutput = [result.stdout, result.ok ? '' : result.error].filter(Boolean).join('\n') || '(no output)';
     } catch (error) { runOutput = error.message; }
     text('output', runOutput);
+    if (autoShareTerminal && role && secure && initialized) {
+      try {
+        queueRoom({ type: 'room-post', clientId: crypto.randomUUID(), speaker: 'person', kind: 'terminal',
+          file: file.name, body: '$ run ' + file.name + '\n' + runOutput.slice(0, 3500) });
+      } catch { }
+    }
   }
 
   async function resolveDraft(keep) {
@@ -714,6 +792,7 @@
               <h2>Multi-User Workspace</h2>
               <span class="cw-status-pill" data-collab="connection" data-state="idle"></span>
               <span class="cw-safety-pill" data-collab="safety-code" hidden title="Compare this safety number with your teammates to verify end-to-end encryption"></span>
+              <button type="button" class="ib" data-collab="open-lounge" title="Switch to MoundLounge (social chat &amp; voice)">&#128172; MoundLounge</button>
             </div>
             <div class="cw-crypto-strip">
               <span class="cw-crypto-tag">&#128737;&#65039; ML-KEM-1024 + X25519</span>
@@ -833,7 +912,11 @@
             <button class="ib" data-collab="run">Run JS or Python locally</button>
             <button class="pri cw-btn-glow" data-collab="save-hub" title="Save all files and contributors who edited them into your local MoundHub">&#128190; Save to MoundHub</button>
             <button class="ib" data-collab="export">Export encrypted project</button>
+            <button class="ib" data-collab="comment-line" title="Leave an inline code-review comment on the current line">💬 Comment Ln 1</button>
+            <button class="ib" data-collab="share-output" title="Share terminal run output with everyone in the room">📡 Share Output</button>
+            <label class="small mute" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" data-collab="auto-share-term"> Auto-share runs</label>
           </div>
+          <div class="cw-toolbar" data-collab="live-cursors" hidden style="gap:6px;flex-wrap:wrap;margin:4px 0"></div>
           <pre role="status" data-collab="output" class="cw-output"></pre>
           <details data-collab="restore-panel"><summary>Open encrypted project</summary>
             <label>Project file<input data-collab="import-file" type="file" accept=".msproject,application/json"></label>
@@ -904,6 +987,8 @@
     text('response', response);
     text('output', runOutput);
     const editor = el('editor');
+    editor.addEventListener('keyup', updateLocalCursor);
+    editor.addEventListener('click', updateLocalCursor);
     A.codeLessons?.bindEditor?.(editor, () => /\.py$/i.test(selected) ? 'python' : 'javascript', () => {
       if (!el('run').disabled) run().catch(error => message(error.message));
     });
@@ -995,10 +1080,57 @@
       },
       'map-select': control => { mapSelection = control.dataset.file; renderRoom(); },
       'open-file': control => {
-        if (!find(control.dataset.file)) throw new Error('That file is no longer in the project.');
-        selected = mapSelection = control.dataset.file;
+        const raw = String(control.dataset.file || '');
+        const [fname, lineStr] = raw.split(':');
+        if (!find(fname)) throw new Error('That file is no longer in the project.');
+        jumpToLine(fname, Number(lineStr) || 1);
+      },
+      'open-lounge': () => { if (typeof A.showTab === 'function') A.showTab('chat'); },
+      'follow-peer': control => {
+        const pid = control.dataset.peer || '';
+        followingId = followingId === pid ? '' : pid;
+        lastFollowedSig = '';
+        renderRoom();
+        if (followingId) {
+          const t = (room.people || []).find(p => p.id === followingId);
+          A.toast?.('👁 Following ' + (t?.name || 'teammate'));
+        } else A.toast?.('Stopped following');
+      },
+      'jump-cursor': control => { jumpToLine(control.dataset.file, Number(control.dataset.line) || 1); },
+      'comment-line': async () => {
+        if (!role || !secure || !initialized) throw new Error('Join or host an encrypted room to post inline review comments.');
+        const note = typeof A.prompt === 'function'
+          ? await A.prompt('Review comment for ' + selected + ' line ' + cursorLine + ':', { title: '💬 Inline Code Review', okLabel: 'Post Review Comment' })
+          : '';
+        if (!note || !note.trim()) return;
+        queueRoom({ type: 'room-post', clientId: crypto.randomUUID(), speaker: 'person', kind: 'review',
+          file: selected + ':' + cursorLine, body: note.trim() });
+        A.toast?.('Posted review comment on ' + selected + ':' + cursorLine);
+      },
+      'share-output': () => {
+        if (!runOutput.trim()) throw new Error('Run a file first to share its terminal output.');
+        queueRoom({ type: 'room-post', clientId: crypto.randomUUID(), speaker: 'person', kind: 'terminal',
+          file: selected, body: '$ run ' + selected + '\n' + runOutput.slice(0, 3500) });
+        setTab('chat');
+        A.toast?.('Shared live terminal output to room!');
+      },
+      'apply-patch': async control => {
+        const seq = Number(control.dataset.value);
+        const entry = room.messages.find(m => m.seq === seq);
+        if (!entry) throw new Error('Message not found.');
+        const match = /```[a-zA-Z0-9_-]*\r?\n([\s\S]*?)```/.exec(entry.body || '');
+        if (!match) throw new Error('No code block found in this AI reply.');
+        const targetName = (entry.file ? entry.file.split(':')[0] : '') || selected;
+        if (!find(targetName)) throw new Error('Target file "' + targetName + '" not found.');
+        const ok = typeof A.confirm === 'function'
+          ? await A.confirm('Apply this AI code block to ' + targetName + ' for everyone in the room?', { title: '⚡ Apply AI Patch', okLabel: 'Apply Patch' })
+          : true;
+        if (!ok) return;
+        selected = targetName;
         setTab('files');
+        edited(match[1]);
         renderFiles();
+        A.toast?.('⚡ Applied AI patch to ' + targetName + '!');
       },
       'discuss-file': control => { attachment = control.dataset.file; setTab('chat'); el('compose').focus(); },
       'hide-key': () => { recovery = ''; updateControls(); },
@@ -1033,6 +1165,7 @@
       } catch (error) { el('editor').value = textFor(selected); message(error.message); }
     };
     view.onchange = event => {
+      if (event.target?.dataset?.collab === 'auto-share-term') { autoShareTerminal = !!event.target.checked; return; }
       if (event.target === el('files')) { selected = event.target.value; renderFiles(); changeProfile(); renderRoom(); }
       if (event.target === el('model')) { chosenModel = event.target.value; el('ask').disabled = !chosenModel || Boolean(modelRequest); changeProfile(); renderRoom(); }
       if (event.target === el('local-files')) addLocalFiles(event.target).catch(error => message(error.message));

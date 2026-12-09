@@ -39,10 +39,10 @@ const CollabRoomView = (() => {
     let rosterKey = '', chatKey = '', analyticsKey = '', mapKey = '', graphFiles, graph;
     let renderedChat = new Map();
 
-    function roster(room, me, filter) {
+    function roster(room, me, filter, followingId = '') {
       const active = room.people.filter(person => person.online);
-      const next = JSON.stringify([active.map(({ id, name, model, focus, typing, thinking }) =>
-        [id, name, model, focus, typing > Date.now(), thinking]), me, filter]);
+      const next = JSON.stringify([active.map(({ id, name, model, focus, cursorLine, cursorCol, typing, thinking }) =>
+        [id, name, model, focus, cursorLine || 0, cursorCol || 0, typing > Date.now(), thinking]), me, filter, followingId]);
       if (rosterKey === next) return;
       rosterKey = next;
       const search = filter.toLocaleLowerCase();
@@ -54,13 +54,20 @@ const CollabRoomView = (() => {
         const info = node('div', null, 'cw-person-info');
         const name = node('strong', personLabel(person, active));
         if (person.id === me) name.append(node('span', ' You', 'cw-self-label'));
+        const focusLabel = person.focus ? (person.cursorLine ? person.focus + ':' + person.cursorLine : person.focus) : '';
         const detail = [person.id === 'host' ? 'Host' : '', person.thinking ? 'Model thinking' :
-          person.typing > Date.now() ? 'Typing…' : person.focus].filter(Boolean).join(' · ');
+          person.typing > Date.now() ? 'Typing…' : focusLabel].filter(Boolean).join(' · ');
         info.append(name);
         if (detail) info.append(node('span', detail, 'small mute'));
         if (person.model) info.append(node('span', person.model, 'cw-model-chip'));
         const row = node('li', null, 'cw-person');
         row.append(avatar(person.name, person.id), info);
+        if (person.id !== me) {
+          const isFollowing = followingId === person.id;
+          const fb = button(isFollowing ? '👁 Following' : '👁 Follow', 'follow-peer', person.id, 'peer');
+          if (isFollowing) fb.classList.add('on');
+          row.append(fb);
+        }
         list.append(row);
       }
       if (!matches.length) list.append(node('li', search ? 'No matching participants.' : 'Names appear when people join.', 'cw-empty'));
@@ -135,6 +142,9 @@ const CollabRoomView = (() => {
           const actions = node('div', null, 'cw-chat-actions');
           if (entry.seq && connected) actions.append(button('Reply', 'reply-message', entry.seq));
           if (entry.file) actions.append(button(entry.file, 'open-file', entry.file, 'file'));
+          if (isModel && entry.seq && connected && /```[\s\S]+```/.test(entry.body || '')) {
+            actions.append(button('⚡ Apply Patch' + (entry.file ? ' → ' + entry.file.split(':')[0] : ''), 'apply-patch', entry.seq));
+          }
           if (entry.kind === 'task' && entry.seq) {
             if (connected && (own || me === 'host' || me === entry.assignee)) actions.append(button(done ? 'Reopen task' : 'Mark done', 'finish-task', entry.seq));
             if (done) {
