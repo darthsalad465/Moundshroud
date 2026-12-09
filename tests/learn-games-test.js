@@ -74,6 +74,6 @@ module.exports = async ok => {
   ok('learn games: games are served only on the library address', /learnGames\.serve\(url, res, sec\)/.test(srv) && !/url\.startsWith\('\/learn\//.test(srv));
   ok('learn games: the changing routes need POST', /\/api\/learn\/save' && req\.method === 'POST'/.test(srv) && /\/api\/learn\/delete' && req\.method === 'POST'/.test(srv));
   ok('learn games: the page script is loaded and the section is listed', html.includes('/web/js/play-learn.js') && /\['learn', '🎓 Learn by Playing'\]/.test(play) && /P\.sec = SEC/.test(play));
-  ok('learn games: the smoke run uses a sandbox without same-origin', /setAttribute\('sandbox', 'allow-scripts'\)/.test(ui) && !/allow-same-origin/.test(ui));
+  ok('learn games: the smoke run uses a sandbox without same-origin', /fr\.setAttribute\('sandbox', 'allow-scripts'\)/.test(ui) && !/fr\.setAttribute\('sandbox', '[^']*allow-same-origin/.test(ui));
   fs.rmSync(data, { recursive: true, force: true });
 };

@@ -55,6 +55,23 @@ async function run(ok) {
   ok('security: lib/offline.js strictly validates Windows network adapter names against command injection',
     offlineMod.isSafeAdapterName('Wi-Fi') && offlineMod.isSafeAdapterName('Ethernet 2') &&
     !offlineMod.isSafeAdapterName('Wi-Fi; calc.exe') && !offlineMod.isSafeAdapterName('$(whoami)') && !offlineMod.isSafeAdapterName('a`b'));
+
+  /* hardening pass 2026-12-09 */
+  const dm = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'main.js'), 'utf8');
+  ok('security: the desktop app answers permission requests itself (framed pages get fullscreen, pointer lock and clipboard write only)',
+    dm.includes('setPermissionRequestHandler(') && dm.includes('setPermissionCheckHandler(') &&
+    dm.includes("FRAMED_OK = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write'])") && dm.includes('origin === APP_ORIGIN ||'));
+  ok('security: only Moundshroud\'s own pages may share the screen',
+    /setDisplayMediaRequestHandler\(async \(_req, callback\) => \{[\s\S]{0,200}?!== APP_ORIGIN\) return callback\(\{\}\);/.test(dm));
+  ok('security: pages cannot flood the desktop with browser windows (one every 2 seconds)', (dm.match(/&& externalOk\(\)/g) || []).length === 2);
+  const rj = fs.readFileSync(path.join(__dirname, '..', 'lib', 'remote.js'), 'utf8');
+  ok('security: phone PIN guesses are capped across all addresses (20 in 15 minutes)', rj.includes('allFails.times.length >= 20') && rj.includes('allFails.until > now'));
+  const originOf = s => { try { const u = new URL(s); return u.protocol + '//' + u.host; } catch (e) { return ''; } };
+  ok('security: app:// pages are told apart by origin the way the desktop handler reads them',
+    originOf('app://moundshroud/index.html') === 'app://moundshroud' && originOf('app://moundshroud-lib/wiki/A') === 'app://moundshroud-lib');
+  const pl = fs.readFileSync(path.join(__dirname, '..', 'web', 'js', 'play-learn.js'), 'utf8');
+  ok('security: learning games run in a sandboxed frame that cannot navigate the app or open windows',
+    /id="lpframe"[^>]*sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms"/.test(pl) && !/allow-top-navigation|allow-popups/.test(pl));
 }
 
 module.exports = run;

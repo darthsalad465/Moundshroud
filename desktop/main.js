@@ -441,10 +441,13 @@ function createMainWindow(startHidden = false) {
 
   mainWin.setMenuBarVisibility(false);
 
+  /* a page (or a framed library page or game) cannot flood the desktop with browser windows: at most one every 2 seconds */
+  let lastExternal = 0;
+  const externalOk = () => { const now = Date.now(); if (now - lastExternal < 2000) return false; lastExternal = now; return true; };
   mainWin.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const u = new URL(url);
-      if (u.protocol === 'https:' || u.protocol === 'http:') {
+      if ((u.protocol === 'https:' || u.protocol === 'http:') && externalOk()) {
         shell.openExternal(u.toString());
         return { action: 'deny' };
       }
@@ -457,7 +460,7 @@ function createMainWindow(startHidden = false) {
       const u = new URL(url);
       if (u.origin !== APP_ORIGIN && u.origin !== LIB_ORIGIN) {
         ev.preventDefault();
-        if (u.protocol === 'https:' || u.protocol === 'http:') shell.openExternal(u.toString());
+        if ((u.protocol === 'https:' || u.protocol === 'http:') && externalOk()) shell.openExternal(u.toString());
       }
     } catch (e) { ev.preventDefault(); }
   });
@@ -581,8 +584,22 @@ app.whenReady().then(async () => {
   if (!START_HIDDEN) createSplash();
   buildTray();
   registerAppProtocol();
+  /* Permissions: Moundshroud's own pages keep every permission they had. Pages in frames from anywhere else (library
+     pages, learning games, YouTube, Jellyfin) may only go full screen, lock the pointer for a game and write to the
+     clipboard: no camera, microphone, screen, location or notifications. Electron would otherwise grant them all. */
+  const originOf = s => { try { const u = new URL(String(s || '')); return u.protocol + '//' + u.host; } catch (e) { return ''; } };
+  const FRAMED_OK = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write']);
+  const permitted = (permission, origin) => origin === APP_ORIGIN || FRAMED_OK.has(permission);
+  try {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback, details) => {
+      callback(permitted(permission, originOf(details && (details.requestingUrl || details.securityOrigin))));
+    });
+    session.defaultSession.setPermissionCheckHandler((_wc, permission, requestingOrigin) => permitted(permission, originOf(requestingOrigin)));
+  } catch (e) { }
   try {
     session.defaultSession.setDisplayMediaRequestHandler(async (_req, callback) => {
+      /* only Moundshroud's own pages may share the screen */
+      if (originOf(_req && (_req.securityOrigin || (_req.frame && _req.frame.url))) !== APP_ORIGIN) return callback({});
       try {
         const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
         if (sources && sources.length) callback({ video: sources[0], audio: 'loopback' });

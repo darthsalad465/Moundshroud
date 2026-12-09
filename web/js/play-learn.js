@@ -16,7 +16,7 @@
     name: 'Learning game', icon: '🎓', cat: 'learn', desc: 'A game from Learn by Playing.',
     mount(el) {
       const g = pick || {}; el.style.padding = '0'; el.style.alignItems = 'stretch';
-      el.innerHTML = '<iframe id="lpframe" title="' + esc(g.title || 'Learning game') + '" allow="autoplay; fullscreen" style="flex:1;width:100%;min-height:0;height:100%;border:0;background:#111"></iframe>';
+      el.innerHTML = '<iframe id="lpframe" title="' + esc(g.title || 'Learning game') + '" allow="autoplay; fullscreen" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms" style="flex:1;width:100%;min-height:0;height:100%;border:0;background:#111"></iframe>';
       const f = el.querySelector('#lpframe'); f.src = libOrigin() + g.path;
       f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) { } });
       el.addEventListener('click', () => { try { f.contentWindow.focus(); } catch (e) { } });
