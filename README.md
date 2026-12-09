@@ -21,7 +21,7 @@ Moundshroud brings local AI, post-quantum encrypted multi-user collaboration, re
 ## Live app reference
 
 - **App version:** 2.0.0
-- **In-app Guide last updated:** 2026-12-08
+- **In-app Guide last updated:** 2026-12-09
 
 ### Main sections
 
