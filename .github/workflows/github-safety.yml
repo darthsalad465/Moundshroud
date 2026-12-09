@@ -21,5 +21,5 @@ jobs:
 
       - name: Scan tracked files for accidental private data and credentials
         run: node scripts/check-github-safety.js --revision "$GITHUB_SHA"
-      - name: Check chat routing, model settings, App Map, and terminal startup
-        run: node --test tests/chat-transport-test.js tests/model-effort-test.js tests/appmap-test.js tests/mcode-display-test.js
+      - name: Check chat routing, model settings, App Map, terminal startup, and desktop transport
+        run: node --test tests/chat-transport-test.js tests/model-effort-test.js tests/appmap-test.js tests/mcode-display-test.js tests/desktop-transport-test.js

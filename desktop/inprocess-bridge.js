@@ -1,199 +1,162 @@
-// Zero-localhost in-process bridge between Electron's protocol.handle (Web Request/Response)
-// and Moundshroud's Node HTTP handlers (req, res). Supports static files, byte ranges, binary
-// uploads, JSON APIs, and live token streaming (/api/chat) without opening any TCP port.
-const { Readable, Writable } = require('stream');
+// Adapts Electron's Web requests and responses to the Node handlers without opening a socket.
+const { Readable, Writable } = require('node:stream');
 
-const NO_BODY_STATUS = new Set([101, 204, 205, 304]);
+const NO_BODY_STATUS = new Set([204, 205, 304]);
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']);
 
-function makeReq(webRequest, urlObj) {
-  const headers = {};
-  if (webRequest.headers && typeof webRequest.headers.forEach === 'function') {
-    webRequest.headers.forEach((v, k) => {
-      const lk = String(k).toLowerCase();
-      if (lk === 'accept-encoding') return; // in-process transfer needs no gzip/br compression
-      headers[lk] = v;
-    });
+function makeReq(webRequest) {
+  const url = new URL(webRequest.url);
+  const headers = Object.create(null);
+  for (const [name, value] of webRequest.headers) {
+    if (name !== 'accept-encoding') headers[name] = value;
   }
-  headers.host = urlObj.host.toLowerCase();
+  headers.host = url.host.toLowerCase();
 
-  let reader = null;
-  let started = false;
   const body = webRequest.body;
-
+  let reader, consumed = false;
   const req = new Readable({
     read() {
-      if (!body) {
-        this.push(null);
-        return;
+      if (!body) return this.push(null);
+      try { reader ||= body.getReader(); } catch (error) { return this.destroy(error); }
+      reader.read().then(({ done, value }) => {
+        if (this.destroyed) return;
+        if (done) {
+          consumed = true;
+          reader.releaseLock();
+          reader = undefined;
+          this.push(null);
+        } else this.push(Buffer.from(value));
+      }, error => this.destroy(error));
+    },
+    destroy(error, callback) {
+      if (reader) {
+        const upload = reader;
+        reader = undefined;
+        upload.cancel(error).catch(() => {}).finally(() => upload.releaseLock());
+      } else if (body && !consumed && !body.locked) {
+        body.cancel(error).catch(() => {});
       }
-      if (!started) {
-        started = true;
-        reader = body.getReader();
-      }
-      reader.read().then(
-        ({ done, value }) => {
-          if (done) this.push(null);
-          else this.push(Buffer.from(value));
-        },
-        err => this.destroy(err)
-      );
-    }
+      callback(error);
+    },
   });
 
-  req.method = (webRequest.method || 'GET').toUpperCase();
-  req.url = urlObj.pathname + urlObj.search;
+  req.method = webRequest.method.toUpperCase();
+  req.url = url.pathname + url.search;
   req.headers = headers;
   req.httpVersion = '1.1';
   req.socket = { remoteAddress: '127.0.0.1', encrypted: true };
   req.connection = req.socket;
+  // A handler that ignores the upload must not turn cancellation into a process error.
+  req.on('error', () => {});
   return req;
 }
 
 function dispatchToHandler(handler, webRequest) {
-  return new Promise((resolve, reject) => {
-    const urlObj = new URL(webRequest.url);
-    const req = makeReq(webRequest, urlObj);
-
-    let resolved = false;
-    let statusCode = 200;
-    const rawHeaders = new Map(); // lower -> { name, value }
-    let streamController = null;
-    let streamClosed = false;
-    const pendingChunks = [];
-
-    const buildHeaders = () => {
-      const h = new Headers();
-      for (const [lk, entry] of rawHeaders.entries()) {
-        if (HOP_BY_HOP.has(lk)) continue;
-        const val = entry.value;
-        if (Array.isArray(val)) val.forEach(v => h.append(entry.name, String(v)));
-        else if (val !== undefined && val !== null) h.set(entry.name, String(val));
-      }
-      return h;
-    };
-
-    const webStream = new ReadableStream({
-      start(controller) {
-        streamController = controller;
-        while (pendingChunks.length) {
-          controller.enqueue(pendingChunks.shift());
-        }
-        if (streamClosed) {
-          try { controller.close(); } catch (e) { }
-        }
+  return new Promise(resolve => {
+    const req = makeReq(webRequest);
+    const signal = webRequest.signal;
+    const headers = new Map();
+    let controller, responded = false, streamEnded = false;
+    const stream = new ReadableStream({
+      start(target) { controller = target; },
+      cancel(reason) {
+        streamEnded = true;
+        cancelRequest(reason);
       },
-      cancel() {
-        streamClosed = true;
-        try { req.destroy(); } catch (e) { }
-        res.emit('close');
-      }
     });
 
-    const flushHeaders = () => {
-      if (resolved) return;
-      resolved = true;
+    function endStream(error) {
+      if (streamEnded) return;
+      streamEnded = true;
+      if (error) controller.error(error);
+      else controller.close();
+    }
+
+    function respond(response) {
+      responded = true;
+      resolve(response);
+    }
+
+    function flushHeaders() {
+      if (responded) return;
+      const status = res.statusCode;
+      const noBody = NO_BODY_STATUS.has(status) || req.method === 'HEAD';
+      const output = new Headers();
+      for (const [name, value] of headers) {
+        if (HOP_BY_HOP.has(name) || value == null) continue;
+        if (Array.isArray(value)) value.forEach(item => output.append(name, String(item)));
+        else output.set(name, String(value));
+      }
+      const response = new Response(noBody ? null : stream, { status, headers: output });
       res.headersSent = true;
-      const isNoBody = NO_BODY_STATUS.has(statusCode) || req.method === 'HEAD';
-      if (isNoBody) {
-        streamClosed = true;
-        if (streamController) { try { streamController.close(); } catch (e) { } }
-        resolve(new Response(null, { status: statusCode, headers: buildHeaders() }));
-      } else {
-        resolve(new Response(webStream, { status: statusCode, headers: buildHeaders() }));
-      }
-    };
+      if (noBody) endStream();
+      respond(response);
+    }
 
-    const pushChunk = chunk => {
-      if (streamClosed || NO_BODY_STATUS.has(statusCode) || req.method === 'HEAD') return;
-      const u8 = Buffer.isBuffer(chunk)
-        ? new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength)
-        : typeof chunk === 'string'
-          ? new TextEncoder().encode(chunk)
-          : new Uint8Array(chunk);
-      if (!u8.byteLength) return;
-      if (streamController) {
-        try { streamController.enqueue(u8); } catch (e) { streamClosed = true; }
-      } else {
-        pendingChunks.push(u8);
-      }
-    };
+    function cancelRequest(reason) {
+      const error = reason instanceof Error ? reason : new DOMException('The request was cancelled.', 'AbortError');
+      if (!responded) {
+        endStream();
+        respond(new Response(null, { status: 499 }));
+      } else endStream(error);
+      if (!req.destroyed) req.destroy(error);
+      if (!res.destroyed) res.destroy(error);
+    }
 
+    const onAbort = () => cancelRequest(signal.reason);
     const res = new Writable({
-      write(chunk, enc, cb) {
-        flushHeaders();
-        pushChunk(typeof chunk === 'string' ? Buffer.from(chunk, enc) : chunk);
-        cb();
+      write(chunk, _encoding, callback) {
+        try {
+          flushHeaders();
+          if (!streamEnded && chunk.length) controller.enqueue(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+          callback();
+        } catch (error) { callback(error); }
       },
-      final(cb) {
-        flushHeaders();
-        if (!streamClosed) {
-          streamClosed = true;
-          if (streamController) { try { streamController.close(); } catch (e) { } }
-        }
-        res.writableEnded = true;
-        cb();
-        res.emit('close');
-      }
+      final(callback) {
+        try {
+          flushHeaders();
+          endStream();
+          callback();
+        } catch (error) { callback(error); }
+      },
+      destroy(error, callback) {
+        signal.removeEventListener('abort', onAbort);
+        if (!req.destroyed) req.destroy(error || undefined);
+        const failure = error || new Error('The backend closed the response early.');
+        if (!responded) {
+          endStream();
+          respond(Response.json({ error: failure.message }, { status: 500 }));
+        } else if (!streamEnded) endStream(failure);
+        callback(error);
+      },
     });
-
+    res.on('error', () => {});
     res.statusCode = 200;
     res.headersSent = false;
-    res.writableEnded = false;
-
-    res.setHeader = (name, value) => {
-      rawHeaders.set(String(name).toLowerCase(), { name: String(name), value });
-      return res;
-    };
-    res.getHeader = name => {
-      const e = rawHeaders.get(String(name).toLowerCase());
-      return e ? e.value : undefined;
-    };
-    res.hasHeader = name => rawHeaders.has(String(name).toLowerCase());
-    res.removeHeader = name => { rawHeaders.delete(String(name).toLowerCase()); };
-    res.getHeaders = () => {
-      const out = {};
-      for (const [k, e] of rawHeaders.entries()) out[k] = e.value;
-      return out;
-    };
-    res.writeHead = (code, msgOrHeaders, maybeHeaders) => {
-      statusCode = Number(code) || 200;
-      res.statusCode = statusCode;
-      const hdrs = typeof msgOrHeaders === 'object' && msgOrHeaders !== null ? msgOrHeaders : maybeHeaders;
-      if (hdrs && typeof hdrs === 'object') {
-        for (const [k, v] of Object.entries(hdrs)) res.setHeader(k, v);
-      }
+    res.setHeader = (name, value) => { headers.set(String(name).toLowerCase(), value); return res; };
+    res.getHeader = name => headers.get(String(name).toLowerCase());
+    res.hasHeader = name => headers.has(String(name).toLowerCase());
+    res.removeHeader = name => { headers.delete(String(name).toLowerCase()); };
+    res.getHeaders = () => Object.fromEntries(headers);
+    res.writeHead = (status, messageOrHeaders, maybeHeaders) => {
+      res.statusCode = Number(status) || 200;
+      const extra = messageOrHeaders && typeof messageOrHeaders === 'object' ? messageOrHeaders : maybeHeaders;
+      if (extra) for (const [name, value] of Object.entries(extra)) res.setHeader(name, value);
       flushHeaders();
       return res;
     };
     res.flushHeaders = flushHeaders;
 
-    if (webRequest.signal) {
-      const onAbort = () => {
-        streamClosed = true;
-        try { req.destroy(); } catch (e) { }
-        res.emit('close');
-      };
-      if (webRequest.signal.aborted) onAbort();
-      else webRequest.signal.addEventListener('abort', onAbort, { once: true });
+    function fail(reason) {
+      res.destroy(reason instanceof Error ? reason : new Error(String(reason)));
     }
 
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
     try {
-      const maybePromise = handler(req, res);
-      if (maybePromise && typeof maybePromise.catch === 'function') {
-        maybePromise.catch(err => {
-          if (!resolved) {
-            statusCode = 500;
-            res.setHeader('Content-Type', 'application/json; charset=utf-8');
-            res.end(JSON.stringify({ error: String((err && err.message) || err) }));
-          } else if (!streamClosed) {
-            streamClosed = true;
-            if (streamController) { try { streamController.close(); } catch (e) { } }
-          }
-        });
-      }
-    } catch (err) {
-      if (!resolved) reject(err);
+      Promise.resolve(handler(req, res)).catch(fail);
+    } catch (error) {
+      fail(error);
     }
   });
 }

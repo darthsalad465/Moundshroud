@@ -7,6 +7,7 @@ const fsp = fs.promises;
 const os = require('os');
 const { app, BrowserWindow, Tray, Menu, shell, nativeImage, nativeTheme, protocol, session, globalShortcut, utilityProcess, desktopCapturer } = require('electron');
 const firstRun = require('./first-run');
+const { createWorkerRequests } = require('./worker-requests');
 
 const APP_ORIGIN = 'app://moundshroud';
 const LIB_ORIGIN = 'app://moundshroud-lib';
@@ -87,8 +88,6 @@ let tray = null;
 let worker = null;
 let workerReady = null;
 let quitting = false;
-let reqSeq = 0;
-const inflight = new Map(); // id -> { resolve, reject, controller, closed, settled, status, headers }
 
 // Single-instance desktop app lock
 const gotLock = app.requestSingleInstanceLock();
@@ -149,80 +148,37 @@ function startBackendWorker() {
       })
     });
     worker = child;
+    const requests = createWorkerRequests(message => child.postMessage(message));
     let isReady = false;
-    const readyTimer = setTimeout(() => { if (!isReady) reject(new Error('Backend worker startup timed out')); }, 15000);
+    const readyTimer = setTimeout(() => {
+      if (isReady || worker !== child) return;
+      requests.stop();
+      worker = null;
+      workerReady = null;
+      reject(new Error('Backend worker startup timed out'));
+      try { child.kill(); } catch { /* The child has already exited. */ }
+    }, 15000);
 
-    child.on('message', msg => {
-      if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'ready') {
+    child.on('message', message => {
+      if (message?.type === 'ready') {
+        if (isReady || worker !== child) return;
         isReady = true;
         clearTimeout(readyTimer);
-        resolve(child);
-        return;
-      }
-      const entry = inflight.get(msg.id);
-      if (!entry) return;
-      if (msg.type === 'head') {
-        const hdrs = new Headers();
-        for (const [k, v] of (msg.headers || [])) hdrs.append(k, v);
-        const status = msg.status || 200;
-        const noBody = status === 204 || status === 205 || status === 304 || entry.method === 'HEAD';
-        entry.settled = true;
-        if (noBody) {
-          entry.closed = true;
-          inflight.delete(msg.id);
-          entry.resolve(new Response(null, { status, headers: hdrs }));
-        } else {
-          const stream = new ReadableStream({
-            start(c) {
-              entry.controller = c;
-              while (entry.buf.length) c.enqueue(entry.buf.shift());
-              if (entry.closed) { try { c.close(); } catch (e) { } }
-            },
-            cancel() {
-              entry.closed = true;
-              inflight.delete(msg.id);
-              try { child.postMessage({ type: 'abort', id: msg.id }); } catch (e) { }
-            }
-          });
-          entry.resolve(new Response(stream, { status, headers: hdrs }));
-        }
-      } else if (msg.type === 'chunk') {
-        if (entry.closed) return;
-        const u8 = msg.chunk instanceof Uint8Array ? msg.chunk : new Uint8Array(msg.chunk);
-        if (entry.controller) { try { entry.controller.enqueue(u8); } catch (e) { entry.closed = true; } }
-        else entry.buf.push(u8);
-      } else if (msg.type === 'end') {
-        if (!entry.settled) {
-          entry.settled = true;
-          entry.resolve(new Response('', { status: 200 }));
-        }
-        entry.closed = true;
-        if (entry.controller) { try { entry.controller.close(); } catch (e) { } }
-        inflight.delete(msg.id);
-      } else if (msg.type === 'error') {
-        if (!entry.settled) {
-          entry.settled = true;
-          entry.resolve(new Response(JSON.stringify({ error: msg.error || 'Backend error' }), { status: 500, headers: { 'Content-Type': 'application/json; charset=utf-8' } }));
-        } else if (entry.controller && !entry.closed) {
-          try { entry.controller.close(); } catch (e) { }
-        }
-        entry.closed = true;
-        inflight.delete(msg.id);
+        resolve(requests);
+      } else {
+        requests.receive(message);
       }
     });
 
     child.on('exit', code => {
-      if (!isReady) { clearTimeout(readyTimer); reject(new Error('Backend worker exited (' + code + ')')); }
-      for (const [id, entry] of inflight.entries()) {
-        if (!entry.settled) entry.resolve(new Response(JSON.stringify({ error: 'Backend stopped' }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
-        else if (entry.controller && !entry.closed) { try { entry.controller.close(); } catch (e) { } }
-        inflight.delete(id);
-      }
+      clearTimeout(readyTimer);
+      requests.stop();
+      if (!isReady) reject(new Error('Backend worker exited (' + code + ')'));
+      if (worker !== child) return;
       worker = null;
       workerReady = null;
       if (!quitting) {
-        setTimeout(() => { if (!quitting) startBackendWorker().catch(() => { }); }, 500);
+        setTimeout(() => { if (!quitting) startBackendWorker().catch(() => {}); }, 500);
       }
     });
   });
@@ -230,40 +186,23 @@ function startBackendWorker() {
 }
 
 async function forwardToWorker(target, request) {
-  await startBackendWorker();
-  const id = ++reqSeq;
-  const method = (request.method || 'GET').toUpperCase();
-  const headers = {};
-  request.headers.forEach((v, k) => {
-    const lk = String(k).toLowerCase();
-    if (lk !== 'accept-encoding') headers[lk] = v;
+  const { signal } = request;
+  if (signal.aborted) return new Response(null, { status: 499 });
+  let onAbort;
+  const cancelled = new Promise(resolve => {
+    onAbort = () => resolve(null);
+    signal.addEventListener('abort', onAbort, { once: true });
   });
-  let body = null;
-  if (method !== 'GET' && method !== 'HEAD') {
-    try {
-      const ab = await request.arrayBuffer();
-      if (ab && ab.byteLength) body = new Uint8Array(ab);
-    } catch (e) { body = null; }
+  try {
+    const requests = await Promise.race([startBackendWorker(), cancelled]);
+    if (!requests) return new Response(null, { status: 499 });
+    return requests.forward(target, request);
+  } catch (error) {
+    console.error('Could not reach the desktop backend:', error);
+    return Response.json({ error: 'The desktop backend is unavailable.' }, { status: 503 });
+  } finally {
+    signal.removeEventListener('abort', onAbort);
   }
-  return new Promise((resolve, reject) => {
-    const entry = { resolve, reject, method, controller: null, closed: false, settled: false, buf: [] };
-    inflight.set(id, entry);
-    if (request.signal) {
-      const onAbort = () => {
-        entry.closed = true;
-        inflight.delete(id);
-        if (worker) { try { worker.postMessage({ type: 'abort', id }); } catch (e) { } }
-      };
-      if (request.signal.aborted) { onAbort(); return resolve(new Response(null, { status: 499 })); }
-      request.signal.addEventListener('abort', onAbort, { once: true });
-    }
-    try {
-      worker.postMessage({ type: 'req', id, target, method, url: request.url, headers, body });
-    } catch (err) {
-      inflight.delete(id);
-      resolve(new Response(JSON.stringify({ error: String(err.message || err) }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
-    }
-  });
 }
 
 /* ---- Fast async static file serving for / and /web/* (non-blocking, zero IPC hop) ---- */

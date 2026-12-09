@@ -43,28 +43,23 @@ port.on('message', async ev => {
     const handler = target === 'lib' ? embedded.handleLibRequest : embedded.handleAppRequest;
     const webRes = await dispatchToHandler(handler, webReq);
 
-    const outHeaders = [];
-    webRes.headers.forEach((v, k) => outHeaders.push([k, v]));
+    if (ac.signal.aborted) return;
+    const outHeaders = Array.from(webRes.headers);
     port.postMessage({ type: 'head', id, status: webRes.status, headers: outHeaders });
 
     if (webRes.body) {
       const reader = webRes.body.getReader();
       try {
-        for (;;) {
+        while (!ac.signal.aborted) {
           const { done, value } = await reader.read();
-          if (done) break;
-          if (ac.signal.aborted) { try { await reader.cancel(); } catch (e) { } break; }
-          if (value && value.byteLength) {
-            port.postMessage({ type: 'chunk', id, chunk: value });
-          }
+          if (done || ac.signal.aborted) break;
+          if (value.byteLength) port.postMessage({ type: 'chunk', id, chunk: value });
         }
-      } catch (streamErr) {
-        if (!ac.signal.aborted) {
-          port.postMessage({ type: 'error', id, error: String((streamErr && streamErr.message) || streamErr) });
-        }
+      } finally {
+        reader.releaseLock();
       }
     }
-    port.postMessage({ type: 'end', id });
+    if (!ac.signal.aborted) port.postMessage({ type: 'end', id });
   } catch (err) {
     if (!ac.signal.aborted) {
       port.postMessage({ type: 'error', id, error: String((err && err.message) || err) });

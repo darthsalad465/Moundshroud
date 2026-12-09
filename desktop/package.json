@@ -46,6 +46,7 @@
       "preload.js",
       "inprocess-bridge.js",
       "backend-worker.js",
+      "worker-requests.js",
       "splash.html",
       "package.json",
       "!**/node-pty/**/*.pdb",
