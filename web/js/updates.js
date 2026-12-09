@@ -66,8 +66,21 @@
       q('#updbody').innerHTML = 'You have the newest version' + (s.current ? ' (' + esc(s.current) + ')' : '') + '. Moundshroud checked just now and there is nothing newer to download.';
       return;
     }
-    cur = s; const L = s.latest, files = Array.isArray(L.files) ? L.files : [];
+    cur = s; const L = s.latest, files = Array.isArray(L.files) ? L.files : [], inst = L.installer || null;
     q('#updtitle').textContent = '⬆ Moundshroud ' + L.version;
+    if (inst && !files.length) {
+      q('#updbody').innerHTML =
+        '<div class="small mute" style="margin-bottom:10px">You have ' + esc(s.current) + (L.date ? '. Released ' + esc(L.date) : '') + '.</div>' +
+        (L.notes.length ? '<div style="font-weight:600;margin-bottom:4px">What is new</div><ul class="upd-notes">' + L.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +
+        '<div style="font-weight:600;margin:12px 0 4px">Installer for ' + esc(inst.osLabel || 'your device') + '</div><ul class="upd-notes">' +
+          '<li><code>' + esc(inst.name) + '</code> — ' + size(inst.size) + '</li>' +
+          '<li>Your notes, chats, passwords, and settings are kept when you install the new version.</li></ul>';
+      const go = q('[data-u="go"]');
+      go.textContent = '⬇ Download for ' + (inst.osLabel || 'this OS');
+      go.disabled = false;
+      go.onclick = e => { e.stopPropagation(); window.open(inst.url || L.releaseUrl, '_blank', 'noopener'); };
+      return;
+    }
     q('#updbody').innerHTML =
       '<div class="small mute" style="margin-bottom:10px">You have ' + esc(s.current) + (L.date ? '. Released ' + esc(L.date) : '') + '.</div>' +
       (L.notes.length ? '<div style="font-weight:600;margin-bottom:4px">What is new</div><ul class="upd-notes">' + L.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') +

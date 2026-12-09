@@ -593,5 +593,5 @@
     if (view === 'jf') { await loadJf(); pollJf(); }
     await load(); draw();
   });
-  A.tv = { stop, escape: () => { if (filled()) { exitFs(); return true; } if (P.kind) { stop(); return true; } return false; }, playing: () => P.kind ? { kind: P.kind, name: P.kind === 'yt' ? P.item.title : P.item.name } : null, search: q => { A.showTab('tv'); view = 'yt'; setTimeout(() => { draw(); ytSearch(q); }, 100); } };
+  A.tv = { stop, escape: () => { if (filled()) { exitFs(); return true; } if (P.kind) { stop(); return true; } return false; }, playing: () => P.kind ? { kind: P.kind, name: P.kind === 'yt' ? P.item.title : P.item.name } : null, search: q => { A.showTab('tv'); view = 'yt'; setTimeout(() => { draw(); ytSearch(q); }, 100); }, openJellyfin: async (url, name) => { A.showTab('tv'); view = 'jf'; ls.set('tv_view', 'jf'); if (url) { await post('/api/jellyfin/config', { action: 'add', name: name || 'Shared Jellyfin', url }); } await loadJf(); draw(); } };
 })();

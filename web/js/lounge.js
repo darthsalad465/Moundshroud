@@ -73,11 +73,13 @@
   const greeted = new Set(); // guests the host has already sent the full room to
   let unread = new Map();
   let generation = 0, pollTimer = null, retryDelay = 0;
-  let replyTo = null, pendingImage = '', showPins = false, showMembers = true, showEmojiBar = false;
+  let replyTo = null, pendingImage = '', pendingFile = null, showPins = false, showMembers = true, showEmojiBar = false;
   let searchQuery = '', disappearingMs = 0, ttlTimer = 0;
+  let desktopNotifs = true;
+  try { desktopNotifs = localStorage.getItem('moundshroud_lounge_notifs') !== '0'; } catch { }
 
   // WebRTC Voice & Screen Share
-  let inVoice = false, micMuted = false, deafened = false, sharingScreen = false;
+  let inVoice = false, micMuted = false, deafened = false, sharingScreen = false, pttEnabled = false, pttActive = false;
   let localAudioStream = null, localScreenStream = null;
   const peers = new Map();
   let activeScreenPeer = '';
@@ -355,6 +357,13 @@
       };
     }
     const r = evt.replyTo;
+    const f = evt.file && typeof evt.file === 'object' && typeof evt.file.data === 'string' &&
+      /^data:[a-z0-9.+/-]+;base64,/i.test(evt.file.data) && evt.file.data.length < 2_200_000
+      ? { name: String(evt.file.name || 'file').slice(0, 120), mime: String(evt.file.mime || 'application/octet-stream').slice(0, 80), size: Math.max(0, Number(evt.file.size) || 0), data: evt.file.data }
+      : null;
+    const jf = evt.jellyfin && typeof evt.jellyfin === 'object' && typeof evt.jellyfin.url === 'string' && /^https?:\/\//i.test(evt.jellyfin.url)
+      ? { url: String(evt.jellyfin.url).slice(0, 300), name: String(evt.jellyfin.name || 'Jellyfin Server').slice(0, 80), mode: String(evt.jellyfin.mode || 'tailscale').slice(0, 24) }
+      : null;
     return {
       id: String(evt.id || crypto.randomUUID()).slice(0, 64),
       ch: sp.channels.some(c => c.id === evt.ch) ? evt.ch : sp.channels[0].id,
@@ -364,6 +373,8 @@
       at: Number(evt.at) || Date.now(),
       text: String(evt.text || '').slice(0, 4000),
       img: typeof evt.img === 'string' && /^data:image\/(?:png|jpeg|webp|gif);base64,/.test(evt.img) && evt.img.length < 360_000 ? evt.img : '',
+      file: f,
+      jellyfin: jf,
       replyTo: r && typeof r === 'object' ? { id: String(r.id || '').slice(0, 64), name: String(r.name || '').slice(0, 40), text: String(r.text || '').slice(0, 90) } : null,
       poll,
       reactions,
@@ -447,9 +458,12 @@
       sp.messages.push(msg);
       if (sp.messages.length > 220) sp.messages.shift();
       if (!sp.ephemeral) saveSpaces();
-      if ((sp.id !== activeSpaceId || msg.ch !== activeChannel) && msg.author !== (me || 'local')) {
-        const key = sp.id + ':' + msg.ch;
-        unread.set(key, (unread.get(key) || 0) + 1);
+      if ((sp.id !== activeSpaceId || msg.ch !== activeChannel || document.hidden || (typeof A !== 'undefined' && A.cur !== 'chat')) && msg.author !== (me || 'local')) {
+        if (sp.id !== activeSpaceId || msg.ch !== activeChannel) {
+          const key = sp.id + ':' + msg.ch;
+          unread.set(key, (unread.get(key) || 0) + 1);
+        }
+        notifyIncoming(sp, msg);
       }
       relay({ ...msg, type: 'lg-msg' }, sender, sp);
       renderSpacesRail();
@@ -622,6 +636,43 @@
     if (localAudioStream) localAudioStream.getAudioTracks().forEach(t => { t.enabled = !micMuted; });
     syncMyProfile(); renderVoicePanel();
   }
+  function togglePtt() {
+    pttEnabled = !pttEnabled;
+    pttActive = false;
+    if (pttEnabled) {
+      micMuted = true;
+      if (localAudioStream) localAudioStream.getAudioTracks().forEach(t => { t.enabled = false; });
+      A.toast?.('Push-to-Talk ON — hold Space (outside typing) to talk');
+    } else {
+      micMuted = false;
+      if (localAudioStream) localAudioStream.getAudioTracks().forEach(t => { t.enabled = true; });
+      A.toast?.('Push-to-Talk OFF (open mic)');
+    }
+    syncMyProfile(); renderVoicePanel();
+  }
+  function setPttActive(down) {
+    if (!inVoice || !pttEnabled || pttActive === down) return;
+    pttActive = down;
+    micMuted = !down;
+    if (localAudioStream) localAudioStream.getAudioTracks().forEach(t => { t.enabled = down; });
+    syncMyProfile(); renderVoicePanel();
+  }
+  function notifyIncoming(sp, msg) {
+    if (!desktopNotifs || !msg || msg.author === (me || 'local')) return;
+    const preview = msg.text || (msg.jellyfin ? ('Shared Jellyfin: ' + msg.jellyfin.name) : msg.file ? ('Sent file: ' + msg.file.name) : msg.img ? 'Sent an encrypted image' : 'New message');
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && (document.hidden || (typeof A !== 'undefined' && A.cur !== 'chat'))) {
+        const n = new Notification('MoundLounge · ' + (msg.name || 'Friend'), { body: preview.slice(0, 140), silent: false });
+        n.onclick = () => {
+          try { window.focus(); } catch { }
+          if (typeof A !== 'undefined' && A.showTab) A.showTab('chat');
+          activeSpaceId = sp.id; activeChannel = msg.ch;
+          unread.delete(sp.id + ':' + msg.ch);
+          renderAll();
+        };
+      }
+    } catch { }
+  }
   function toggleDeafen() {
     deafened = !deafened;
     for (const entry of peers.values()) if (entry.audioEl) entry.audioEl.muted = deafened;
@@ -764,7 +815,7 @@
     if (!sp) return;
     const box = el('compose');
     const text = String(box ? box.value : '').trim();
-    if (!text && !pendingImage) return;
+    if (!text && !pendingImage && !pendingFile) return;
     const evt = {
       type: 'lg-msg',
       id: crypto.randomUUID(),
@@ -774,15 +825,46 @@
       at: Date.now(),
       text,
       img: pendingImage,
-      replyTo: replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || '[image]').slice(0, 90) } : null,
+      file: pendingFile,
+      replyTo: replyTo ? { id: replyTo.id, name: replyTo.name, text: (replyTo.text || (replyTo.file ? '[file]' : '[image]')).slice(0, 90) } : null,
       ttl: disappearingMs
     };
     if (box) box.value = '';
-    pendingImage = ''; replyTo = null;
+    pendingImage = ''; pendingFile = null; replyTo = null;
     closeMentionTray();
     postEvent(evt, sp);
     renderComposerContext();
     askMentionedModels(sp.messages.find(m => m.id === evt.id), sp);
+  }
+
+  async function shareJellyfin() {
+    const sp = activeSpace();
+    if (!sp) return;
+    let jf = null;
+    try { jf = await fetch('/api/jellyfin/status').then(r => r.json()); } catch { }
+    const tsIp = netInfo.tailscaleIp || tsStatus.selfIp || '';
+    const lanIp = netInfo.lanIp || '';
+    const suggested = tsIp ? ('http://' + tsIp + ':8096') : lanIp ? ('http://' + lanIp + ':8096') : (jf?.activeUrl || 'http://127.0.0.1:8096');
+    const url = typeof A.prompt === 'function'
+      ? await A.prompt('Share your Jellyfin server URL with this chat (Tailscale 100.x.y.z:8096 works privately anywhere):', { title: '🎬 Share Jellyfin Server', defaultValue: suggested, okLabel: 'Share in Chat' })
+      : suggested;
+    if (!url || !url.trim()) return;
+    let cleanUrl = url.trim();
+    if (!/^https?:\/\//i.test(cleanUrl)) cleanUrl = 'http://' + cleanUrl;
+    const srvName = (jf && jf.active && jf.active.serverName) ? jf.active.serverName : ((displayName || 'Friend') + '\'s Jellyfin');
+    const mode = /100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|\.ts\.net/i.test(cleanUrl) ? 'tailscale' : /192\.168\.|10\.|172\./.test(cleanUrl) ? 'lan' : 'web';
+    postEvent({
+      type: 'lg-msg',
+      id: crypto.randomUUID(),
+      ch: activeChannel,
+      name: displayName || 'You',
+      fp: stealthMode ? sessionFp : (hideId ? '' : myFingerprint),
+      at: Date.now(),
+      text: 'Shared a Jellyfin media server — click below to connect in TV > Jellyfin.',
+      jellyfin: { url: cleanUrl, name: srvName, mode },
+      ttl: disappearingMs
+    }, sp);
+    A.toast?.('Shared Jellyfin server in encrypted chat!');
   }
 
   /* who "I" am in a space: my relay id while it is live, 'local' otherwise */
@@ -813,21 +895,34 @@
   }
 
   function handleImageFile(file) {
-    if (!file || !file.type.startsWith('image/')) return;
+    if (!file) return;
+    if (file.type && file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 960, scale = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          pendingImage = c.toDataURL('image/webp', 0.78);
+          if (pendingImage.length > 340_000) pendingImage = c.toDataURL('image/jpeg', 0.65);
+          renderComposerContext();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      return;
+    }
+    if (file.size > 1_500_000) {
+      A.toast?.('Encrypted files in chat must be under 1.5 MB.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const max = 960, scale = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.max(1, Math.round(img.width * scale));
-        c.height = Math.max(1, Math.round(img.height * scale));
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        pendingImage = c.toDataURL('image/webp', 0.78);
-        if (pendingImage.length > 340_000) pendingImage = c.toDataURL('image/jpeg', 0.65);
-        renderComposerContext();
-      };
-      img.src = reader.result;
+      pendingFile = { name: file.name || 'file', mime: file.type || 'application/octet-stream', size: file.size || 0, data: String(reader.result || '') };
+      renderComposerContext();
     };
     reader.readAsDataURL(file);
   }
@@ -1131,11 +1226,12 @@
         }
       }
     }
-    const vBtn = el('btn-voice'), sBtn = el('btn-screen'), mBtn = el('btn-mute'), dBtn = el('btn-deafen');
+    const vBtn = el('btn-voice'), sBtn = el('btn-screen'), mBtn = el('btn-mute'), dBtn = el('btn-deafen'), pBtn = el('btn-ptt');
     if (vBtn) { vBtn.disabled = !isLiveHere; vBtn.textContent = inVoice ? '📞 Leave' : '🎙️ Voice'; vBtn.classList.toggle('active-danger', inVoice); }
     if (sBtn) { sBtn.disabled = !isLiveHere; sBtn.textContent = sharingScreen ? '⏹ Stop' : '🖥️ Screen'; sBtn.classList.toggle('active-live', sharingScreen); }
     if (mBtn) { mBtn.hidden = !inVoice; mBtn.textContent = micMuted ? '🔇 Unmute' : '🎤 Mute'; mBtn.classList.toggle('active-warn', micMuted); }
     if (dBtn) { dBtn.hidden = !inVoice; dBtn.textContent = deafened ? '🔇 Undeafen' : '🎧 Deafen'; dBtn.classList.toggle('active-warn', deafened); }
+    if (pBtn) { pBtn.hidden = !inVoice; pBtn.textContent = pttEnabled ? (pttActive ? '🟢 Talking (PTT)' : '🎙 PTT: ON') : '🎙 PTT'; pBtn.classList.toggle('active-live', pttEnabled && pttActive); pBtn.classList.toggle('active-warn', pttEnabled && !pttActive); }
   }
 
   function renderStage() {
@@ -1214,6 +1310,13 @@
       const thumb = document.createElement('img'); thumb.src = pendingImage; thumb.className = 'lg-img-thumb';
       bar.append(thumb, node('span', 'Encrypted image ready'));
       const x = node('button', '✕', 'lg-ctx-x'); x.type = 'button'; x.dataset.lg = 'clear-img';
+      bar.append(x); ctx.append(bar);
+    }
+    if (pendingFile) {
+      const bar = node('div', null, 'lg-ctx-pill');
+      const kb = pendingFile.size >= 1024 ? Math.round(pendingFile.size / 1024) + ' KB' : pendingFile.size + ' B';
+      bar.append(node('span', '📎 ' + pendingFile.name + ' (' + kb + ') · E2EE'));
+      const x = node('button', '✕', 'lg-ctx-x'); x.type = 'button'; x.dataset.lg = 'clear-file';
       bar.append(x); ctx.append(bar);
     }
     ctx.hidden = !ctx.childNodes.length;
@@ -1349,6 +1452,28 @@
       if (m.replyTo) body.append(node('div', '↩️ ' + m.replyTo.name + ': ' + m.replyTo.text, 'lg-reply-quote'));
       if (m.text) body.append(textNode(m.text));
       if (m.img) { const im = document.createElement('img'); im.src = m.img; im.className = 'lg-msg-img'; im.alt = 'Encrypted image'; body.append(im); }
+      if (m.file && m.file.data) {
+        const fc = node('div', null, 'lg-poll-card');
+        fc.style.display = 'flex'; fc.style.alignItems = 'center'; fc.style.gap = '10px'; fc.style.padding = '8px 12px';
+        const kb = m.file.size >= 1048576 ? (m.file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((m.file.size || 0) / 1024)) + ' KB';
+        const meta = node('div', null); meta.style.flex = '1';
+        meta.append(node('b', '📄 ' + m.file.name), node('div', kb + ' · End-to-end encrypted file', 'small mute'));
+        const dl = document.createElement('a');
+        dl.href = m.file.data; dl.download = m.file.name; dl.className = 'ib'; dl.textContent = '⬇ Save'; dl.style.textDecoration = 'none';
+        fc.append(meta, dl);
+        body.append(fc);
+      }
+      if (m.jellyfin && m.jellyfin.url) {
+        const jc = node('div', null, 'lg-poll-card');
+        jc.style.display = 'flex'; jc.style.alignItems = 'center'; jc.style.gap = '10px'; jc.style.padding = '10px 12px';
+        const badge = m.jellyfin.mode === 'tailscale' ? '🛡️ Tailscale' : m.jellyfin.mode === 'lan' ? '📡 LAN' : '🌐 Server';
+        const meta = node('div', null); meta.style.flex = '1';
+        meta.append(node('b', '🎬 ' + m.jellyfin.name), node('div', badge + ' · ' + m.jellyfin.url, 'small mute'));
+        const ob = node('button', '▶ Open in TV > Jellyfin', 'pri');
+        ob.type = 'button'; ob.dataset.lg = 'open-jf'; ob.dataset.jfurl = m.jellyfin.url; ob.dataset.jfname = m.jellyfin.name;
+        jc.append(meta, ob);
+        body.append(jc);
+      }
       if (m.poll) {
         const card = node('div', null, 'lg-poll-card');
         card.append(node('div', '📊 ' + m.poll.question, 'lg-poll-q'));
@@ -1441,6 +1566,7 @@
               <button type="button" class="lg-vbtn" data-lg="btn-voice">&#127897;&#65039; Voice</button>
               <button type="button" class="lg-vbtn" data-lg="btn-screen">&#128421;&#65039; Screen</button>
               <button type="button" class="lg-vbtn" data-lg="btn-mute" hidden>&#127908; Mute</button>
+              <button type="button" class="lg-vbtn" data-lg="btn-ptt" hidden>&#127897; PTT</button>
               <button type="button" class="lg-vbtn" data-lg="btn-deafen" hidden>&#127911; Deafen</button>
             </div>
           </div>
@@ -1478,6 +1604,7 @@
             </div>
             <div class="lg-ch-head-right">
               <input class="lg-search" data-lg="search" type="search" placeholder="Search…">
+              <button type="button" class="ib" data-lg="toggle-notifs" title="Toggle desktop notifications">&#128276;</button>
               <button type="button" class="ib" data-lg="toggle-pins" title="Pinned messages">&#128204;</button>
               <button type="button" class="ib" data-lg="new-poll" title="Create poll">&#128202;</button>
               <button type="button" class="ib" data-lg="toggle-members" title="Toggle members">&#128101;</button>
@@ -1503,8 +1630,9 @@
               ${QUICK_EMOJIS.map(e => `<button type="button" class="lg-emoji-pick" data-lg="insert-emoji" data-emoji="${e}">${e}</button>`).join('')}
             </div>
             <div class="lg-composer">
-              <input type="file" accept="image/*" data-lg="img-input" hidden>
-              <button type="button" class="lg-cbtn" data-lg="pick-img" title="Send encrypted image">&#128206;</button>
+              <input type="file" data-lg="img-input" hidden>
+              <button type="button" class="lg-cbtn" data-lg="pick-img" title="Send encrypted image or file (or drag &amp; drop)">&#128206;</button>
+              <button type="button" class="lg-cbtn" data-lg="share-jf" title="Share Jellyfin server over Tailscale / LAN">&#127916;</button>
               <button type="button" class="lg-cbtn" data-lg="toggle-emoji" title="Quick emojis">&#128522;</button>
               <button type="button" class="lg-cbtn" data-lg="ask-model" title="Ask an AI model: type @ and its name">&#129302;</button>
               <textarea class="lg-compose-in" data-lg="compose" data-ownkeys rows="1" maxlength="4000" placeholder="Message… (Enter to send)"></textarea>
@@ -1603,9 +1731,25 @@
         else if (act === 'btn-voice') await toggleVoice();
         else if (act === 'btn-screen') await toggleScreenShare();
         else if (act === 'btn-mute') toggleMute();
+        else if (act === 'btn-ptt') togglePtt();
         else if (act === 'btn-deafen') toggleDeafen();
         else if (act === 'stage-fs') el('stage-video')?.requestFullscreen?.().catch(() => { });
         else if (act === 'send-btn') sendMessage();
+        else if (act === 'share-jf') await shareJellyfin();
+        else if (act === 'open-jf') {
+          const u = btn.dataset.jfurl, n = btn.dataset.jfname || 'Shared Jellyfin';
+          if (u && A.tv && typeof A.tv.openJellyfin === 'function') await A.tv.openJellyfin(u, n);
+          else A.toast?.('Open TV > Jellyfin and paste: ' + u);
+        }
+        else if (act === 'toggle-notifs') {
+          desktopNotifs = !desktopNotifs;
+          try { localStorage.setItem('moundshroud_lounge_notifs', desktopNotifs ? '1' : '0'); } catch { }
+          if (desktopNotifs && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+            try { await Notification.requestPermission(); } catch { }
+          }
+          btn.classList.toggle('on', desktopNotifs);
+          A.toast?.(desktopNotifs ? 'Desktop notifications ON' : 'Desktop notifications muted');
+        }
         else if (act === 'new-poll') await createPoll();
         else if (act === 'toggle-pins') { showPins = !showPins; renderAll(); }
         else if (act === 'toggle-members') { showMembers = !showMembers; renderAll(); }
@@ -1614,6 +1758,7 @@
         else if (act === 'pick-img') el('img-input')?.click();
         else if (act === 'clear-reply') { replyTo = null; renderComposerContext(); }
         else if (act === 'clear-img') { pendingImage = ''; renderComposerContext(); }
+        else if (act === 'clear-file') { pendingFile = null; renderComposerContext(); }
         else if (act === 'reply') {
           const sp = activeSpace(), m = sp?.messages.find(x => x.id === btn.dataset.msg);
           if (m) { replyTo = m; renderComposerContext(); el('compose')?.focus(); }
@@ -1674,6 +1819,33 @@
       const items = ev.clipboardData?.items || [];
       for (const it of items) if (it.type && it.type.startsWith('image/')) { handleImageFile(it.getAsFile()); break; }
     };
+    view.ondragover = ev => {
+      if (!activeSpace()) return;
+      ev.preventDefault();
+      view.classList.add('lg-drag');
+    };
+    view.ondragleave = () => view.classList.remove('lg-drag');
+    view.ondrop = ev => {
+      view.classList.remove('lg-drag');
+      if (!activeSpace()) return;
+      const f = ev.dataTransfer?.files?.[0];
+      if (f) { ev.preventDefault(); handleImageFile(f); }
+    };
+    if (!window._moundshroudPttBound) {
+      window._moundshroudPttBound = true;
+      window.addEventListener('keydown', ev => {
+        if (ev.code !== 'Space' || ev.repeat) return;
+        const tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || ev.target?.isContentEditable) return;
+        if (inVoice && pttEnabled) { ev.preventDefault(); setPttActive(true); }
+      });
+      window.addEventListener('keyup', ev => {
+        if (ev.code === 'Space' && pttActive) setPttActive(false);
+      });
+      window.addEventListener('blur', () => { if (pttActive) setPttActive(false); });
+    }
+    const notifBtn = el('toggle-notifs');
+    if (notifBtn) notifBtn.classList.toggle('on', desktopNotifs);
 
     renderAll();
     loadModels();
