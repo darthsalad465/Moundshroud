@@ -1,9 +1,14 @@
 // Small shared helpers for features that talk to the local AI model: streaming a reply, and pulling JSON out of a reply.
 (() => {
   const model = () => { const m = document.getElementById('model'); return m ? m.value : ''; };
-  /* private material (what is on screen, your files and notes, what the AI remembers) never goes to Claude unless you
+  /* Private material (what is on screen, your files and notes, what the AI remembers) stays local unless you
      allowed that kind in Settings › Privacy: the request is answered by a model on this PC instead */
-  const isCloud = m => /^claude-/i.test(String(m || ''));
+  function isCloud(name) {
+    const model = String(name || '');
+    const option = Array.from(document.getElementById('model')?.options || []).find(option => option.value === model);
+    if (option?.dataset.online != null) return option.dataset.online === 'true';
+    return /(?:^claude-|^free-|(?:^|[-:])cloud$)/i.test(model);
+  }
   const allowed = kind => { try { return ls.get('cl_ok_' + kind, '0') === '1'; } catch (e) { return false; } };
   let localCache = null;
   async function localModel() {
@@ -11,7 +16,7 @@
     try {
       const r = await (await fetch('/api/models')).json();
       const def = A.modelOrder ? A.modelOrder.sync(r.defaultModel) : '';
-      const raw = (r.models || []).filter(m => !m.cloud);
+      const raw = (r.models || []).filter(m => !m.cloud && !isCloud(m.name));
       const sorted = A.modelOrder ? A.modelOrder.sort(raw, def) : raw;
       const ms = sorted.map(m => m.name);
       /* the model the user last chose in Chat comes first: the select's own value, then the one saved when it changed.
@@ -25,40 +30,18 @@
     } catch (e) { }
     return localCache || '';
   }
-  async function pick(opts) { const m = opts.model || model(); if (opts.private && isCloud(m) && !allowed(opts.private)) { const l = await localModel(); if (l) return l; throw new Error('This uses private material, which is not sent to Claude, and no AI model is installed on this PC.'); } return m; }
+  async function pick(opts) {
+    const selected = opts.model || model();
+    if (!opts.private || !isCloud(selected) || allowed(opts.private)) return selected;
+    const local = await localModel();
+    if (local) return local;
+    throw new Error('This request uses private material. Choose a local model or allow online use in Settings.');
+  }
   async function stream(messages, onText, signal, opts) {
     opts = opts || {};
     const route = opts.localOnly ? '/api/chat?surface=' + (opts.surface === 'chess' ? 'chess' : 'playground') : '/api/chat';
     const r = await fetch(route, { method: 'POST', signal, body: JSON.stringify({ model: await pick(opts), stream: true, think: false, keep_alive: '5m', options: { temperature: opts.temp == null ? .7 : opts.temp, num_predict: opts.maxTokens }, messages }) });
-    if (opts.reportErrors && !r.ok) {
-      const failure = await r.json().catch(() => ({}));
-      throw new Error(failure.error || 'The model request failed (HTTP ' + r.status + ').');
-    }
-    if (opts.localOnly && !r.ok) throw new Error('Local chat unavailable');
-    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', all = '';
-    function consume(line) {
-      let data;
-      try { data = JSON.parse(line); } catch (error) { return; }
-      if (opts.reportErrors && data?.error) throw new Error(data.error.message || data.error);
-      if (data?.message?.content) {
-        all += data.message.content;
-        onText?.(all);
-      }
-    }
-    try {
-      for (;;) {
-        const { value, done } = await rd.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          consume(buf.slice(0, i).trim());
-          buf = buf.slice(i + 1);
-        }
-      }
-      consume((buf + dec.decode()).trim());
-    } finally { await rd.cancel().catch(() => {}); }
-    return all;
+    return MoundChatStream.text(r, onText);
   }
   /* the first JSON object or array found in a model reply, or null */
   function json(text) {

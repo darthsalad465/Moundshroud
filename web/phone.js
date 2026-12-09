@@ -89,33 +89,7 @@
   const keep = () => store.set('ms_chat', chat.slice(-60).map(m => ({ role: m.role, content: m.content })));
   async function streamChat(messages, onText, temp, model = $('model').value) {
     const r = await api('/chat', { model, messages, temp }, true);
-    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'The PC did not answer.'); }
-    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', all = '';
-    let finished = false;
-    function readLine(line) {
-      if (!line.trim()) return;
-      const event = JSON.parse(line);
-      if (event.error) throw new Error(event.error);
-      if (event.done) finished = true;
-      if (event.message?.content) {
-        all += event.message.content;
-        onText?.(all);
-      }
-    }
-    try {
-      for (;;) {
-        const { value, done } = await rd.read();
-        if (done) break;
-        const lines = (buf + dec.decode(value, { stream: true })).split('\n');
-        buf = lines.pop();
-        lines.forEach(readLine);
-      }
-      readLine(buf + dec.decode());
-    } catch (err) {
-      await rd.cancel().catch(() => {});
-      throw err;
-    } finally { rd.releaseLock(); }
-    if (!finished) throw new Error('The model connection closed before the answer finished.');
+    const all = await MoundChatStream.text(r, onText, { requireDone: true });
     if (!all.trim()) throw new Error('The model finished without a text answer.');
     return all;
   }
@@ -234,6 +208,7 @@
     if (s.seq < aseq) { aseq = 0; $('amsgs').innerHTML = ''; return atick(); }
     const box = $('amsgs'), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
     (s.events || []).forEach(e => adraw(e, box, false)); aseq = s.seq; H = s;
+    $('agent-effort').disabled = !s.model;
     let sp = box.querySelector('.spin'); const work = s.running && (s.busy || s.preparing) && !(s.pending || []).length;
     if (s.live) { let l = box.querySelector('[data-live]'); if (!l) { l = document.createElement('div'); l.className = 'm a'; l.dataset.live = 1; } box.appendChild(l); l.innerHTML = md(s.live); } else { const l = box.querySelector('[data-live]'); if (l) l.remove(); }
     if (work) { if (!sp) { sp = document.createElement('div'); sp.className = 'spin'; } box.appendChild(sp); sp.textContent = '✻ ' + (s.preparing ? 'Getting the model ready…' : s.thinking ? 'Thinking…' : 'Working…'); } else if (sp) sp.remove();
@@ -254,6 +229,7 @@
   };
   $('ain').oninput = () => grow($('ain'));
   $('astop').onclick = async () => { await api('/harness/stop', {}); atick(); };
+  $('agent-effort').onclick = () => window.openModelEffort?.(H?.model);
   $('anew').onclick = async () => { if (H && H.busy && !confirm('The agent is working. Stop it and start a new session?')) return; await api('/harness/clear', {}); view = 'live'; aseq = 0; $('amsgs').innerHTML = ''; $('sess').hidden = true; atick(); };
   let recId = '';
   $('alist').onclick = async () => {

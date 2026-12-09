@@ -8,6 +8,7 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/phone.css">
+<link rel="stylesheet" href="/model-effort.css">
 <meta name="apple-mobile-web-app-title" content="Moundshroud Pocket">
 <title>Moundshroud Pocket</title>
 </head>
@@ -24,7 +25,7 @@
   <header aria-label="Moundshroud Pocket"><b>Moundshroud <span>Pocket</span></b><span id="hstat" class="mute small"></span><button id="lockbtn" class="ghost" aria-label="Lock Pocket">Lock</button></header>
   <main>
     <section id="t-chat">
-      <div class="bar chat-bar"><select id="model" aria-label="Chat model"></select><button id="newchat" class="ghost" aria-label="New chat">New chat</button></div>
+      <div class="bar chat-bar"><select id="model" aria-label="Chat model"></select><button id="model-effort" type="button" class="ghost">Effort</button><button id="newchat" class="ghost" aria-label="New chat">New chat</button></div>
       <div id="msgs" class="msgs" role="region" aria-label="Chat messages" tabindex="0"></div>
       <form id="cform" class="composer"><textarea id="cin" rows="1" placeholder="Message your model…" aria-label="Chat message"></textarea><button id="chat-send" class="pri send" aria-label="Send message">↑</button></form>
     </section>
@@ -43,7 +44,7 @@
       <form id="compare-form" class="composer"><textarea id="compare-input" rows="1" aria-label="Prompt for both models" placeholder="Ask both models…" required></textarea><button id="compare-send" type="submit" class="pri">Compare</button></form>
     </section>
     <section id="t-agent" hidden>
-      <div class="bar agent-bar"><button id="anew" class="ghost">New session</button><button id="alist" class="ghost">Sessions</button><button id="astop" class="ghost bad" hidden>Stop</button><span id="astat" class="mute small" role="status"></span></div>
+      <div class="bar agent-bar"><button id="anew" class="ghost">New session</button><button id="alist" class="ghost">Sessions</button><button id="agent-effort" type="button" class="ghost" disabled>Effort</button><button id="astop" class="ghost bad" hidden>Stop</button><span id="astat" class="mute small" role="status"></span></div>
       <div id="sess" class="sess" hidden></div>
       <div id="amsgs" class="msgs"></div>
       <form id="aform" class="composer"><textarea id="ain" rows="1" placeholder="Ask the coding agent…" aria-label="Message the coding agent"></textarea><button class="pri send" aria-label="Send to agent">↑</button></form>
@@ -52,6 +53,8 @@
   </main>
   <nav aria-label="Pocket views"><button data-tab="chat" class="on" aria-pressed="true">Chat</button><button data-tab="compare" aria-pressed="false">Compare</button><button data-tab="agent" aria-pressed="false">Agent</button><button data-tab="routines" aria-pressed="false">Routines<span id="rbadge" class="badge" hidden></span></button></nav>
 </div>
+<script src="/model-effort.js"></script>
+<script src="/chat-stream.js"></script>
 <script src="/phone.js"></script>
 </body>
 </html>

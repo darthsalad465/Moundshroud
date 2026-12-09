@@ -220,7 +220,7 @@
         if (turbo && init && typeof init.body === 'string' && /\/api\/chat(?:\?|$)/.test(url)) {
           const j = JSON.parse(init.body);
           if (j && Array.isArray(j.messages) && j.format !== 'json') {
-            /* a request that asks to think (Chat's Think harder or Show thinking ticked) keeps it: Turbo only turns off
+            /* a request that asks to think (Chat's Show thinking ticked) keeps it: Turbo only turns off
                thinking nobody asked for, the same rule setTurbo follows for the boxes themselves */
             if (j.think !== true) j.think = false;
             const first = j.messages[0];

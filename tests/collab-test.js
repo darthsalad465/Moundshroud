@@ -1,5 +1,6 @@
 'use strict';
 
+// Exercises collaboration invitations, relay limits, and shared workspace state.
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const fs = require('node:fs');

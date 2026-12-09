@@ -52,6 +52,7 @@ module.exports = async ok => {
       return { books: [{ book: 'Irish Mythology', link: '/irish' }] };
     } };
     const context = {
+      MoundChatStream: require('../web/js/chat-stream'),
       A, $, window: {}, document: { createElement: () => ({ setAttribute() {}, querySelectorAll: () => modeButtons }) }, AbortController, TextDecoder,
       setTimeout: (fn, ms) => setTimeout(fn, ms).unref(),
       ls: { get: (key, fallback) => stored.get(key) ?? fallback, set: (key, value) => stored.set(key, value) },

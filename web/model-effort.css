@@ -1,0 +1,37 @@
+/* Shared dialog and model controls for reasoning effort on desktop and phone. */
+.model-effort-dialog {
+  color: var(--text, #e4f2f6);
+  background: var(--panel, #12232e);
+  border: 1px solid var(--line, #405462);
+  border-radius: 12px;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1rem;
+  box-sizing: border-box;
+}
+.model-effort-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.model-effort-form { display: grid; gap: .75rem; margin: 0; }
+.model-effort-form h2, .model-effort-form p { margin: 0; }
+.model-effort-form label { display: grid; gap: .25rem; min-width: 0; }
+.model-effort-form input, .model-effort-form select {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  font-size: 1rem;
+  color: inherit;
+  background: var(--panel2, #182b37);
+  border: 1px solid var(--line, #405462);
+  border-radius: 8px;
+  padding: .45rem .6rem;
+}
+.model-effort-actions { display: flex; justify-content: flex-end; gap: .4rem; flex-wrap: wrap; }
+.model-effort-actions [hidden] { display: none; }
+.model-effort-button { flex: 0 0 auto; margin-inline-start: .25rem; }
+.model-effort-picker { display: flex; gap: .25rem; align-items: end; min-width: 0; }
+.model-effort-picker > label { flex: 1; min-width: 0; }
+.compare-models .model-effort-picker { display: grid; }
+.compare-models .model-effort-button { justify-self: start; margin: 0; }
+.chess-agent-entry { display: flex; gap: .35rem; min-width: 0; }
+.chess-agent-entry .chess-agent-choice { flex: 1; min-width: 0; }
+.chess-agent-entry > :last-child { align-self: center; }

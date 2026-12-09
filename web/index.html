@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="/web/projects.css">
 <link rel="stylesheet" href="/web/send-to.css">
 <link rel="stylesheet" href="/web/chat-ui.css">
+<link rel="stylesheet" href="/web/model-effort.css">
 <link rel="stylesheet" href="/web/collections.css">
 <link rel="stylesheet" href="/web/storybook.css">
 <link rel="stylesheet" href="/web/guide-book.css">
@@ -141,6 +142,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
   <button class="ib" id="act" type="button" title="What the app has been doing, and how long everything took">⏱</button>
   <button class="ib" id="gs" title="Search everything, or run a command (Ctrl+K)">&#128269;</button>
   <select id="model" title="Model"></select>
+  <button class="ib" id="model-effort" type="button" title="Set reasoning effort for the selected model">Effort</button>
   <button class="ib" id="newc" title="New chat (Ctrl+N)">&#9998; New</button>
   <button class="ib" id="appsh" type="button" title="moundshell — a bash shell over this app, sandboxed to your browser">&#128026;</button>
   <button class="ib" id="cog" title="Settings">&#9881;</button>
@@ -188,7 +190,6 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
             <button class="pri" id="go">Send</button>
           </div>
           <div id="meta">
-            <label class="chk" title="Let Qwen reason step by step first (slower, better on hard questions)"><input type="checkbox" id="think"> Think harder</label>
             <label class="chk" title="Watch the assistant reason while it works, then fold it away under the answer. Turns thinking on for the models that can do it."><input type="checkbox" id="showthink"> 💭 Show thinking</label>
             <label class="chk" id="runcodel" title="Allow the assistant to run Python or JavaScript in the sandbox and use its text output"><input type="checkbox" id="runcode"> 🧮 Run code</label>
             <label class="chk" id="uwl" style="display:none" title="Look the question up in your offline libraries first"><input type="checkbox" id="usewiki"> Use libraries</label>
@@ -264,6 +265,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/styles.js"></script>
 <script defer src="/web/js/custom.js"></script>
 <script defer src="/web/js/core.js"></script>
+<script defer src="/web/js/model-effort.js"></script>
 <script defer src="/web/js/send-to.js"></script>
 <script defer src="/web/js/projects.js"></script>
 <script defer src="/web/js/looks.js"></script>
@@ -329,6 +331,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/voice.js"></script>
 <script defer src="/web/js/memory.js"></script>
 <script defer src="/web/js/anymodel.js"></script>
+<script defer src="/web/js/chat-stream.js"></script>
 <script defer src="/web/js/chat.js"></script>
 <script defer src="/web/js/voicemode.js"></script>
 <script defer src="/web/js/favorites.js"></script>

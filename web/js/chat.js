@@ -281,21 +281,7 @@ function readBudget(m) {
   async function stream(body, signal, onTok, projectLocal) {
     const endpoint = '/api/chat?surface=main' + (projectLocal ? '&project=local' : '');
     const r = await fetch(endpoint, { method: 'POST', body: JSON.stringify(body), signal });
-    if (!r.ok) { let e = ''; try { e = (await r.json()).error || ''; } catch (x) {} throw new Error(e || ('HTTP ' + r.status)); }
-    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-    const consume = raw => {
-      const line = raw.trim().replace(/^data:\s*/, '');
-      if (!line || line === '[DONE]') return;
-      let j; try { j = JSON.parse(line); } catch { return; }
-      if (j.error) throw new Error(j.error);
-      onTok(j);
-    };
-    for (;;) {
-      const { value, done } = await rd.read(); if (done) break;
-      buf += dec.decode(value, { stream: true }); let i;
-      while ((i = buf.indexOf('\n')) >= 0) { consume(buf.slice(0, i)); buf = buf.slice(i + 1); }
-    }
-    consume(buf + dec.decode());
+    return MoundChatStream.read(r, onTok);
   }
   async function send(textOverride, opts = {}) {
     if (busy) { if (ctl) ctl.abort(); return; }
@@ -368,7 +354,7 @@ function readBudget(m) {
       am.sources = sources;
       if (sources.length) { const ch = el.querySelector('.chips'); if (!ch) el.insertAdjacentHTML('beforeend', srcChips(sources)); }
       const hist = cur.msgs.slice(0, -2).filter(m => !m.local).slice(-12).map(m => ({ role: m.role, content: m.content }));
-      const showTh = $('showthink').checked, think = opts.voice ? false : (showTh || $('think').checked);      /* Show thinking also asks the model to think: nothing can be shown otherwise */
+      const showTh = $('showthink').checked, think = !opts.voice && showTh;
       const body = { model: selectedModel, stream: true, keep_alive: (A.power && A.power.on ? '1m' : '3m'), think, messages: [{ role: 'system', content: systemPrompt(sources, opts.voice, shouldRun()) }, ...hist, Object.assign({ role: 'user', content: text }, (cur.att || []).some(a => a.image) ? { images: cur.att.filter(a => a.image).map(a => a.image) } : {})] };
       if (computed) body.messages[0].content += '\n\nThe code interpreter worked this out. Use its output for your answer:\n```\n' + computed + '\n```';
       setStatus('thinking...', 'busy'); wait('Thinking…');
@@ -408,6 +394,7 @@ function readBudget(m) {
           catch (e) { if (!(e.name === 'AbortError' && sc.whipped && !signal.aborted)) throw e; }
           finally { signal.removeEventListener('abort', stop); }
           body.think = false;
+          body.ignoreEffort = true;
           const turbo = (A.openwhip && A.openwhip.turboDirective) || 'Answer as fast and directly as possible.';
           body.messages = baseMsgs.map((m, i) => i === 0 ? { role: 'system', content: m.content + '\n\n' + turbo } : m);
           if (am.content) body.messages.push({ role: 'assistant', content: am.content },
@@ -435,7 +422,7 @@ function readBudget(m) {
       };
       try { await runStream(); }
       catch (e) {
-        if (e.name === 'AbortError' || am.content || !/think/i.test(e.message)) throw e;
+        if (e.name === 'AbortError' || am.content || /selected effort/i.test(e.message) || !/think/i.test(e.message)) throw e;
         delete body.think;
         if (showTh) A.toast(selectedModel.replace(/:latest$/, '') + ' cannot show its thinking. It answers without it.', 4500);
         await runStream();
@@ -679,7 +666,7 @@ function readBudget(m) {
     mh.onclick = function () {
       const row = (id, name, text) => { const lab = $(id); return lab && lab.style.display !== 'none' ? '<div><b>' + name + '</b><br>' + text + '</div>' : ''; };
       A.pop(this, '<div class="opthelp"><div class="grp" style="margin-top:0">What these boxes do</div>' +
-        '<div><b>Think harder</b><br>The assistant reasons step by step before it answers. Slower, and better on hard questions.</div>' +
+        '<div><b>Effort</b><br>Choose a reasoning setting for the selected model using Effort next to the model picker.</div>' +
         '<div><b>Show thinking</b><br>Watch available reasoning while the assistant works. It stays in a collapsible panel above the answer. This also asks models that support it to think.</div>' +
         row('runcodel', 'Run code', 'Runs Python or JavaScript in the sandbox and shares the text output with the assistant.') +
         row('uwl', 'Use libraries', 'Looks the question up in your offline libraries first and shows where each fact came from.') +
@@ -729,12 +716,13 @@ function readBudget(m) {
         if (hw.ramGB && gb <= hw.ramGB * .7) return ' · 🐢 in RAM';
         return ' · ⚠ too big';
       };
-      const opt = m => '<option value="' + esc(m.name) + '" data-ollama="' + (!m.cloud && !m.openset && !/(?:^|[-:])cloud$/i.test(m.name)) + '">' + esc(A.modelOrder ? A.modelOrder.label(m, { defaultModel: def }) : (m.cloud ? (m.label || m.name) : m.name.replace(/:latest$/, '') + (m.size ? ' · ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''))) + fit(m) + '</option>';
+      const online = m => !!m.cloud || /(?:^|[-:])cloud$/i.test(m.name);
+      const opt = m => '<option value="' + esc(m.name) + '" data-online="' + online(m) + '" data-ollama="' + (!online(m) && !m.openset && !/^(?:lms|gguf):/.test(m.name)) + '">' + esc(A.modelOrder ? A.modelOrder.label(m, { defaultModel: def }) : (m.cloud ? (m.label || m.name) : m.name.replace(/:latest$/, '') + (m.size ? ' · ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''))) + fit(m) + '</option>';
       const isCopy = m => !m.cloud && /-agent(-\d+k)?(:|$)/i.test(m.name), main = list.filter(m => !isCopy(m)), copies = list.filter(isCopy);
       $('model').innerHTML = copies.length ? '<optgroup label="Models">' + main.map(opt).join('') + '</optgroup><optgroup label="Agent tab copies (same models, larger memory)">' + copies.map(opt).join('') + '</optgroup>' : main.map(opt).join('');
       $('model').title = 'The AI model that answers in Chat. Models are ordered largest first unless you choose a default in Settings.' + (hw.vramGB ? ' ⚡ fast = fits in the graphics memory (' + hw.vramGB + ' GB), 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.' : ' 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.');
       const defHit = def && list.find(m => A.modelOrder && A.modelOrder.matches(m, def));
-      const biggestLocal = main.find(m => !m.cloud) || list.find(m => !m.cloud);
+      const biggestLocal = main.find(m => !online(m)) || list.find(m => !online(m));
       const pick = defHit ? defHit.name : ((!fromSettings && pref.includes(saved)) ? saved : ((biggestLocal && biggestLocal.name) || pref[0]));
       $('model').value = pick;
       if (fromSettings && pick) ls.set('model', pick);
@@ -745,12 +733,12 @@ function readBudget(m) {
   $('model').onchange = () => { ls.set('model', model()); warm(); cloudBanner(); };
   A.chat.loadModels = loadModels;
   if (A.on) A.on('default-model', () => loadModels(0, true));
-  /* while Claude answers, say so plainly, every time */
+  /* Identify any model that will send the current request online. */
   function cloudBanner() {
     let b = document.getElementById('clban'); const on = A.ai && A.ai.isCloud(model());
     if (!on) { if (b) b.remove(); return; }
     if (!b) { b = document.createElement('div'); b.id = 'clban'; b.className = 'small'; b.style.cssText = 'margin:4px 12px;padding:6px 10px;border-radius:8px;border:1px solid var(--warn);line-height:1.45'; const box = inEl.closest('.row') || inEl.parentElement; box.parentElement.insertBefore(b, box); }
-    b.innerHTML = '☁ <b>Claude (Anthropic) is answering.</b> What you type and anything you attach goes to Anthropic. ' +
+    b.innerHTML = '☁ <b>An online model is answering.</b> What you type and anything you attach is sent to its provider. ' +
       (A.ai.allowed('files') ? 'File search results can also be shared when Use my files is checked.' : 'Your saved files and notes stay on this PC.') +
       ' <a href="#" data-pv>Privacy</a> · pick a local model above to stay offline.';
     b.querySelector('[data-pv]').onclick = e => { e.preventDefault(); A.settings && A.settings.open('privacy'); };
@@ -824,7 +812,6 @@ function readBudget(m) {
     }
     chx.classList.toggle('narrow', isNarrow());
   }
-  $('think').checked = ls.get('think', '0') === '1'; $('think').onchange = () => ls.set('think', $('think').checked ? '1' : '0');
   $('showthink').checked = ls.get('showthink', '0') === '1';
   $('showthink').onchange = () => {
     ls.set('showthink', $('showthink').checked ? '1' : '0');

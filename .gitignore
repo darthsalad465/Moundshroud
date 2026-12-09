@@ -111,6 +111,8 @@ id_ed25519*
 /data/globe-tiles/
 /data/globe-packs/
 /data/offline-adapters.json
+/data/model-effort/
+/data/model-effort.json
 
 # Deep Eye (real): its own Python environment, logs and the reports it writes
 tools/deep-eye/.venv/

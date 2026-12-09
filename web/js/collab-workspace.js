@@ -1,5 +1,6 @@
 'use strict';
 
+// Connects the collaborative editor and group chat to the room and project state.
 (() => {
   const P = CollabProject, R = CollabRoom;
   const starter = { name: 'main.js', text: '// Start coding here.\n' };

@@ -1951,6 +1951,7 @@
               <button type="button" class="lg-cbtn" data-lg="share-jf" title="Share Jellyfin server over Tailscale / LAN">&#127916;</button>
               <button type="button" class="lg-cbtn" data-lg="toggle-emoji" title="Quick emojis">&#128522;</button>
               <button type="button" class="lg-cbtn" data-lg="ask-model" title="Ask an AI model: type @ and its name">&#129302;</button>
+              <button type="button" class="ib" data-lg="model-effort">Effort</button>
               <textarea class="lg-compose-in" data-lg="compose" data-ownkeys rows="1" maxlength="4000" placeholder="Message… (Enter to send)"></textarea>
               <button type="button" class="pri cw-btn-glow lg-send-btn" data-lg="send-btn">Send</button>
             </div>
@@ -2148,6 +2149,10 @@
         }
         else if (act === 'vote') postEvent({ type: 'lg-vote', msgId: btn.dataset.msg, option: Number(btn.dataset.opt) }, activeSpace());
         else if (act === 'ask-model') openMentionTray(true);
+        else if (act === 'model-effort') {
+          const mentions = mentionedModels(el('compose')?.value);
+          A.modelEffort?.open(mentions[0] || defaultModel, mentions.length !== 1);
+        }
         else if (act === 'pick-mention') insertMention(btn.dataset.handle);
         else if (act === 'stop-models') { for (const c of modelRuns.values()) c.abort(); }
       } catch (err) {

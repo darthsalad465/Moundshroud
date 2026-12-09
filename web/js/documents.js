@@ -5,8 +5,8 @@
   let kind = 'word', busy = false;
   const llmStream = async (prompt, onText) => {
     const r = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ model: $('model').value, stream: true, think: false, keep_alive: '3m', messages: [{ role: 'user', content: prompt }] }) });
-    if (!r.ok) throw new Error('The AI engine did not answer'); const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '';
-    for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; try { const j = JSON.parse(ln); if (j.error) throw new Error(j.error); if (j.message && j.message.content) { text += j.message.content; onText(text); } } catch (e) { if (e.message && !/JSON/.test(e.message)) throw e; } } }
+    const text = await MoundChatStream.text(r, onText);
+    if (!text.trim()) throw new Error('The model finished without writing the document.');
     return text;
   };
   const SLIDE_SCHEMA = { type: 'object', properties: { title: { type: 'string' }, subtitle: { type: 'string' }, slides: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, bullets: { type: 'array', items: { type: 'string' } }, notes: { type: 'string' } }, required: ['title', 'bullets'] } } }, required: ['title', 'slides'] };

@@ -230,9 +230,9 @@ const paint = async () => {
       const prompt = 'Translate the text below ' + (from === 'Detect language' ? '' : 'from ' + from + ' ') + 'into ' + to + '. Reply with ONLY the translation, no notes, no quotes.\n\n' + text.slice(0, 6000);
       try {
         const r = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ model: $('model').value, stream: true, think: false, keep_alive: '3m', messages: [{ role: 'user', content: prompt }] }) });
-        const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-        for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; try { const j = JSON.parse(ln); if (j.message && j.message.content && $('tout')) $('tout').textContent += j.message.content; } catch (e) {} } }
-      } catch (e) { A.toast('The AI engine did not answer'); }
+        const translation = await MoundChatStream.text(r, answer => { if ($('tout')) $('tout').textContent = answer; });
+        if (!translation.trim()) throw new Error('The model finished without a translation.');
+      } catch (error) { A.toast(error.message); }
       if ($('tst')) { $('tst').textContent = ''; $('tgo').disabled = false; }
     };
     $('tgo').onclick = go; $('tin').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go(); };

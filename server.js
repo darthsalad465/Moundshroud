@@ -7,7 +7,6 @@ const safe = require('./lib/safe');
 const problems = require('./lib/problems');
 const cloud = require('./lib/cloud');
 const freeRoute = require('./lib/freeroute');
-const { ANTHROPIC_KEY } = cloud;
 const gateway = require('./lib/gateway');
 const net = require('./lib/net');
 const news = require('./lib/news');
@@ -80,37 +79,56 @@ const code = require('./lib/codestamp').create(__dirname);
 const outdated = every => { try { return code.changed(every) && !media.busy.image && !media.busy.video && !media.busy.music && !harness.state(1e12).busy; } catch (e) { return false; } };
 let kiwixWarm = false, incoming = null, spawnedOllama = null, lastPing = 0, seen = false, closingAt = 0, down = false;
 
-function killTree(pid) { platform.killTree(pid); }
+function stopSpawnedOllama() {
+  const child = spawnedOllama;
+  if (!child?.pid) return;
+  if (!platform.killTree(child) && child.exitCode === null) throw new Error('Could not stop the Ollama process started by Moundshroud.');
+  if (spawnedOllama === child) spawnedOllama = null;
+}
+let cleanedUp = false;
 function cleanup() {
-  collabClient.clear();
-  loungeClient.clear();
-  try { require('./lib/tailscale').stop(); } catch (e) {}
-  if (spawnedOllama && spawnedOllama.pid) { killTree(spawnedOllama.pid); spawnedOllama = null; }
-  kiwix.stop(); voice.stop(); try { quantum.stop(); } catch (e) {} docs.close(); try { office.stop(); } catch (e) {}
-  try { gateway.stop(); } catch (e) {}
-  try { harnesses.claude.stop(); } catch (e) {}   // the hidden Claude Code process of the in-app agent
-  try { harnesses.jcode.stop(); jcodeLib.stopDaemon(); } catch (e) {}   // and jcode, with its background server
-  try { harnesses.native.stop(); } catch (e) {}   // Moundshroud Code, which runs inside this server
-  try { require('./lib/agentbridge').stop(); } catch (e) {}   // the free-agent bridge the harnesses use for free models
-  try { routines.shutdown(); } catch (e) {}  // and a routine's, if one is running
-  try { remote.stop(); } catch (e) {}        // and the phone server
-  try { bibleLib.close(); } catch (e) {}     // and the Bible Expert's index builder, if it is running
-  try { require('./lib/opsec-bible').stop(); } catch (e) {}   // and the OPSEC Bible's hidden Tor, if a download is running
-  try { longvideo.shutdown(); } catch (e) {} // and a long video's shot (its finished shots are kept; Resume carries on)
-  try { codeTeam?.close(); } catch (e) {}
-  try { artexmod.stopAll(); } catch (e) {}   // and ARTEX with its database, if they were started
-  try { juiceshop.stopAll(); } catch (e) {}  // and the Juice Shop practice target, if it was started
-  try { finetune.stopAll(); } catch (e) {}   // and any fine-tune setup or training run
-  try { practice.stop(); } catch (e) {}      // and a practice-gym run
-  try { forge.stopAll(); } catch (e) {}      // and a Model Forge training run
-  try { heretic.stopAll(); } catch (e) {}    // and any Heretic setup, run or GGUF conversion
-  try { toolkit.stopAll(); } catch (e) {}    // and any local AI/media toolkit job or setup
-  try { pcshell.stopAll(); } catch (e) {}    // and any Whole-PC moundshell command
-  try { lmstudioSync.stopWatcher(); } catch (e) {} // and the Ollama -> LM Studio model sync watcher
-  try { require('./lib/fianchetto').stop(); } catch (e) {} // and Fianchetto mode's child server, with the Stockfish it started
-  try { require('./lib/jellyfin').stop(); } catch (e) {} // and local Jellyfin media server, if started
-  try { kronos.stopAll(); } catch (e) {}     // and a Kronos forecast, if one is running
-  try { ghidra.stopAll(); } catch (e) {}     // and a Ghidra decompile, if one is running
+  if (cleanedUp) return;
+  cleanedUp = true;
+  const services = [
+    ['Collaboration', () => collabClient.clear()],
+    ['Lounge', () => loungeClient.clear()],
+    ['Tailscale', () => require('./lib/tailscale').stop()],
+    ['Ollama', stopSpawnedOllama],
+    ['Kiwix', () => kiwix.stop()],
+    ['Voice', () => voice.stop()],
+    ['Quantum', () => quantum.stop()],
+    ['Documents', () => docs.close()],
+    ['Office', () => office.stop()],
+    ['Gateway', () => gateway.stop()],
+    ['Claude Code', () => harnesses.claude.stop()],
+    ['jcode session', () => harnesses.jcode.stop()],
+    ['jcode service', () => jcodeLib.stopDaemon()],
+    ['Moundshroud Code', () => harnesses.native.stop()],
+    ['Agent model bridge', () => require('./lib/agentbridge').stop()],
+    ['Routines', () => routines.shutdown()],
+    ['Phone', () => remote.stop()],
+    ['Bible index', () => bibleLib.close()],
+    ['OPSEC Bible', () => require('./lib/opsec-bible').stop()],
+    ['Long Video', () => longvideo.shutdown()],
+    ['Code Team', () => codeTeam?.close()],
+    ['ARTEX', () => artexmod.stopAll()],
+    ['Juice Shop', () => juiceshop.stopAll()],
+    ['Fine-tuning', () => finetune.stopAll()],
+    ['Practice Gym', () => practice.stop()],
+    ['Model Forge', () => forge.stopAll()],
+    ['Heretic', () => heretic.stopAll()],
+    ['Model Toolkit', () => toolkit.stopAll()],
+    ['PC shell', () => pcshell.stopAll()],
+    ['LM Studio sync', () => lmstudioSync.stopWatcher()],
+    ['Fianchetto', () => require('./lib/fianchetto').stop()],
+    ['Jellyfin', () => require('./lib/jellyfin').stop()],
+    ['Kronos', () => kronos.stopAll()],
+    ['Ghidra', () => ghidra.stopAll()],
+  ];
+  for (const [service, stop] of services) {
+    const report = error => problems.note('shutdown', problems.errText(error), service);
+    try { stop()?.catch?.(report); } catch (error) { report(error); }
+  }
 }
 try { require('./lib/chess-sf').setActive(() => Date.now() - lastPing < 90000); } catch (e) { }
 const EMBEDDED = process.env.MOUNDSHROUD_EMBEDDED === '1' || require.main !== module;
@@ -137,7 +155,7 @@ setTimeout(() => { const probe = http.get({ ...OLLAMA, path: '/api/version', tim
 /* ---------------- Ollama ---------------- */
 function ollamaUp(cb) {
   let done = false; const fin = v => { if (!done) { done = true; cb(v); } };
-  const r = http.get({ ...OLLAMA, path: '/api/version', timeout: 1500 }, res => { res.resume(); fin(true); });
+  const r = http.get({ ...OLLAMA, path: '/api/version', timeout: 1500 }, res => { res.resume(); fin(res.statusCode === 200); });
   r.on('error', () => fin(false)); r.on('timeout', () => { r.destroy(); fin(false); });
 }
 let starting = null;
@@ -146,9 +164,29 @@ function ensureOllama(cb) {
     if (up) return cb(true);
     if (!starting) {
       starting = new Promise(resolve => {
-        try { spawnedOllama = cp.spawn(ollamaBundle.exe(), ['serve'], { stdio: 'ignore', windowsHide: true, env: { ...process.env, OLLAMA_KEEP_ALIVE: '3m' } }); spawnedOllama.on('exit', () => { spawnedOllama = null; }); }
+        let child;
+        try { child = cp.spawn(ollamaBundle.exe(), ['serve'], { stdio: 'ignore', windowsHide: true, env: { ...process.env, OLLAMA_KEEP_ALIVE: '3m' } }); }
         catch (e) { return resolve(false); }
-        let n = 0; const t = setInterval(() => ollamaUp(u => { if (u || ++n > 80) { clearInterval(t); resolve(u); } }), 500);
+        spawnedOllama = child;
+        let timer, settled = false;
+        const finish = up => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(up);
+        };
+        const stopped = () => {
+          if (spawnedOllama === child) spawnedOllama = null;
+          if (!settled) ollamaUp(finish);
+        };
+        child.once('error', stopped);
+        child.once('exit', stopped);
+        const deadline = Date.now() + 41000;
+        const probe = () => ollamaUp(up => {
+          if (up || Date.now() >= deadline) finish(up);
+          else if (!settled) timer = setTimeout(probe, 500);
+        });
+        timer = setTimeout(probe, 500);
       }).finally(() => { starting = null; });
     }
     starting.then(cb);
@@ -156,32 +194,20 @@ function ensureOllama(cb) {
 }
 /* the local model used when a request needs the app's own tools (the AI buttons in chat) or when Claude is not chosen */
 const SMALL_RE = /qwen3\.[0-9]:(2|0\.8)b|:(0\.\d|[1-3](\.\d)?)b\b/i;
-function localModelName() {
-  const c = cloud.cfg(); if (c.local && !cloud.isCloud(c.local)) return Promise.resolve(c.local);
-  return new Promise(resolve => {
-    const r = http.get({ ...OLLAMA, path: '/api/tags', timeout: 2500 }, x => {
-      let b = ''; x.on('data', d => b += d);
-      x.on('end', () => {
-        try {
-          const ms = (JSON.parse(b).models || []).filter(m => m && m.name);
-          const big = ms.filter(m => !SMALL_RE.test(m.name)).sort((a, z) => (z.size || 0) - (a.size || 0));
-          resolve((big[0] || ms[0] || {}).name || '');
-        } catch (e) { resolve(''); }
-      });
-    });
-    r.on('error', () => resolve('')); r.on('timeout', () => { r.destroy(); resolve(''); });
-  });
+async function localModelName() {
+  const preferred = cloud.cfg().local;
+  if (!await new Promise(ensureOllama)) return '';
+  const models = await ollamaModelsBySize();
+  return (models.find(m => m.name === preferred) || models.find(m => !SMALL_RE.test(m.name)) || models[0])?.name || '';
 }
 /* every installed local model that can chat, largest first (embedding models left out) */
 const EMBED_RE = /embed|nomic/i;
-function ollamaModelsBySize() {
-  return new Promise(resolve => {
-    const r = http.get({ ...OLLAMA, path: '/api/tags', timeout: 2500 }, x => {
-      let b = ''; x.on('data', d => b += d);
-      x.on('end', () => { try { const ms = (JSON.parse(b).models || []).filter(m => m && m.name && !EMBED_RE.test(m.name)); ms.sort((a, z) => (z.size || 0) - (a.size || 0)); resolve(ms.map(m => ({ name: m.name, size: m.size || 0 }))); } catch (e) { resolve([]); } });
-    });
-    r.on('error', () => resolve([])); r.on('timeout', () => { r.destroy(); resolve([]); });
-  });
+const isRemoteOllama = model => Boolean(model.remote_model || model.remote_host || /(?:^|[-:])cloud$/i.test(model.name));
+async function ollamaModelsBySize() {
+  const { models } = await ollamaCatalog();
+  return models.filter(m => !isRemoteOllama(m) && !EMBED_RE.test(m.name))
+    .map(m => ({ name: m.name, size: m.size || 0 }))
+    .sort((a, b) => b.size - a.size);
 }
 /* Stream one model's answer to res. Resolves { started:true } once real output flows, or { started:false, error }
    if it failed to load (out of memory, missing, crash) before producing anything, so the caller can try another model. */
@@ -191,64 +217,115 @@ async function ollamaTry(obj, model, res) {
   delete body.ignoreEffort;
   if (model !== obj.model) delete body.think;
   const outgoing = selected === undefined ? body : effort.apply(body, await ollamaEffort(model), selected);
+  const selectedNative = outgoing.effortKind === 'ollama';
+  if (outgoing.effortKind === 'prompt') delete outgoing.think;
   delete outgoing.effort;
   delete outgoing.effortKind;
   if (res.writableEnded || res.destroyed) return { started: false };
   return new Promise(resolve => {
     const payload = JSON.stringify(outgoing);
+    let committed = false;
+    const stop = () => pr.destroy();
+    const detach = () => res.off('close', stop);
+    const fail = reason => {
+      detach();
+      const error = String(reason);
+      if (committed) {
+        if (!res.writableEnded && !res.destroyed) res.end('\n' + JSON.stringify({ error }) + '\n');
+      } else {
+        const effortRejected = selectedNative && /think|reasoning|effort/i.test(error);
+        resolve({ started: false, error: effortRejected ? 'The model rejected the selected effort. ' + error : error });
+      }
+    };
+    const commit = text => {
+      committed = true;
+      if (!res.writableEnded && !res.destroyed) {
+        if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
+        res.write(text);
+      }
+      resolve({ started: true });
+    };
+    const parseFrame = text => { try { return JSON.parse(text); } catch { return null; } };
     const pr = http.request({ ...OLLAMA, path: '/api/chat', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, r => {
       r.setEncoding('utf8');
-      let committed = false, buf = '', errText = '';
-      const commit = () => { if (!committed) { committed = true; if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); } };
-      if (r.statusCode >= 400) { let eb = ''; r.on('data', d => eb += d); r.on('end', () => { let j = null; try { j = JSON.parse(eb); } catch (e) {} resolve({ started: false, error: (j && j.error) || ('HTTP ' + r.statusCode) }); }); return; }
-      r.on('data', c => {
-        if (committed) { res.write(c); return; }
-        buf += c; let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const ln = buf.slice(0, i + 1), t = ln.trim(); buf = buf.slice(i + 1);
-          if (!t) continue;
-          let j = null; try { j = JSON.parse(t); } catch (e) {}
-          if (j && j.error) { errText = String(j.error); try { pr.destroy(); } catch (e) {} return resolve({ started: false, error: errText }); }
-          commit(); res.write(ln); res.write(buf); buf = ''; return resolve({ started: true });
+      r.on('error', error => fail(error.message));
+      let buffer = '';
+      if (r.statusCode >= 400) {
+        r.on('data', text => { if (buffer.length < 65536) buffer += text; });
+        r.on('end', () => fail(parseFrame(buffer)?.error || 'HTTP ' + r.statusCode));
+        return;
+      }
+      r.on('data', text => {
+        if (committed) {
+          if (!res.writableEnded && !res.destroyed) res.write(text);
+          return;
+        }
+        buffer += text;
+        let end;
+        while ((end = buffer.indexOf('\n')) >= 0) {
+          const line = buffer.slice(0, end + 1);
+          buffer = buffer.slice(end + 1);
+          if (!line.trim()) continue;
+          const frame = parseFrame(line);
+          if (!frame || frame.error) {
+            fail(frame?.error || 'Ollama sent an invalid response.');
+            pr.destroy();
+            return;
+          }
+          commit(line + buffer);
+          buffer = '';
+          return;
+        }
+        if (buffer.length > 8e6) {
+          fail('Ollama sent a response frame that was too large.');
+          pr.destroy();
         }
       });
       r.on('end', () => {
-        if (committed) { try { res.end(); } catch (e) {} return; }
-        const t = buf.trim();   // a non-streaming answer is one JSON object with no trailing newline
-        if (t) { let j = null; try { j = JSON.parse(t); } catch (e) {} if (j && j.error) return resolve({ started: false, error: String(j.error) }); if (j) { commit(); res.write(buf); try { res.end(); } catch (e) {} return resolve({ started: true }); } }
-        resolve({ started: false, error: errText || 'The model produced no output.' });
+        detach();
+        if (!committed) {
+          // A non-streaming reply may be a single object with no trailing newline.
+          const frame = parseFrame(buffer);
+          if (!frame || frame.error) return fail(frame?.error || (buffer.trim() ? 'Ollama sent an invalid response.' : 'The model produced no output.'));
+          commit(buffer);
+        }
+        if (!res.writableEnded && !res.destroyed) res.end();
       });
-      r.on('error', e => { if (committed) { try { res.end(); } catch (x) {} resolve({ started: true }); } else resolve({ started: false, error: String(e.message) }); });
     });
-    pr.on('error', e => resolve({ started: false, error: String(e.message) }));
-    res.on('close', () => { try { pr.destroy(); } catch (e) {} });
+    pr.on('error', error => fail(error.message));
+    pr.setTimeout(15 * 60000, () => pr.destroy(new Error('Ollama did not answer in time.')));
+    res.once('close', stop);
     pr.end(payload);
   });
 }
-/* the local engine: the chosen model first, then every other installed model largest-first, so any installed model answers
-   even when the chosen one is too big, missing, or crashes. Only errors when no installed model can run at all. */
-function ollamaChat(payload, res) {
-  return ensureOllama(async up => {
-    if (!up) return json(res, 503, { error: 'Ollama could not be started' });
-    let obj = {}; try { obj = JSON.parse(payload) || {}; } catch (e) {}
-    const requested = obj.model, installed = await ollamaModelsBySize();
-    /* the chosen model first; when it fails to load (too big, missing, crash), jump to the smallest capable model so
-       something answers fast, trying larger ones only after. Models under 1 GB are a last resort. */
-    const others = installed.filter(m => m.name !== requested);
-    const capable = others.filter(m => m.size >= 1e9).sort((a, z) => a.size - z.size);
-    const tiny = others.filter(m => m.size < 1e9).sort((a, z) => a.size - z.size);
-    const order = [requested].concat(capable.map(m => m.name), tiny.map(m => m.name)).filter(Boolean);
-    const endErr = msg => { if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' }); try { res.end(JSON.stringify({ error: msg }) + '\n'); } catch (e) {} };
-    if (!order.length) return endErr('No language model is installed on this PC.');
-    let lastErr = '';
-    for (const model of order) {
-      if (res.writableEnded || res.destroyed) return;
-      const r = await ollamaTry(obj, model, res);
-      if (r.started) return;
-      lastErr = r.error || lastErr;
-    }
-    endErr('No installed model could run (' + (lastErr || 'unknown error') + ').');
-  });
+/* Try the selected model first. Automatic effort can fall back to another installed local model. */
+async function ollamaChat(obj, res) {
+  const up = await new Promise(ensureOllama);
+  if (res.writableEnded || res.destroyed) return;
+  if (!up) return json(res, 503, { error: 'Ollama could not be started' });
+  const requested = obj.model;
+  const fixedEffort = !obj.ignoreEffort && effort.saved(requested) !== undefined;
+  const installed = fixedEffort ? [] : await ollamaModelsBySize();
+  // Try smaller capable models first, leaving models under 1 GB as a last resort.
+  const others = installed.filter(m => m.name !== requested);
+  const capable = others.filter(m => m.size >= 1e9).sort((a, b) => a.size - b.size);
+  const tiny = others.filter(m => m.size < 1e9).sort((a, b) => a.size - b.size);
+  const order = [requested, ...capable.map(m => m.name), ...tiny.map(m => m.name)].filter(Boolean);
+  const endError = error => {
+    if (res.writableEnded || res.destroyed) return;
+    if (!res.headersSent) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ error }) + '\n');
+  };
+  if (!order.length) return endError('No language model is installed on this PC.');
+  let lastError = '';
+  for (const model of order) {
+    if (res.writableEnded || res.destroyed) return;
+    const attempt = await ollamaTry(obj, model, res);
+    if (attempt.started) return;
+    if (fixedEffort) return endError(attempt.error || 'The selected model did not answer.');
+    lastError = attempt.error || lastError;
+  }
+  endError('No installed model could run (' + (lastError || 'unknown error') + ').');
 }
 
 /* ---------------- helpers ---------------- */
@@ -266,6 +343,7 @@ function ollamaJson(method, pth, payload, timeout = 20000) {
     const req = http.request({ ...OLLAMA, path: pth, method, timeout,
       headers: text ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) } : {} }, r => {
       let raw = ''; r.on('data', c => raw += c);
+      r.on('error', error => done({ error: error.message }));
       r.on('end', () => { let data = {}; try { data = raw ? JSON.parse(raw) : {}; } catch (e) { return done({ error: 'Ollama returned an unreadable reply.' }); }
         done(r.statusCode >= 200 && r.statusCode < 300 && !data.error ? { ok: true, data } : { error: data.error || ('Ollama replied ' + r.statusCode + '.') }); });
     });
@@ -273,6 +351,11 @@ function ollamaJson(method, pth, payload, timeout = 20000) {
     req.on('timeout', () => { req.destroy(); done({ error: 'Ollama took too long to answer.' }); });
     req.end(text);
   });
+}
+async function ollamaCatalog(timeout = 2500) {
+  const { ok, data } = await ollamaJson('GET', '/api/tags', null, timeout);
+  const models = Array.isArray(data?.models) ? data.models.filter(m => typeof m?.name === 'string' && m.name) : [];
+  return { available: Boolean(ok), models };
 }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.geojson': 'application/geo+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.pdf': 'application/pdf', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.zip': 'application/zip', '.whl': 'application/zip', '.tar': 'application/x-tar', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary' };      /* .zip/.whl: the Python sandbox's standard library and packages (web/vendor/pyodide) */
 const CHESSBOOKS = path.join(__dirname, 'nomad', 'chessbooks');
@@ -312,8 +395,9 @@ async function modelEffort(name, localOnly = false) {
     }
     if (openset.handles(name) || name === 'free-auto') return effort.fallback;
     if (/^claude-/i.test(name)) return effort.hostedProfile('anthropic', name);
+    if (cloud.cfg().provider === 'openrouter' && (cloud.isFreeProvider(name) || cloud.isNoKeyProvider(name))) return effort.routedProfile('openrouter', name);
     const ref = modelRef(name);
-    if (ref) return effort.hostedProfile(ref.provider, ref.model.replace(/^models\//, ''));
+    if (ref) return effort.routedProfile(ref.provider, ref.model.replace(/^models\//, ''));
     if (cloud.isFreeProvider(name) || cloud.isNoKeyProvider(name)) return effort.fallback;
   }
   return new Promise(resolve => ensureOllama(up => resolve(up ? ollamaEffort(name) : effort.ollamaProfile(null, name))));
@@ -322,6 +406,7 @@ async function modelEffort(name, localOnly = false) {
 async function effortSettings(name, input, localOnly = false) {
   if (!effort.validModel(name)) return { error: 'Choose an AI model.' };
   if (input && input.value !== null && !effort.validValue(input.value)) return { error: 'Choose an effort level.' };
+  if (!input) ollamaEffortCache.delete(name);
   const profile = await modelEffort(name, localOnly);
   if (input) {
     if (input.value !== null && !profile.values.includes(input.value)) return { error: 'This model offers different effort levels now. Open Effort again to refresh.' };
@@ -330,6 +415,13 @@ async function effortSettings(name, input, localOnly = false) {
   const value = effort.saved(name);
   return { ...profile, selected: profile.values.includes(value) ? value : null };
 }
+
+const chatRoutes = require('./lib/chat-routes').create({
+  json, body, cloud, freeRoute, openaiBridge, openset, ollamaChat, ollamaTry, localModelName, effortSettings,
+  modelEffort, modelUses, llama: require('./lib/llama-runner'),
+  listLocalModels: async () => (await ollamaCatalog(1500)).models,
+  isRemoteOllama,
+});
 const globeLib = require('./lib/globe').create(DATA, cams);
 const directionsLib = require('./lib/directions').create({ dataDir: DATA, isOffline: () => offline.isAppOffline() });
 globeLib.setOnPackDone(meta => directionsLib.roadsDownload({ id: 'pack-' + meta.id, name: meta.name, bbox: meta.bbox, packId: meta.id }));   /* a new offline map region also gets its roads */   /* 3D Globe directions: Photon autocomplete, OSRM alternatives, Open-Meteo elevation */
@@ -346,7 +438,7 @@ function cmdNote(text) {
 const cmdNotes = since => { const n = +since || 0; return { seq: CMDNOTE.seq, notes: CMDNOTE.list.filter(x => x.seq > n) }; };
 /* three agent harnesses: Claude Code, jcode, and Moundshroud Code, the default built into this app;
    Settings picks one and every /api/harness route uses it */
-const harnesses = { claude: harnessLib.create({ save: rec => harnessStore.save(rec) }), jcode: jcodeLib.create({ save: rec => harnessStore.save(rec) }), native: nativeLib.create({ save: rec => harnessStore.save(rec), dataDir: DATA }) };
+const harnesses = { claude: harnessLib.create({ save: rec => harnessStore.save(rec) }), jcode: jcodeLib.create({ save: rec => harnessStore.save(rec) }), native: nativeLib.create({ save: rec => harnessStore.save(rec), dataDir: DATA, ollamaEffort }) };
 const HKIND_FILE = path.join(DATA, 'harness-kind.json');
 let harnessKind = (() => { try { const k = JSON.parse(fs.readFileSync(HKIND_FILE, 'utf8')).kind; return harnesses[k] ? k : 'native'; } catch (e) { return 'native'; } })();
 const harness = ['start', 'send', 'answer', 'stop', 'state', 'show', 'clear'].reduce((o, k) => { o[k] = (...a) => { const r = harnesses[harnessKind][k](...a); if (k === 'state' && r && !r.harness) r.harness = 'claude'; return r; }; return o; }, {});
@@ -399,7 +491,10 @@ function startHarness(b, internal) {
   }));
 }
 /* the local models Ollama has (never Claude): for the phone */
-const localModels = () => new Promise(done => ensureOllama(up => { if (!up) return done([]); http.get({ ...OLLAMA, path: '/api/tags' }, r => { let t = ''; r.on('data', c => t += c); r.on('end', () => { try { const raw = (JSON.parse(t).models || []).filter(m => m && m.name && !/embed/i.test(m.name)).map(m => ({ name: m.name, size: m.size || 0 })); done(modelOrder.sortModels(raw, modelOrder.getDefault(DATA)).map(m => m.name)); } catch (e) { done([]); } }); }).on('error', () => done([])); }));
+async function localModels() {
+  if (!await new Promise(ensureOllama)) return [];
+  return modelOrder.sortModels(await ollamaModelsBySize(), modelOrder.getDefault(DATA)).map(m => m.name);
+}
 /* agent routines (lib/routines.js): a second, unattended harness on a schedule; Ollama is woken first so any model can be checked */
 const routines = require('./lib/routines').create({ dataDir: DATA, harnessLib, store: harnessStore,
   userBusy: () => { const s = harness.state(1e12); return !!(s.busy || s.preparing); },
@@ -429,7 +524,7 @@ const remote = require('./lib/remote').create({ dataDir: DATA, webDir: WEB, main
     const ms = await localModels(), model = String(x.b.model || ''), msgs = Array.isArray(x.b.messages) ? x.b.messages.slice(-30) : [];
     if (!ms.includes(model)) return x.send(400, { error: 'Pick a model on the PC.' });
     const clean = msgs.filter(m => m && ['system', 'user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: String(m.content || '').slice(0, 20000) }));
-    return ollamaChat(JSON.stringify({ model, stream: true, think: false, keep_alive: '5m', messages: clean, options: { temperature: x.b.temp == null ? .7 : Math.max(0, Math.min(1.5, +x.b.temp)) } }), x.res);
+    return ollamaChat({ model, stream: true, think: false, keep_alive: '5m', messages: clean, options: { temperature: x.b.temp == null ? .7 : Math.max(0, Math.min(1.5, +x.b.temp)) } }, x.res);
   },
   'POST /api/art/sd': async x => {
     const r = await media.image({ prompt: x.b.prompt, neg: x.b.neg, w: x.b.w, h: x.b.h, steps: x.b.steps });
@@ -956,11 +1051,10 @@ if (url === '/api/models') {
   if (await openset.installed().catch(() => false)) {
     cloudList = cloudList.concat([{ name: openset.MODEL_ID, size: 5935527936, label: '🖥 openset-llm · 27B ternary (WSL)', openset: true }]);
   }
-  return ensureOllama(up => {
-    if (!up) return json(res, 200, { ollama: false, cloud: cs.on, defaultModel: def, models: modelOrder.sortModels(cloudList, def), provider: cs.provider, hardware: hw });
-    http.get({ ...OLLAMA, path: '/api/tags' }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => { try { const j = JSON.parse(b); const all = (j.models || []).map(m => ({ name: m.name, size: m.size || 0 })).concat(cloudList); json(res, 200, { ollama: true, cloud: cs.on, defaultModel: def, models: modelOrder.sortModels(all, def), provider: cs.provider, hardware: hw }); } catch (e) { json(res, 200, { ollama: true, cloud: cs.on, defaultModel: def, models: modelOrder.sortModels(cloudList, def), provider: cs.provider, hardware: hw }); } }); })
-      .on('error', () => json(res, 200, { ollama: false, cloud: cs.on, defaultModel: def, models: modelOrder.sortModels(cloudList, def), provider: cs.provider, hardware: hw }));
-  });
+  const catalog = await new Promise(ensureOllama) ? await ollamaCatalog() : { available: false, models: [] };
+  const ollamaModels = catalog.models.map(m => ({ name: m.name, size: m.size || 0, ...(isRemoteOllama(m) ? { cloud: true } : {}) }));
+  const models = modelOrder.sortModels([...ollamaModels, ...cloudList], def);
+  return json(res, 200, { ollama: catalog.available, cloud: cs.on, defaultModel: def, models, provider: cs.provider, hardware: hw });
 }
 /* ---- the AI engine and the small Qwen family that come with the app (lib/ollama-bundle.js) ---- */
 if (url === '/api/ollama') return json(res, 200, Object.assign(await ollamaBundle.status(), { job: ollamaBundle.state() }));
@@ -1011,133 +1105,9 @@ if (url === '/api/learn/check' && req.method === 'POST') { let b = {}; try { b =
 if (url === '/api/learn/save' && req.method === 'POST') { let b = {}; try { b = JSON.parse(await body(req)); } catch (e) { } return json(res, 200, learnGames.save(b)); }
 if (url === '/api/learn/read' && req.method === 'GET') { const g = learnGames.read(q.get('slug')); return g ? json(res, 200, g) : json(res, 404, { error: 'No such game' }); }
 if (url === '/api/learn/delete' && req.method === 'POST') { let b = {}; try { b = JSON.parse(await body(req)); } catch (e) { } return json(res, 200, { ok: learnGames.remove(b.slug) }); }
-/* AI: a local model, or a cloud provider (Anthropic or Free LLM) when the user has saved a key.
-   Both answer in the same shape, so every feature in the app (chat, the buddy, quizzes, documents, the chess coach) works with either. */
-if (url === '/api/model-effort' && ['GET', 'POST'].includes(req.method)) {
-  const input = req.method === 'POST' ? await jbody(req, 4000) : null;
-  const result = await effortSettings(input?.model ?? q.get('model'), input);
-  return json(res, result.error ? 400 : 200, result);
-}
-if (url === '/api/chat' && req.method === 'POST') {
-  let payload = await body(req);
-  let b = null; try { b = JSON.parse(payload); } catch (e) { b = null; }
-  const surface = q.get('surface');
-  const playgroundChat = surface === 'playground';
-  const chessChat = surface === 'chess';
-  const localChat = playgroundChat || chessChat;
-  const projectChat = surface === 'main' && q.get('project') === 'local';
-  if (surface === 'main' || localChat) {
-    const name = chessChat ? 'Chess' : playgroundChat ? 'Playground chat' : 'Main Chat';
-    if (!b || typeof b.model !== 'string' || !b.model.trim() || /^any:/i.test(b.model) || !Array.isArray(b.messages)) {
-      return json(res, 400, { error: name + ' requires a chat model and messages.' });
-    }
-    if ((localChat || projectChat) && /(?:^free-|^claude-|(?:^|[-:])cloud$|embed)/i.test(b.model)) {
-      return json(res, 400, { error: name + ' requires an installed local chat model.' });
-    }
-    // Keep these surfaces text-only, with optional images in Main Chat.
-    const messages = b.messages
-      .filter(m => m && ['system', 'user', 'assistant'].includes(m.role) && typeof m.content === 'string')
-      .map(({ role, content, images }) => ({
-        role,
-        content,
-        ...(!localChat && role === 'user' && Array.isArray(images) ? { images: images.filter(img => typeof img === 'string') } : {})
-      }));
-    if (!messages.some(m => m.role === 'user')) return json(res, 400, { error: name + ' requires a user message.' });
-    b = { model: b.model, stream: b.stream === true, messages,
-      think: typeof b.think === 'boolean' ? b.think : undefined,
-      ignoreEffort: b.ignoreEffort === true,
-      keep_alive: typeof b.keep_alive === 'string' ? b.keep_alive : undefined,
-      options: b.options ? {
-        temperature: Number.isFinite(b.options.temperature) ? b.options.temperature : undefined,
-        num_predict: Number.isInteger(b.options.num_predict) ? b.options.num_predict : undefined
-      } : undefined
-    };
-    payload = JSON.stringify(b);
-  }
-  if (chessChat) {
-    const answer = await ollamaTry(b, b.model, res);
-    if (!answer.started && !res.destroyed) return json(res, 502, { error: answer.error || 'The selected model did not answer.' });
-    return;
-  }
-  /* LM Studio models (lms:…) and GGUF files run directly (gguf:…) go through lib/openai-bridge.js */
-  const applyEffort = async profile => {
-    const value = b.ignoreEffort ? undefined : effort.saved(b.model);
-    return value === undefined ? b : effort.apply(b, await profile(), value);
-  };
-  if (!localChat && !projectChat && b && openaiBridge.handles(b.model)) return openaiBridge.chat(await applyEffort(() => modelEffort(b.model)), res, { modelUses, llama: require('./lib/llama-runner') });
-  /* openset-llm: the 27B ternary model in WSL, started on first use (lib/openset.js) */
-  if (!localChat && !projectChat && b && openset.handles(b.model)) return openset.chat(await applyEffort(() => effort.fallback), res);
-  const cc = cloud.cfg();
-  /* the free pool: try every free route in turn; if not one of them answers, the model on this PC does */
-  if (b && b.model === 'free-auto') {
-    const routed = await applyEffort(() => effort.fallback);
-    if (b.stream) return freeRoute.stream(routed, res).then(async handled => {
-      if (handled) return;
-      const local = await localModelName().catch(() => '');
-      if (local) { cloud.set({ local }); return ollamaChat(JSON.stringify(Object.assign({}, b, { model: local })), res); }
-      res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ error: 'No free route answered and there is no model on this PC to fall back to.' }) + '\n');
-    });
-    return freeRoute.once(routed, async (err, r) => {
-      if (r) return json(res, 200, r);
-      const local = await localModelName().catch(() => '');
-      if (local) { cloud.set({ local }); return ollamaChat(JSON.stringify(Object.assign({}, b, { model: local })), res); }
-      json(res, 200, { error: (err && err.error) || 'No free route answered.' });
-    });
-  }
-  /* If the model exists locally in Ollama, always use Ollama — even if the name matches a cloud provider's list.
-     This prevents "Unknown provider" when a local model name coincides with a free provider's model ID. */
-  const isLocalModel = b && b.model && await (async () => {
-    try {
-      const r = await new Promise(resolve => {
-        const request = http.get({ ...OLLAMA, path: '/api/tags', timeout: 1500 }, res => {
-          let data = '';
-          res.on('data', chunk => { data += chunk; });
-          res.on('end', () => resolve(data));
-          res.on('error', () => resolve(''));
-        });
-        request.on('timeout', () => request.destroy());
-        request.on('error', () => resolve(''));
-      });
-      const j = JSON.parse(r || '{}');
-      return (j.models || []).some(m => m.name === b.model && (!projectChat || (!m.remote_model && !m.remote_host)));
-    } catch (e) { return false; }
-  })();
-  if (localChat || projectChat) {
-    if (!isLocalModel) return json(res, 404, { error: 'The selected local model is unavailable.' });
-    return ollamaChat(payload, res);
-  }
-  const isAnthropic = !!(b && cloud.isCloud(b.model) && ANTHROPIC_KEY && !isLocalModel);
-  const isFree = !!(b && cloud.isFreeProvider(b.model) && cc.provider !== 'anthropic' && !isLocalModel);
-  const isNoKey = !!(b && cloud.isNoKeyProvider(b.model) && !isLocalModel);
-  const isCloud = isAnthropic || isFree || isNoKey;
-  /* Anthropic uses its own tool format; free LLM providers use OpenAI function calling (same as our schema).
-     So only strip tools for Anthropic; let free LLM providers handle tools natively. */
-  if (isAnthropic && b.tools) {
-    const local = await localModelName();
-    if (local) { b.model = local; cloud.set({ local }); return ollamaChat(JSON.stringify(b), res); }
-    delete b.tools;
-  }
-  if (isAnthropic) {
-    b = await applyEffort(() => effort.hostedProfile('anthropic', b.model));
-    if (b.stream) return cloud.streamTo(b, res);
-    return cloud.once(b, r => json(res, 200, r));
-  }
-  if (isFree) {
-    b = await applyEffort(() => effort.fallback);
-    /* a provider that fails must answer with an error; a rejection used to leave the page waiting for ever */
-    const fail = e => { try { if (!res.headersSent) json(res, 502, { error: 'That free provider did not answer: ' + String((e && e.message) || e) }); else res.end(); } catch (x) { } };
-    if (b.stream) return Promise.resolve(cloud.streamFree(cc.provider, b, res)).catch(fail);
-    return Promise.resolve(cloud.callFree(cc.provider, b, r => json(res, 200, r))).catch(fail);
-  }
-  if (isNoKey) {
-    b = await applyEffort(() => effort.fallback);
-    if (b.stream) return cloud.streamNoKey(cc.provider, b, res);
-    return cloud.callNoKey(cc.provider, b, r => json(res, 200, r));
-  }
-  if (b && b.model && !cloud.isCloud(b.model) && b.model !== cc.local) cloud.set({ local: String(b.model) });
-  return ollamaChat(payload, res);
-}
+    if (url === '/api/model-effort' && req.method === 'GET') return await chatRoutes.settings(req, res, q);
+    if (url === '/api/model-effort' && req.method === 'POST') return await chatRoutes.settings(req, res, q);
+    if (url === '/api/chat' && req.method === 'POST') return await chatRoutes.chat(req, res, q);
     /* ---- Claude (Anthropic) and internet access: settings, a live check, and the two web calls ---- */
     if (url === '/api/cloud') {
       if (req.method === 'GET') return json(res, 200, await cloud.status());
@@ -2129,7 +2099,11 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
       return json(res, 200, { started, total: coreTools.length });
     }
     /* ---- everything downloaded: the list, removing (the page asks first) and getting things (back) ---- */
-    if (url === '/api/appmap') return json(res, 200, await appmap.build(PORT));
+    if (url === '/api/appmap') {
+      const part = q.get('part') || 'full';
+      if (!appmap.parts.includes(part)) return json(res, 400, { error: 'Unknown App Map section.' });
+      return json(res, 200, await appmap.build(PORT, { part, fresh: q.get('refresh') === '1' }));
+    }
     if (url === '/api/inv') return json(res, 200, await inventory.list());
     if (url === '/api/inv/voices') { try { return json(res, 200, { voices: await inventory.voiceCatalog() }); } catch (e) { return json(res, 200, { error: e.message, voices: [] }); } }
     if (url === '/api/inv/remove' && req.method === 'POST') { const b = await jbody(req, 1e4); const r = await inventory.remove(b.id); try { if (/^zim:|^kiwix/.test(String(b.id))) kiwix.stop(); } catch (e) { } return json(res, 200, r); }
@@ -2217,7 +2191,7 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/prep/hf-new') return json(res, 200, prep.newInfo(q.get('refresh') === '1'));
     if (url === '/api/prep/pull' && req.method === 'POST') { const m = (await jbody(req, 1e4)).model; return ensureOllama(up => json(res, 200, up ? prep.startPull(OLLAMA, m) : { error: 'The AI engine could not be started' })); }
     if (url === '/api/prep/fix' && req.method === 'POST') {      // clears leftover model processes that hold graphics memory; the AI engine restarts the next time it is needed
-      if (spawnedOllama && spawnedOllama.pid) { killTree(spawnedOllama.pid); spawnedOllama = null; }
+      stopSpawnedOllama();
       platform.killByName('llama-server'); platform.killByName('ollama');
       return json(res, 200, { ok: true });
     }

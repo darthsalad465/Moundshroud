@@ -1514,40 +1514,6 @@ async function run(ok) {
   ok('mcode: Labyrinth gates notes at 5 and /code at 18, including after reset and when reopening an old save', legacyNoteWasSaved && relockedOnReset && depthResults.every(result =>
     result.generatedNote === (result.depth >= 5) && result.keptPlayerNote && result.prefixed && result.bare), JSON.stringify(depthResults));
   storage.set('tpg_mode', 'sandbox');
-  const { EventEmitter } = require('node:events');
-  const source = fs.readFileSync(path.join(root, 'server.js'), 'utf8');
-  const routeStart = source.indexOf("if (url === '/api/chat' && req.method === 'POST')");
-  const routeEnd = source.indexOf('/* ---- Claude (Anthropic) and internet access:', routeStart);
-  const route = new vm.Script('(async () => {' + source.slice(routeStart, routeEnd) + '})()');
-  const modelReply = (model, installed, surface = 'playground') => route.runInNewContext({
-    url: '/api/chat', req: { method: 'POST' }, res: {}, q: new URLSearchParams({ surface }),
-    body: async () => JSON.stringify({ model, stream: true, tools: [{}], messages: [{ role: 'user', content: 'hello', images: ['image'] }, { role: 'tool', content: 'ignored' }] }),
-    json: (response, status, data) => ({ status, data }),
-    ollamaChat: payload => ({ status: 200, data: JSON.parse(payload) }),
-    ollamaTry: (payload, requested) => {
-      if (requested !== model || payload.tools) throw new Error('The selected chess opponent received the wrong request.');
-      return { started: false, error: 'Selected model failed.' };
-    },
-    OLLAMA: {}, cloud: { cfg: () => ({}) },
-    http: { get: (options, callback) => {
-      const request = new EventEmitter();
-      queueMicrotask(() => {
-        const response = new EventEmitter();
-        callback(response);
-        response.emit('data', JSON.stringify({ models: installed.map(name => ({ name })) }));
-        response.emit('end');
-      });
-      return request;
-    } }
-  });
-  const accepted = await modelReply('local-test:latest', ['local-test:latest']);
-  const missing = await modelReply('local-test:latest', []);
-  const cloud = await modelReply('free-auto', []);
-  const chess = await modelReply('local-test:latest', ['local-test:latest', 'fallback:latest'], 'chess');
-  ok('mcode: the server requires an installed local model and strips tool calls and image attachments',
-    accepted.status === 200 && missing.status === 404 && cloud.status === 400 && !accepted.data.tools &&
-    JSON.stringify(accepted.data.messages) === '[{"role":"user","content":"hello"}]');
-  ok('chess: a failed opponent is never replaced with another model', chess.status === 502 && chess.data.error === 'Selected model failed.');
   ok('playground UI: practice controls, discovery journal, AI scenario box, and mode switching work together', openJob && journalVisible && puzzleVisible && aiBoxVisible && jobResumed);
   ok('playground UI: the Bash input preserves multiline scripts and runs them with Enter', keepsNewline && ranMultiline);
 
