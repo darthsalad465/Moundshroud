@@ -156,6 +156,7 @@
     if (!panel) return;
     closeSwitcher();
     if (floats.has(id)) { focusFloat(id); return; }
+    A.todayWidgets?.release(id);
 
     /* If floating the currently active main panel, switch the background main view to the previous open app (or home) */
     if (A.cur === id) {
@@ -169,6 +170,7 @@
 
     markOpen(id);
     await ensurePanelReady(id);
+    A.todayWidgets?.release(id);
 
     const bar = document.createElement('div');
     bar.className = 'os-fbar';

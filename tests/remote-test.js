@@ -1,7 +1,7 @@
 // Phone access (lib/remote.js): off by default, the PIN, the lockout, the phone key, the header and Host checks, and that
 // only the listed actions answer. Runs on 127.0.0.1 only (deps.loopback), so Windows never asks about the firewall.
 // Also checks the photo-edit command lines (lib/media.js) and the playbooks (lib/harness.js).
-const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
+const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), vm = require('vm');
 
 module.exports = async ok => {
   const R = require(path.join(__dirname, '..', 'lib', 'remote.js'));
@@ -9,7 +9,16 @@ module.exports = async ok => {
   ok('remote: Tailscale addresses are told apart', R.isTs('100.106.57.55') && !R.isTs('100.200.1.1') && !R.isTs('192.168.1.5'));
   ok('remote: home addresses are told apart', R.isPrivate('192.168.1.5') && R.isPrivate('172.16.42.25') && R.isPrivate('10.0.0.2') && !R.isPrivate('8.8.8.8'));
   let hits = 0;
-  const rm = R.create({ dataDir: dir, webDir: path.join(__dirname, '..', 'web'), mainPort: 47231, loopback: true, routes: { 'GET /api/status': async x => { hits++; x.send(200, { ok: true }); } } });
+  const compared = [];
+  const models = ['gemma12b:latest', 'jaahas:latest'];
+  const rm = R.create({ dataDir: dir, webDir: path.join(__dirname, '..', 'web'), mainPort: 47231, loopback: true, routes: {
+    'GET /api/status': async x => { hits++; x.send(200, { ok: true, models, defaultModel: models[0], agent: {}, routines: {} }); },
+    'POST /api/chat': async x => {
+      compared.push(x.b);
+      x.res.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+      x.res.end(JSON.stringify({ message: { content: x.b.model + ' response' } }) + '\n{"done":true}');
+    },
+  } });
   ok('remote: it is off until switched on', rm.status().mode === 'off' && rm.status().listening.length === 0 && !rm.on());
   ok('remote: it cannot be switched on before a PIN is set', !rm.config({ mode: 'lan' }).ok);
   ok('remote: a short PIN is refused', !rm.setPin('123').ok && !rm.setPin('abcdef').ok);
@@ -35,6 +44,33 @@ module.exports = async ok => {
   const cookie = ck.split(';')[0];
   ok('remote: with the key, a listed action works', (await req('/r/api/status', { cookie })).code === 200 && hits === 1);
   ok('remote: an unlisted action still answers 404 with the key', (await req('/r/api/vault', { cookie })).code === 404);
+  const elements = new Map();
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, {
+      style: {}, value: '', hidden: true,
+      replaceChildren(...options) { this.value = options.find(o => o.selected)?.value || options[0]?.value || ''; },
+    });
+    return elements.get(id);
+  }
+  let started;
+  const startingPhone = new Promise(resolve => { started = resolve; });
+  vm.runInNewContext((await req('/phone.js')).text, {
+    document: { getElementById: element, querySelector: element },
+    Option: function (text, value, defaultSelected, selected) { Object.assign(this, { value, selected }); },
+    setInterval() {}, TextDecoder,
+    async fetch(url, options) {
+      const result = await req(url, { cookie, method: options.method, body: options.body && JSON.parse(options.body) });
+      if (options.method !== 'GET') return new Response(result.text, { status: result.code });
+      return { ok: result.code === 200, status: result.code, async json() { started(); return JSON.parse(result.text); } };
+    },
+  });
+  await startingPhone;
+  await new Promise(resolve => setImmediate(resolve));
+  ok('remote: phone client loads models after signing in', !element('app').hidden && element('compare-a').value === models[1] && element('compare-b').value === models[0]);
+  element('compare-input').value = 'Name a planet.';
+  await element('compare-form').onsubmit({ preventDefault() {} });
+  ok('remote: compare sends the same prompt to both local models', compared.length === 2 && compared[0].model === models[1] && compared[1].model === models[0] && compared.every(b => b.messages[0].content === 'Name a planet.'));
+  ok('remote: compare renders both streamed answers', element('compare-answer-a').innerHTML === models[1] + ' response' && element('compare-answer-b').innerHTML === models[0] + ' response' && !element('compare-send').disabled);
   for (let i = 0; i < 5; i++) await req('/r/login', { body: { pin: '111111' } });
   ok('remote: 5 wrong PINs lock that address out, even for the right PIN', (await req('/r/login', { body: { pin: '482913' } })).code === 429);
   ok('remote: changing the PIN signs every phone out', rm.setPin('739104').ok && (await req('/r/api/status', { cookie })).code !== 200);

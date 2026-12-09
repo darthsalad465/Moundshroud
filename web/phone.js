@@ -6,41 +6,117 @@
   const md = t => String(t || '').split(/```/).map((p, i) => i % 2 ? '<pre>' + esc(p.replace(/^[\w-]*\n/, '')) + '</pre>' : esc(p).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br>')).join('');
   const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
   async function api(p, body, raw) {
-    const r = await fetch('/r' + p, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'X-MS': '1' }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+    const prefix = p === '/login' || p === '/logout' ? '/r' : '/r/api';
+    const r = await fetch(prefix + p, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'X-MS': '1' }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
     if (r.status === 401 && p !== '/login') { showLock(); throw new Error('locked'); }
     if (raw) return r;
     const j = await r.json().catch(() => ({})); if (!r.ok && !j.error) j.error = 'Error ' + r.status; return j;
   }
 
   /* ---------- lock ---------- */
-  function showLock() { $('app').hidden = true; $('lock').hidden = false; $('pin').focus(); }
+  function showLock() { $('app').hidden = true; $('lock').hidden = false; }
   async function unlock() {
-    $('lockmsg').textContent = ''; const r = await api('/login', { pin: $('pin').value.trim() });
-    if (!r.ok) { $('lockmsg').textContent = r.error || 'Wrong PIN.'; return; }
-    $('pin').value = ''; start();
+    $('lockmsg').textContent = '';
+    $('unlock').disabled = true;
+    try {
+      const r = await api('/login', { pin: $('pin').value.trim() });
+      if (!r.ok) { $('lockmsg').textContent = r.error || 'Wrong PIN.'; return; }
+      $('pin').value = '';
+      await start();
+    } catch (err) {
+      $('lockmsg').textContent = 'Could not reach Moundshroud on your PC.';
+    } finally { $('unlock').disabled = false; }
   }
-  $('unlock').onclick = unlock; $('pin').onkeydown = e => { if (e.key === 'Enter') unlock(); };
+  $('lock').onsubmit = event => { event.preventDefault(); if (!$('unlock').disabled) unlock(); };
   $('lockbtn').onclick = async () => { try { await api('/logout', {}); } catch (e) { } showLock(); };
 
   /* ---------- tabs ---------- */
   let tab = 'chat';
-  document.querySelector('nav').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; tab = b.dataset.tab; document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b)); ['chat', 'agent', 'routines'].forEach(t => { $('t-' + t).hidden = t !== tab; }); if (tab === 'routines') routines(); if (tab === 'agent') { aseq = 0; $('amsgs').innerHTML = ''; atick(); } };
-  const grow = el => { el.style.height = 'auto'; el.style.height = Math.min(140, el.scrollHeight) + 'px'; };
+  document.querySelector('nav').onclick = e => {
+    const button = e.target.closest('[data-tab]');
+    if (!button) return;
+    tab = button.dataset.tab;
+    document.querySelectorAll('nav [data-tab]').forEach(view => {
+      const selected = view === button;
+      view.classList.toggle('on', selected);
+      view.setAttribute('aria-pressed', String(selected));
+      $('t-' + view.dataset.tab).hidden = !selected;
+    });
+    if (tab === 'routines') routines();
+    if (tab === 'agent') { aseq = 0; $('amsgs').innerHTML = ''; atick(); }
+  };
+  const grow = el => {
+    el.style.height = 'auto';
+    el.style.height = Math.min(104, el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+  };
+
+  // Safari can shrink the visual viewport for the keyboard while leaving the page layout viewport unchanged.
+  if (typeof window !== 'undefined' && window.visualViewport) {
+    const viewport = window.visualViewport;
+    const root = document.documentElement;
+    let fullHeight = viewport.height;
+    function fitViewport() {
+      const editing = document.activeElement?.matches('textarea, input[type="password"]');
+      if (!editing && viewport.scale === 1) fullHeight = viewport.height;
+      const keyboard = editing && viewport.scale === 1 && Math.max(root.clientHeight, fullHeight) - viewport.height > 80;
+      root.classList.toggle('keyboard-open', !!keyboard);
+      if (keyboard) {
+        root.style.setProperty('--keyboard-height', Math.floor(viewport.height) + 'px');
+        root.style.setProperty('--viewport-offset', Math.round(viewport.offsetTop) + 'px');
+      } else {
+        root.style.removeProperty('--keyboard-height');
+        root.style.removeProperty('--viewport-offset');
+      }
+    }
+    viewport.addEventListener('resize', fitViewport);
+    viewport.addEventListener('scroll', fitViewport);
+    document.addEventListener('focusin', fitViewport);
+    document.addEventListener('focusout', () => window.requestAnimationFrame(fitViewport));
+    window.addEventListener('orientationchange', () => { fullHeight = 0; });
+  }
 
   /* ---------- chat (with pictures) ---------- */
   let chat = store.get('ms_chat', []), busy = false;
   const IMG = /^\s*(?:please\s+)?(?:can|could|would)?\s*(?:you\s+)?(?:please\s+)?(?:make|create|draw|generate|paint|render|design|give)\s+(?:me\s+)?(?:an?\s+|another\s+)?(?:(?:highly|very|really)\s+)?(?:(?:detailed|realistic|photorealistic|beautiful|cool|cute|epic|hd|4k)\s+)*(?:image|picture|pic|photo|drawing|painting|illustration|artwork|art|wallpaper|portrait|logo)s?\b[\s,:]*(?:of|showing|with|about)?\s*(.+?)[\s.!?]*$/i;
   const DRAW = /^\s*(?:\/imagine|draw)\s+(?:me\s+)?(.+?)[\s.!?]*$/i;
-  function drawChat() {
-    $('msgs').innerHTML = chat.map(m => '<div class="m ' + (m.role === 'user' ? 'u' : 'a') + '">' + (m.role === 'user' ? esc(m.content) : md(m.content)) + (m.img ? '<img src="' + esc(m.img) + '" alt="">' : '') + '</div>').join('') || '<div class="note">Chat with the AI on your PC. Say “make me an image of…” for a picture.</div>';
-    $('msgs').scrollTop = $('msgs').scrollHeight;
+  function drawChat(forceBottom = false) {
+    const box = $('msgs');
+    const oldTop = box.scrollTop;
+    const atBottom = box.scrollHeight - oldTop - box.clientHeight < 64;
+    box.innerHTML = chat.map(m => '<div class="m ' + (m.role === 'user' ? 'u' : 'a') + '">' + (m.role === 'user' ? esc(m.content) : md(m.content)) + (m.img ? '<img src="' + esc(m.img) + '" alt="">' : '') + '</div>').join('') || '<div class="note">Pick a model and send a message.</div>';
+    box.scrollTop = forceBottom || atBottom ? box.scrollHeight : oldTop;
   }
   const keep = () => store.set('ms_chat', chat.slice(-60).map(m => ({ role: m.role, content: m.content })));
-  async function streamChat(messages, onText, temp) {
-    const r = await api('/chat', { model: $('model').value, messages, temp }, true);
+  async function streamChat(messages, onText, temp, model = $('model').value) {
+    const r = await api('/chat', { model, messages, temp }, true);
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || 'The PC did not answer.'); }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', all = '';
-    for (; ;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; try { const j = JSON.parse(ln); if (j.error) throw new Error(j.error); if (j.message && j.message.content) { all += j.message.content; onText && onText(all); } } catch (e) { if (e.message && !/JSON/.test(e.message)) throw e; } } }
+    let finished = false;
+    function readLine(line) {
+      if (!line.trim()) return;
+      const event = JSON.parse(line);
+      if (event.error) throw new Error(event.error);
+      if (event.done) finished = true;
+      if (event.message?.content) {
+        all += event.message.content;
+        onText?.(all);
+      }
+    }
+    try {
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) break;
+        const lines = (buf + dec.decode(value, { stream: true })).split('\n');
+        buf = lines.pop();
+        lines.forEach(readLine);
+      }
+      readLine(buf + dec.decode());
+    } catch (err) {
+      await rd.cancel().catch(() => {});
+      throw err;
+    } finally { rd.releaseLock(); }
+    if (!finished) throw new Error('The model connection closed before the answer finished.');
+    if (!all.trim()) throw new Error('The model finished without a text answer.');
     return all;
   }
   async function picture(subject, am) {
@@ -60,17 +136,79 @@
   $('cform').onsubmit = async e => {
     e.preventDefault(); if (busy) return; const text = $('cin').value.trim(); if (!text) return;
     $('cin').value = ''; grow($('cin')); busy = true;
-    chat.push({ role: 'user', content: text }); const am = { role: 'assistant', content: '…' }; chat.push(am); drawChat();
+    $('chat-send').disabled = $('newchat').disabled = true;
+    chat.push({ role: 'user', content: text }); const am = { role: 'assistant', content: '…' }; chat.push(am); drawChat(true);
     try {
       const m = IMG.exec(text) || DRAW.exec(text);
       if (m && m[1]) await picture(m[1], am);
       else await streamChat([{ role: 'system', content: 'You are Moundshroud, a helpful assistant running on the user\'s own PC. The user is on their phone: keep answers short and clear.' }].concat(chat.slice(-13, -1).filter(x => !x.img).map(x => ({ role: x.role, content: x.content }))), t => { am.content = t; drawChat(); });
     } catch (err) { if (err.message !== 'locked') am.content = '⚠️ ' + err.message; }
-    busy = false; drawChat(); keep();
+    busy = false; $('chat-send').disabled = $('newchat').disabled = false; drawChat(); keep();
   };
   $('cin').oninput = () => grow($('cin'));
   $('newchat').onclick = () => { chat = []; keep(); drawChat(); };
   $('model').onchange = () => store.set('ms_model', $('model').value);
+
+  /* ---------- compare ---------- */
+  const compareA = $('compare-a'), compareB = $('compare-b'), compareInput = $('compare-input');
+  let comparing = false;
+  function compareReady() {
+    const ready = !!compareA.value && !!compareB.value && compareA.value !== compareB.value;
+    $('compare-send').disabled = comparing || !ready;
+    return ready;
+  }
+  function setupCompare(models, defaultModel) {
+    const saved = store.get('ms_compare_models', []);
+    const first = models.includes(saved[0]) ? saved[0] : (models.find(m => /jaahas/i.test(m)) || defaultModel || models[0]);
+    const second = models.includes(saved[1]) && saved[1] !== first ? saved[1] :
+      (models.find(m => m !== first && /gemma/i.test(m)) || models.find(m => m !== first));
+    for (const [select, selected] of [[compareA, first], [compareB, second]]) {
+      select.replaceChildren(...models.map(model => new Option(model, model, false, model === selected)));
+      select.disabled = models.length < 2 || comparing;
+      if (!selected) select.selectedIndex = -1;
+      select.onchange = () => {
+        store.set('ms_compare_models', [compareA.value, compareB.value]);
+        $('compare-status').textContent = compareReady() ? 'Both models get the same prompt.' : 'Choose two different models.';
+      };
+    }
+    $('compare-status').textContent = compareReady() ? 'Both models get the same prompt.' : 'Install two chat models on your PC to compare answers.';
+  }
+  compareInput.oninput = () => grow(compareInput);
+  $('compare-form').onsubmit = async event => {
+    event.preventDefault();
+    const prompt = compareInput.value.trim();
+    if (!prompt || comparing || !compareReady()) return;
+    const pairs = [['a', compareA.value], ['b', compareB.value]];
+    comparing = compareA.disabled = compareB.disabled = $('compare-send').disabled = true;
+    $('compare-results').hidden = false;
+    $('compare-scroll').scrollTop = 0;
+    for (const [side, model] of pairs) {
+      $('compare-name-' + side).textContent = model;
+      $('compare-answer-' + side).textContent = 'Waiting…';
+    }
+    let failures = 0;
+    try {
+      for (const [side, model] of pairs) {
+        const answer = $('compare-answer-' + side);
+        $('compare-status').textContent = 'Running model ' + side.toUpperCase() + '…';
+        try {
+          await streamChat([{ role: 'user', content: prompt }], text => { answer.innerHTML = md(text); }, 0.7, model);
+        } catch (err) {
+          failures++;
+          if (answer.textContent === 'Waiting…') answer.textContent = err.message;
+          else {
+            const message = document.createElement('p');
+            message.textContent = err.message;
+            answer.append(message);
+          }
+        }
+      }
+      $('compare-status').textContent = failures ? 'Finished with ' + failures + (failures === 1 ? ' error.' : ' errors.') : 'Both answers are ready.';
+    } finally {
+      comparing = compareA.disabled = compareB.disabled = false;
+      compareReady();
+    }
+  };
 
   /* ---------- the agent ---------- */
   let aseq = 0, H = null, view = 'live';
@@ -142,15 +280,23 @@
 
   /* ---------- start ---------- */
   async function start() {
-    let s; try { s = await api('/status'); } catch (e) { return; }
+    let s;
+    try { s = await api('/status'); }
+    catch (e) {
+      showLock();
+      if (e.message !== 'locked') $('lockmsg').textContent = 'Could not reach Moundshroud on your PC.';
+      return;
+    }
     if (!s.ok) return showLock();
     $('lock').hidden = true; $('app').hidden = false;
     const ms = s.models || [], def = s.defaultModel || '', saved = store.get('ms_model', '');
-    const want = (def && ms.includes(def)) ? def : (ms.includes(saved) ? saved : (ms[0] || ''));
+    const fallback = ms.includes(def) ? def : ms[0];
+    const want = ms.includes(saved) ? saved : fallback;
     $('model').innerHTML = ms.map(m => '<option value="' + esc(m) + '"' + (m === want ? ' selected' : '') + '>' + esc(m) + (def && m === def ? ' · default' : '') + '</option>').join('') || '<option value="">No models on the PC</option>';
+    setupCompare(ms, fallback);
     $('hstat').textContent = s.agent.running ? '🤖 ' + (s.agent.busy ? 'agent working' : 'agent ready') : '';
     $('rbadge').hidden = !s.routines.unread; $('rbadge').textContent = s.routines.unread || '';
-    drawChat();
+    drawChat(true);
   }
   setInterval(() => { if (!$('app').hidden && tab === 'agent') atick(); }, 1500);
   start();

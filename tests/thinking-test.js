@@ -12,6 +12,12 @@ module.exports = async ok => {
   ok('show thinking: a thinking model may send reasoning under any supported field', /\[mm.thinking, mm.reasoning, mm.reasoning_content\]/.test(chat));
   ok('show thinking: the choice is remembered', /ls\.get\('showthink', '0'\)/.test(chat) && /ls\.set\('showthink'/.test(chat));
   ok('show thinking: a model that cannot think is told so', /cannot show its thinking/.test(chat));
+  const whip = fs.readFileSync(path.join(root, 'web', 'js', 'openwhip.js'), 'utf8');
+  ok('show thinking: OpenWhip Turbo keeps a request that asks to think', /if \(j\.think !== true\) j\.think = false;/.test(whip) && !/^\s*j\.think = false;/m.test(whip));
+  ok('show thinking: an answer with no thinking while it was asked for says so', /if \(showTh && !am\.thinking && am\.content\) am\.noThink = true;/.test(chat) && /no thinking shared/.test(chat));
+  ok('model name: each answer records the model that actually replied, read from the reply', /if \(typeof j\.model === 'string' && j\.model\) am\.model = j\.model;/.test(chat) && /asked: selectedModel/.test(chat));
+  ok('model name: it shows under the answer, with the swap named when another model answered', /🤖 ' \+ esc\(shortName\(m\.model\)\)/.test(chat) && /\(instead of /.test(chat));
+  ok('model name: it is saved with the chat and read back', (chat.match(/model: m\.model, asked: m\.asked, noThink: m\.noThink/g) || []).length === 2);
   const { createAsk, modelRef } = require('../lib/mcode-providers');
   const frames = [
     { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },

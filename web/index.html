@@ -21,6 +21,8 @@
 <link rel="stylesheet" href="/web/shroud.css">
 <link rel="stylesheet" href="/web/os.css">
 <link rel="stylesheet" href="/web/os-themes.css">
+<link rel="stylesheet" href="/web/projects.css">
+<link rel="stylesheet" href="/web/send-to.css">
 <link rel="stylesheet" href="/web/chat-ui.css">
 <link rel="stylesheet" href="/web/collections.css">
 <link rel="stylesheet" href="/web/storybook.css">
@@ -34,6 +36,7 @@
 <link rel="stylesheet" href="/web/vendor/micro/temml.min.css">
 <link rel="stylesheet" href="/web/vendor/micro/prism-tomorrow.min.css">
 <link rel="stylesheet" href="/web/workspace.css">
+<link rel="stylesheet" href="/web/today-widgets.css">
 <script>/* The new look (web/shroud.css, web/js/shroud.js) is decided here, before anything is drawn, so the window never flashes the old layout.
    The first time it runs it moves the app to the Moundshroud colour theme and remembers the old choice (oa_shroud_prev), so one click brings it back. */
 (function(){try{var d=document.documentElement,s=localStorage;
@@ -170,6 +173,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
           <button type="button" class="ib agtog" id="chtog" title="Show or hide chat list">☰</button>
           <div class="chhtitle"><button type="button" class="collection-title" id="chtitle" title="Rename this chat">New chat</button><span class="small mute" id="chsub">Private · On-device</span></div>
           <button type="button" class="ib chhact" id="chpin" title="Pin or unpin this chat">📌</button>
+          <button type="button" class="ib chhact td-pin-control" id="chtoday" title="Pin this chat to Today" disabled>Pin to Today</button>
           <button type="button" class="ib chhact" id="chren" title="Rename this chat">✎</button>
           <button type="button" class="ib chhact" id="chexp" title="Export chat as Markdown">⬇</button>
           <button type="button" class="ib dang chhact" id="chdel" title="Delete this chat">🗑</button>
@@ -260,6 +264,8 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/styles.js"></script>
 <script defer src="/web/js/custom.js"></script>
 <script defer src="/web/js/core.js"></script>
+<script defer src="/web/js/send-to.js"></script>
+<script defer src="/web/js/projects.js"></script>
 <script defer src="/web/js/looks.js"></script>
 <script defer src="/web/js/state-keep.js"></script>
 <script defer src="/web/js/i18n-data.js"></script>
@@ -326,9 +332,13 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/chat.js"></script>
 <script defer src="/web/js/voicemode.js"></script>
 <script defer src="/web/js/favorites.js"></script>
+<script defer src="/web/lib-bridge.js"></script>
 <script defer src="/web/js/libframe.js"></script>
 <script defer src="/web/js/lib.js"></script>
+<script defer src="/web/js/book-preview.js"></script>
+<script defer src="/web/js/book-stage.js"></script>
 <script defer src="/web/js/classics.js"></script>
+<script defer src="/web/js/book-index.js"></script>
 <script defer src="/web/js/librarian.js"></script>
 <script defer src="/web/js/wikibooks.js"></script>
 <script defer src="/web/js/chessbooks.js"></script>
@@ -346,6 +356,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/files.js"></script>
 <script defer src="/web/js/brain.js"></script>
 <script defer src="/web/js/globe.js"></script>
+<script defer src="/web/js/globe-directions.js"></script>
 <script defer src="/web/js/study.js"></script>
 <script defer src="/web/js/quiz.js"></script>
 <script defer src="/web/js/documents.js"></script>
@@ -396,6 +407,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/code-playground-workspaces.js"></script>
 <script defer src="/web/js/code-stage.js"></script>
 <script defer src="/web/js/collab-project.js"></script>
+<script defer src="/web/js/friends-store.js"></script>
 <script defer src="/web/js/collab-room.js"></script>
 <script defer src="/web/js/collab-room-view.js"></script>
 <script defer src="/web/js/collab-workspace.js"></script>
@@ -516,6 +528,8 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/chess-settings.js"></script>
 <script defer src="/web/js/play-chess-study.js"></script>
 <script defer src="/web/js/play-middlewatch.js"></script>
+<script defer src="/web/js/play-gambitroad.js"></script>
+<script defer src="/web/js/play-learn.js"></script>
 <script defer src="/web/js/chess-analysis.js"></script>
 <script defer src="/web/js/chess-coach.js"></script>
 <script defer src="/web/js/chess-clock.js"></script>
@@ -631,6 +645,7 @@ html.idle #boot,html.idle #boot *{animation-play-state:running!important}
 <script defer src="/web/js/ui-polish.js"></script>
 <script defer src="/web/js/storage.js"></script>
 <script defer src="/web/js/journal.js"></script>
+<script defer src="/web/js/today-widgets.js"></script>
 <script defer src="/web/js/today.js"></script>
 <script defer src="/web/js/markets.js"></script>
 <script defer src="/web/js/kronos.js"></script>

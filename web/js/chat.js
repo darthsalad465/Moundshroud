@@ -1,6 +1,6 @@
 // Chat: streaming answers from the local model, grounded in your files and the offline libraries.
 (() => {
-  let chats = [], cur = null, busy = false, ctl = null, saveT = null;
+  let chats = [], cur = null, busy = false, ctl = null, saveT = null, pinning = false;
   const msgsEl = $('msgs'), inEl = $('in');
   const collections = A.collectionSelect;
   $('chselect').innerHTML = collections.toolbar('<button class="ib" data-selection="pin">Pin</button><button class="ib" data-selection="unpin">Unpin</button><button class="ib dang" data-selection="delete">Delete selected</button>');
@@ -13,8 +13,19 @@
   const persist = () => {
     renderSidebar();
     clearTimeout(saveT);
-    saveT = setTimeout(() => { fetch('/api/chats', { method: 'POST', body: JSON.stringify(chats.filter(c => c.msgs.length).map(c => ({ id: c.id, title: c.title, updated: c.updated, pinned: !!c.pinned, messages: c.msgs.map(m => ({ role: m.role, content: m.content, thinking: m.thinking, local: m.local, img: m.img, made: m.made, runs: m.runs, ms: m.ms, thinkMs: m.thinkMs, sources: (m.sources || []).map(s => ({ title: s.title, page: s.page, kind: s.kind, path: s.path, url: s.url, where: s.where, text: s.kind === 'attach' ? '' : (s.text || '').slice(0, 700) })) })) }))) }).catch(() => {}); }, 600);
+    saveT = setTimeout(() => { saveChats().catch(() => {}); }, 600);
   };
+  let pendingChatSave = Promise.resolve();
+  function saveChats() {
+    clearTimeout(saveT);
+    const body = JSON.stringify(chats.filter(c => c.msgs.length).map(c => ({ id: c.id, title: c.title, updated: c.updated, pinned: !!c.pinned, projectLocal: c.projectLocal === true, messages: c.msgs.map(m => ({ role: m.role, content: m.content, thinking: m.thinking, local: m.local, img: m.img, made: m.made, runs: m.runs, ms: m.ms, thinkMs: m.thinkMs, model: m.model, asked: m.asked, noThink: m.noThink, sources: (m.sources || []).map(s => ({ title: s.title, page: s.page, kind: s.kind, path: s.path, url: s.url, where: s.where, text: s.kind === 'attach' ? '' : (s.text || '').slice(0, 700) })) })) })));
+    const write = pendingChatSave.then(async () => {
+      const response = await fetch('/api/chats', { method: 'POST', body });
+      if (!response.ok) throw new Error('Could not save this conversation.');
+    });
+    pendingChatSave = write.catch(() => {});
+    return write;
+  }
   const model = () => $('model').value;
 
   /* ---------- rendering ---------- */
@@ -24,8 +35,8 @@
   }
   function toolsHtml(role) {
     return '<div class="tools">' + (role === 'assistant'
-      ? '<span data-t="copy">Copy</span><span data-t="listen">Listen</span><span data-t="redo">Redo</span><span data-t="note">Save to note</span><span data-t="cards">Make flashcards</span>'
-      : '<span data-t="copy">Copy</span><span data-t="edit">Edit</span>') + '</div>';
+      ? '<span data-t="copy">Copy</span><span data-t="listen">Listen</span><span data-t="redo">Redo</span><span data-t="cards">Make flashcards</span>'
+      : '<span data-t="copy">Copy</span><span data-t="edit">Edit</span>') + '<button type="button" class="ib" data-t="send">Send to…</button></div>';
   }
   function thinkingHtml(text, open) {
     return '<details class="think"' + (open ? ' open' : '') + '><summary>Thinking</summary><div>' + esc(text) + '</div></details>';
@@ -34,16 +45,35 @@
     const d = document.createElement('div'); d.className = 'm ' + (m.role === 'user' ? 'u' : 'a'); d.dataset.i = i;
     fill(d, m); return d;
   }
+  function messageSignature(message) {
+    const text = (message?.role || '') + '\n' + (message?.content || '');
+    let hash = 2166136261;
+    for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+    return (hash >>> 0).toString(36);
+  }
   function fill(d, m) {
     if (m.role === 'user') { d.innerHTML = '<div class="bd">' + esc(m.content) + '</div>' + toolsHtml('user'); return; }
     d.innerHTML = (m.thinking ? thinkingHtml(m.thinking, $('showthink').checked) : '') + '<div class="bd">' + (m.content ? md(m.content) : waitHtml('Thinking…')) + '</div>' + timeHtml(m) + runsHtml(m) + imgHtml(m) + madeHtml(m) + srcChips(m.sources) +
       (m.err ? '<div class="errbar"><button class="ib" data-t="redo">↻ Try again</button><span class="small mute">Nothing was lost. Your question is still above.</span></div>' : '') + (m.local ? '' : toolsHtml('assistant'));
     /* ▶ Run on every Python and JavaScript block: it runs in the sealed-off sandbox and the output shows under it */
-    if (runOn() && A.interp) d.querySelectorAll('.bd pre[data-lang]').forEach(p => { if (A.interp.LANG(p.dataset.lang)) p.insertAdjacentHTML('afterbegin', '<button class="cp runbtn" title="Run this code in the sealed-off sandbox on this PC">▶ Run</button>'); });
+    d.querySelectorAll('.bd pre:has(code)').forEach(pre => {
+      pre.insertAdjacentHTML('beforeend', '<button type="button" class="ib chat-code-send" data-t="send-code">Send code to…</button>');
+      if (runOn() && A.interp && A.interp.LANG(pre.dataset.lang || '')) pre.insertAdjacentHTML('afterbegin', '<button class="cp runbtn" title="Run this code in the sealed-off sandbox on this PC">▶ Run</button>');
+    });
   }
   /* how long a reply took, and how long it thought before the first word: kept with the chat, so it survives a reload */
   const fmtMs = ms => A.act ? A.act.fmt(ms) : Math.round((+ms || 0) / 1000) + ' s';
-  function timeHtml(m) { if (!m || !m.ms) return ''; return '<div class="mtime" title="From pressing Send to the last word">⏱ ' + fmtMs(m.ms) + ' in all' + (m.thinkMs ? ' · thinking ' + fmtMs(m.thinkMs) : '') + '</div>'; }
+  /* under each answer: the model that wrote it (the server can hand a reply to another model when the chosen one
+     cannot run, so this is read from the reply itself), how long it took, and a note when Show thinking got none */
+  const shortName = n => String(n || '').replace(/:latest$/, '');
+  function timeHtml(m) {
+    if (!m || (!m.ms && !m.model)) return '';
+    const swapped = m.model && m.asked && shortName(m.asked) !== shortName(m.model);
+    const who = m.model ? '<span class="mwho" title="' + (swapped ? 'You picked ' + esc(shortName(m.asked)) + '. It could not run, so this model answered instead.' : 'The model that wrote this answer') + '">🤖 ' + esc(shortName(m.model)) + (swapped ? ' (instead of ' + esc(shortName(m.asked)) + ')' : '') + '</span>' : '';
+    const time = m.ms ? '<span title="From pressing Send to the last word">⏱ ' + fmtMs(m.ms) + ' in all' + (m.thinkMs ? ' · thinking ' + fmtMs(m.thinkMs) : '') + '</span>' : '';
+    const none = m.noThink ? '<span title="Show thinking was on, but this model sent no thinking for this answer. Models built to reason (qwen3, deepseek-r1, gpt-oss and similar) share it most often; others may skip it.">💭 no thinking shared</span>' : '';
+    return '<div class="mtime">' + [who, time, none].filter(Boolean).join(' · ') + '</div>';
+  }
   function lastTime(m) { const el = $('lasttime'); if (!el || !m || !m.ms) return; el.textContent = 'last reply ' + fmtMs(m.ms) + (m.thinkMs ? ' (thinking ' + fmtMs(m.thinkMs) + ')' : ''); el.title = 'How long the previous reply took, from pressing Send to the last word'; }
   /* what the code interpreter ran, what it printed, and its charts */
   function runsHtml(m) {
@@ -86,8 +116,9 @@
     const tt = $('chtitle'), sub = $('chsub'), has = !!(cur && cur.msgs.length);
     if (tt) { tt.textContent = (cur && cur.title) || 'New chat'; tt.disabled = !has; }
     if (sub) sub.textContent = has ? (cur.msgs.length + (cur.msgs.length === 1 ? ' message' : ' messages') + (cur.pinned ? ' · 📌 Pinned' : '')) : 'Private · On-device';
-    ['chpin', 'chren', 'chexp', 'chdel'].forEach(id => { const el = $(id); if (el) el.style.display = has ? '' : 'none'; });
+    ['chpin', 'chtoday', 'chren', 'chexp', 'chdel'].forEach(id => { const el = $(id); if (el) el.style.display = has ? '' : 'none'; });
     const pinBtn = $('chpin'); if (pinBtn && cur) pinBtn.classList.toggle('on', !!cur.pinned);
+    A.todayWidgets?.pinButton($('chtoday'), 'chat', has ? cur.id : '');
   }
   function renderSidebar() {
     const listEl = $('chlist'); if (!listEl) return;
@@ -141,6 +172,7 @@
     if (busy && ids.includes(cur.id)) { A.toast('Stop the current reply before deleting that chat.'); return; }
     const keys = new Set(ids);
     chats = chats.filter(c => !keys.has(c.id));
+    A.todayWidgets?.forget('chat', ids);
     if (keys.has(cur.id)) { cur = newChat(); chats.unshift(cur); renderAll(); }
     persist();
     return ids;
@@ -152,6 +184,7 @@
     const clean = next.trim().slice(0, 80);
     if (!clean) return;
     c.title = clean;
+    A.todayWidgets?.updateTarget('chat', c.id, { title: clean });
     if (cur && cur.id === c.id) updateHeader();
     persist();
   }
@@ -245,8 +278,9 @@ function readBudget(m) {
   /* ---------- sending ---------- */
   let liveReply = null;      // the reply being written, for OpenWhip's cursor whip (A.chat.whip)
   function setBusy(b) { busy = b; $('go').textContent = b ? '■ Stop' : 'Send'; $('go').title = b ? 'Stop this reply (Esc)' : 'Send your message (Enter)'; $('go').classList.toggle('stop', b); }
-  async function stream(body, signal, onTok) {
-    const r = await fetch('/api/chat?surface=main', { method: 'POST', body: JSON.stringify(body), signal });
+  async function stream(body, signal, onTok, projectLocal) {
+    const endpoint = '/api/chat?surface=main' + (projectLocal ? '&project=local' : '');
+    const r = await fetch(endpoint, { method: 'POST', body: JSON.stringify(body), signal });
     if (!r.ok) { let e = ''; try { e = (await r.json()).error || ''; } catch (x) {} throw new Error(e || ('HTTP ' + r.status)); }
     const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
     const consume = raw => {
@@ -266,17 +300,24 @@ function readBudget(m) {
   async function send(textOverride, opts = {}) {
     if (busy) { if (ctl) ctl.abort(); return; }
     const text = (textOverride != null ? textOverride : inEl.value).trim(); if (!text) return;
+    const chat = cur;
+    const selectedModel = model();
+    const project = A.projects?.contextProject(chat.id);
+    const projectLocal = !!(project || chat.projectLocal);
+    if (projectLocal && $('model').selectedOptions[0]?.dataset.ollama !== 'true') {
+      A.toast('Choose an installed Ollama model for this project chat.');
+      return;
+    }
     A.showTab('chat'); A.speech.stop();
     if (textOverride == null) { inEl.value = ''; autosize(); }
     if (!cur.msgs.length) { msgsEl.innerHTML = ''; cur.title = text.slice(0, 48); updateHeader(); }
-    const selectedModel = model();
     const access = { files: $('usefiles').checked, libraries: $('usewiki').checked, web: $('useweb').checked };
     const allowRun = !opts.voice && !!A.interp && runOn();
     const shouldRun = () => allowRun && runOn() && !ASKCODE.test(text);
     ctl = new AbortController();
     const { signal } = ctl;
     const um = { role: 'user', content: text }; cur.msgs.push(um); msgsEl.appendChild(render(um, cur.msgs.length - 1));
-    const am = { role: 'assistant', content: '', thinking: '', sources: [] }; cur.msgs.push(am);
+    const am = { role: 'assistant', content: '', thinking: '', sources: [], asked: selectedModel }; cur.msgs.push(am);
     const el = render(am, cur.msgs.length - 1); el.classList.add('pending'); msgsEl.appendChild(el); msgsEl.scrollTop = msgsEl.scrollHeight;      // .pending hides Copy, Redo and the rest until the reply is finished
     /* the clock starts now: the ⏱ button in the top bar shows it, and the reply keeps its own time */
     const t0 = Date.now(), op = A.act ? A.act.begin('Answering in Chat', { tab: 'chat', kind: 'chat', phase: 'thinking' }) : null;
@@ -303,7 +344,7 @@ function readBudget(m) {
           setStatus('writing code...', 'busy'); wait(round ? 'Fixing the code…' : 'Writing code to work it out…');
           let reply = '';
           await stream({ model: selectedModel, stream: true, think: false, keep_alive: '3m', options: { temperature: 0, num_predict: 700 }, messages: msgs }, signal,
-            j => { if (typeof j.message?.content === 'string') reply += j.message.content; });
+            j => { if (typeof j.message?.content === 'string') reply += j.message.content; }, projectLocal);
           const blk = A.interp.firstBlock(reply) || (/\bprint\s*\(/.test(reply) ? { lang: 'python', code: reply.replace(/```\w*/g, '') } : null); if (!blk || !shouldRun()) break;
           setStatus('running code...', 'busy'); wait('Running the code in the sandbox…');
           const r = await A.interp.run(blk.lang, blk.code, { files, collectFigures: false, isolated: true, signal });
@@ -316,6 +357,13 @@ function readBudget(m) {
         wait('Writing the answer…');
       }
       const sources = computed ? [] : opts.sources || await gather(text, selectedModel, access);
+      if (project && !opts.sources) {
+        const linked = await A.projects.chatSources(project, text);
+        if (linked.length) {
+          sources.unshift(...linked);
+          chat.projectLocal = true;
+        }
+      }
       signal.throwIfAborted();
       am.sources = sources;
       if (sources.length) { const ch = el.querySelector('.chips'); if (!ch) el.insertAdjacentHTML('beforeend', srcChips(sources)); }
@@ -326,7 +374,8 @@ function readBudget(m) {
       setStatus('thinking...', 'busy'); wait('Thinking…');
       const onTok = j => {
         const mm = j.message || {};
-        const thought = [mm.thinking, mm.reasoning, mm.reasoning_content].find(value => typeof value === 'string' && value) || '';
+        if (typeof j.model === 'string' && j.model) am.model = j.model;      // the model that actually answered
+        const thought =[mm.thinking, mm.reasoning, mm.reasoning_content].find(value => typeof value === 'string' && value) || '';
         if (thought) am.thinking += thought;
         if (typeof mm.content === 'string') am.content += mm.content;
         if (!tFirst && (mm.content || thought)) tFirst = Date.now();      // how long it thought before the first word
@@ -353,7 +402,7 @@ function readBudget(m) {
                 join = false;
               }
               onTok(j);
-            });
+            }, projectLocal);
             return;
           }
           catch (e) { if (!(e.name === 'AbortError' && sc.whipped && !signal.aborted)) throw e; }
@@ -393,6 +442,7 @@ function readBudget(m) {
       } finally {
         clearTimeout(paintT); paint(); liveReply = null;
       }
+      if (showTh && !am.thinking && am.content) am.noThink = true;      // Show thinking was on and the model sent none: say so under the answer
       /* Run only sandbox code the user enabled for this reply. */
       if (shouldRun() && !computed) {
         for (let round = 0; round < 2 && shouldRun(); round++) {
@@ -430,10 +480,11 @@ function readBudget(m) {
     if (cur._kept) { am.content = (am.content || '').trim() + '\n\n_🔒 ' + cur._kept + '_'; delete cur._kept; }
     setBusy(false); ctl = null; clearInterval(liveT);
     am.ms = Date.now() - t0; if (tFirst) am.thinkMs = tFirst - t0;
+    if (!am.model) am.model = selectedModel;
     if (op) op.end(ok, stopped ? 'stopped' : fmtMs(am.ms));
     if (am.ms) lastTime(am);
     if (ok) setStatus('ready'); else if (stopped) setStatus('stopped'); else setStatus('that did not work - press Try again', 'err');
-    el.classList.remove('pending'); fill(el, am); cur.updated = Date.now(); persist(); msgsEl.scrollTop = msgsEl.scrollHeight;
+    el.classList.remove('pending'); fill(el, am); cur.updated = Date.now(); updateHeader(); persist(); msgsEl.scrollTop = msgsEl.scrollHeight;
   }
 
   /* ---------- message actions ---------- */
@@ -458,7 +509,16 @@ function readBudget(m) {
       case 'listen': A.speech.speak(m.content, t); break;
       case 'redo': { if (busy) return; const prev = cur.msgs[i - 1]; if (!prev) return; cur.msgs.splice(i - 1, 2); renderAll(); send(prev.content, { noLocal: true }); break; }
       case 'edit': { if (busy) return; inEl.value = m.content; cur.msgs.splice(i); renderAll(); inEl.focus(); autosize(); break; }
-      case 'note': A.notes.create(((cur.msgs[i - 1] || {}).content || 'From chat').slice(0, 50), m.content); break;
+      case 'send': {
+        A.sendTo.open({ text: m.content, source: A.chat.sourceFor(i) });
+        break;
+      }
+      case 'send-code': {
+        const block = t.closest('pre');
+        A.sendTo.open({ text: block.querySelector('code').textContent, title: 'Code from ' + cur.title,
+          lang: block.dataset.lang, format: 'code', source: A.chat.sourceFor(i) });
+        break;
+      }
       case 'cards': A.study.fromText(m.content); break;
       case 'imgopen': if (m.img) window.open(m.img.url, '_blank'); break;
       case 'imgsave': if (m.img) { const a = document.createElement('a'); a.href = m.img.url; a.download = String(m.img.subject || 'picture').replace(/[^\w ]+/g, '').trim().slice(0, 40).replace(/\s+/g, '-') + '.png'; a.click(); } break;
@@ -475,9 +535,42 @@ function readBudget(m) {
     busy: () => busy,
     stop() { if (busy && ctl) ctl.abort(); },      // Esc on the Chat page (main.js A.escape) and the Stop button both end the reply here
     newChat() { if (busy && ctl) ctl.abort(); cur = newChat(); chats.unshift(cur); renderAll(); A.showTab('chat'); inEl.focus(); },
-    load(id) { const c = chats.find(x => x.id === id); if (!c) return; cur = c; renderAll(); A.showTab('chat'); const cx = $('chatx'); if (cx) cx.classList.remove('sideopen'); },
+    load(id, { navigate = true } = {}) {
+      const c = chats.find(x => x.id === id);
+      if (!c || (busy && cur !== c)) return false;
+      cur = c;
+      renderAll();
+      if (navigate) A.showTab('chat');
+      $('chatx')?.classList.remove('sideopen');
+      A.projects?.remember('chat', c.id, c.title);
+      return true;
+    },
     history() { return chats.filter(c => c.msgs.length); },
-    remove(id) { chats = chats.filter(c => c.id !== id); if (cur.id === id) { cur = newChat(); chats.unshift(cur); renderAll(); } else { renderSidebar(); } persist(); },
+    async projectHistory() { await loadChatHistory(); return this.history(); },
+    sourceFor(message) {
+      const item = cur?.msgs[message];
+      return item ? { kind: 'chat', id: cur.id, title: cur.title, message, signature: messageSignature(item) } : null;
+    },
+    async openMatch(id, message, signature) {
+      await loadChatHistory();
+      if (!this.load(id)) {
+        A.toast(busy ? 'Finish or stop the current reply before switching chats.' : 'That chat is no longer available.');
+        return;
+      }
+      if (!Number.isInteger(message) || message < 0) return;
+      if (signature && messageSignature(cur.msgs[message]) !== signature) {
+        message = cur.msgs.findIndex(entry => messageSignature(entry) === signature);
+        if (message < 0) { A.toast('The original message was changed or removed.'); return; }
+      }
+      requestAnimationFrame(() => {
+        const row = msgsEl.querySelector('.m[data-i="' + message + '"]');
+        if (A.cur !== 'chat' || cur.id !== id || !row) return;
+        row.scrollIntoView({ block: 'center' });
+        row.classList.add('search-message');
+        setTimeout(() => row.classList.remove('search-message'), 2800);
+      });
+    },
+    remove(id) { chats = chats.filter(c => c.id !== id); A.todayWidgets?.forget('chat', [id]); if (cur.id === id) { cur = newChat(); chats.unshift(cur); renderAll(); } else { renderSidebar(); } persist(); },
     togglePin: togglePinChat,
     rename: renameChat,
     exportMd: exportChatMd,
@@ -487,6 +580,7 @@ function readBudget(m) {
     attachments: () => cur.att || [],
     attach: f => attachFile(f),
     setInput(t) { inEl.value = t; autosize(); inEl.focus(); },
+    addToDraft(text) { this.setInput([inEl.value, text].filter(Boolean).join('\n\n')); },
     showSel(text, label, mode) {
       A.showTab('chat'); const s = $('sel'); const short = text.length > 400 ? text.slice(0, 400) + '...' : text;
       const calc = A.calc.try(text);
@@ -635,7 +729,7 @@ function readBudget(m) {
         if (hw.ramGB && gb <= hw.ramGB * .7) return ' · 🐢 in RAM';
         return ' · ⚠ too big';
       };
-      const opt = m => '<option value="' + esc(m.name) + '">' + esc(A.modelOrder ? A.modelOrder.label(m, { defaultModel: def }) : (m.cloud ? (m.label || m.name) : m.name.replace(/:latest$/, '') + (m.size ? ' · ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''))) + fit(m) + '</option>';
+      const opt = m => '<option value="' + esc(m.name) + '" data-ollama="' + (!m.cloud && !m.openset && !/(?:^|[-:])cloud$/i.test(m.name)) + '">' + esc(A.modelOrder ? A.modelOrder.label(m, { defaultModel: def }) : (m.cloud ? (m.label || m.name) : m.name.replace(/:latest$/, '') + (m.size ? ' · ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''))) + fit(m) + '</option>';
       const isCopy = m => !m.cloud && /-agent(-\d+k)?(:|$)/i.test(m.name), main = list.filter(m => !isCopy(m)), copies = list.filter(isCopy);
       $('model').innerHTML = copies.length ? '<optgroup label="Models">' + main.map(opt).join('') + '</optgroup><optgroup label="Agent tab copies (same models, larger memory)">' + copies.map(opt).join('') + '</optgroup>' : main.map(opt).join('');
       $('model').title = 'The AI model that answers in Chat. Models are ordered largest first unless you choose a default in Settings.' + (hw.vramGB ? ' ⚡ fast = fits in the graphics memory (' + hw.vramGB + ' GB), 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.' : ' 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.');
@@ -686,6 +780,22 @@ function readBudget(m) {
     };
   }
   if ($('chpin')) $('chpin').onclick = () => cur && cur.msgs.length && togglePinChat(cur.id);
+  if ($('chtoday')) $('chtoday').onclick = async () => {
+    const chat = cur;
+    if (pinning || !chat?.msgs.length) return;
+    const pin = { kind: 'chat', key: chat.id, title: chat.title };
+    if (A.todayWidgets.hasPin('chat', chat.id)) { A.todayWidgets.togglePin(pin); return; }
+    pinning = true;
+    $('chtoday').disabled = true;
+    try {
+      await saveChats();
+      if (chats.includes(chat) && chat.msgs.length && !A.todayWidgets.hasPin('chat', chat.id)) {
+        A.todayWidgets.togglePin({ ...pin, title: chat.title });
+      }
+    } catch (error) { A.toast(error.message || 'Could not pin this conversation.'); }
+    finally { pinning = false; A.todayWidgets.pinButton($('chtoday'), 'chat', cur?.msgs.length ? cur.id : ''); }
+  };
+  A.on('today:pins', () => A.todayWidgets.pinButton($('chtoday'), 'chat', cur?.msgs.length ? cur.id : ''));
   if ($('chren')) $('chren').onclick = () => cur && cur.msgs.length && renameChat(cur.id);
   if ($('chtitle')) $('chtitle').onclick = () => cur && cur.msgs.length && renameChat(cur.id);
   if ($('chexp')) $('chexp').onclick = () => cur && cur.msgs.length && exportChatMd(cur.id);
@@ -694,10 +804,11 @@ function readBudget(m) {
     const n = chats.filter(c => c.msgs.length).length;
     if (!n) return;
     if (!(await A.confirm('Delete all ' + n + ' saved chats? This cannot be undone.', { title: 'Clear all chats', okLabel: 'Delete all', danger: true }))) return;
+    A.todayWidgets?.forget('chat', chats.map(chat => chat.id));
     chats = [];
     cur = newChat();
     chats.unshift(cur);
-    await A.api('/api/chats', []).catch(() => {});
+    await saveChats().catch(() => {});
     renderAll();
     A.toast('All chats deleted');
   };
@@ -726,13 +837,19 @@ function readBudget(m) {
   A.chat.warm = warm;
 
   A.registerTab('chat', 'Chat', () => inEl.focus());
-  A.ready.push(async () => {
+  let historyRequest;
+  function loadChatHistory() {
+    if (!historyRequest) historyRequest = readChatHistory();
+    return historyRequest;
+  }
+  async function readChatHistory() {
     try { chats = await A.api('/api/chats'); if (!Array.isArray(chats)) chats = []; } catch (e) { chats = []; }
-    chats = chats.map(c => ({ id: c.id, title: c.title || 'Chat', updated: c.updated || 0, pinned: !!c.pinned, msgs: (c.messages || c.msgs || []).map(m => ({ role: m.role, content: m.content || m.display || '', thinking: m.thinking || '', local: m.local, img: m.img, made: m.made, runs: m.runs, ms: m.ms, thinkMs: m.thinkMs, sources: m.sources || [] })) }));
+    chats = chats.map(c => ({ id: c.id, title: c.title || 'Chat', updated: c.updated || 0, pinned: !!c.pinned, projectLocal: c.projectLocal === true, msgs: (c.messages || c.msgs || []).map(m => ({ role: m.role, content: m.content || m.display || '', thinking: m.thinking || '', local: m.local, img: m.img, made: m.made, runs: m.runs, ms: m.ms, thinkMs: m.thinkMs, model: m.model, asked: m.asked, noThink: m.noThink, sources: m.sources || [] })) }));
     cur = newChat(); chats.unshift(cur); renderAll(); loadModels();
     /* the last reply's time is still on screen after a reload */
     const prev = chats.map(c => (c.msgs || []).filter(m => m.role === 'assistant' && m.ms).pop()).filter(Boolean).pop(); if (prev) lastTime(prev);
-  });
+  }
+  A.ready.push(loadChatHistory);
 })();
 
 

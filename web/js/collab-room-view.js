@@ -41,8 +41,9 @@ const CollabRoomView = (() => {
 
     function roster(room, me, filter, followingId = '') {
       const active = room.people.filter(person => person.online);
-      const next = JSON.stringify([active.map(({ id, name, model, focus, cursorLine, cursorCol, typing, thinking }) =>
-        [id, name, model, focus, cursorLine || 0, cursorCol || 0, typing > Date.now(), thinking]), me, filter, followingId]);
+      const knownFps = new Set((window.MoundFriends ? window.MoundFriends.getFriends() : []).map(f => f.fp));
+      const next = JSON.stringify([active.map(({ id, name, model, focus, cursorLine, cursorCol, fp, typing, thinking }) =>
+        [id, name, model, focus, cursorLine || 0, cursorCol || 0, fp || '', knownFps.has(fp || ''), typing > Date.now(), thinking]), me, filter, followingId]);
       if (rosterKey === next) return;
       rosterKey = next;
       const search = filter.toLocaleLowerCase();
@@ -54,6 +55,7 @@ const CollabRoomView = (() => {
         const info = node('div', null, 'cw-person-info');
         const name = node('strong', personLabel(person, active));
         if (person.id === me) name.append(node('span', ' You', 'cw-self-label'));
+        if (person.fp && knownFps.has(person.fp)) name.append(node('span', ' ✓ Friend', 'lg-friend-badge'));
         const focusLabel = person.focus ? (person.cursorLine ? person.focus + ':' + person.cursorLine : person.focus) : '';
         const detail = [person.id === 'host' ? 'Host' : '', person.thinking ? 'Model thinking' :
           person.typing > Date.now() ? 'Typing…' : focusLabel].filter(Boolean).join(' · ');
@@ -67,6 +69,11 @@ const CollabRoomView = (() => {
           const fb = button(isFollowing ? '👁 Following' : '👁 Follow', 'follow-peer', person.id, 'peer');
           if (isFollowing) fb.classList.add('on');
           row.append(fb);
+          if (person.fp && !knownFps.has(person.fp)) {
+            const af = button('＋ Friend', 'add-peer-friend', person.id, 'peer');
+            af.title = 'Add ' + person.name + ' as a verified friend across Workspace & MoundLounge';
+            row.append(af);
+          }
         }
         list.append(row);
       }

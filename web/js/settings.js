@@ -1104,7 +1104,7 @@
     try { speechSynthesis.onvoiceschanged = () => { if (root && !body.dataset.vrefreshed) { body.dataset.vrefreshed = 1; const sel = $$('#sv'); if (sel && sel.options.length < 3) { close(); open(sectionId); } } }; } catch (e) { }
   });
 }
-  A.settings = { open, close };
+  A.settings = { open, close, sections: () => SECS.map(([id, icon, title]) => ({ id, icon, title })) };
   const hook = () => {
     const c = document.getElementById('cog');
     if (c) c.onclick = () => open();

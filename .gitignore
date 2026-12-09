@@ -123,3 +123,4 @@ tools/deep-eye/.pip-install.log
 
 # The toolbox (Prepare > Stock up): programs the user downloads, not part of the app
 /nomad/toolbox/
+/dist/

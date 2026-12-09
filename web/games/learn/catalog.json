@@ -1,0 +1,167 @@
+{
+ "source": "https://github.com/HKUDS/Game-Anything",
+ "license": "MIT",
+ "commit": "b426224c327e9452aed548ae1702b8efd164b75f",
+ "games": [
+  {
+   "id": "bridge",
+   "title": "Truss Me!",
+   "blurb": "Build a truss bridge from a handful of parts, then send the truck and watch every member show its pull or push.",
+   "topic": "Static equilibrium of plane trusses: method of joints, cable tension-only members, Euler buckling and member capacity",
+   "genre": "bridge-building physics puzzle",
+   "minutes": 8,
+   "cover": "bridge.webp",
+   "query": ""
+  },
+  {
+   "id": "circuits",
+   "title": "Light the Town",
+   "blurb": "Wire a night-time town so every shop lights up without blowing a fuse.",
+   "topic": "electric circuits: voltage–current relationships and current and voltage conservation, series and parallel, fuse sizing",
+   "genre": "wiring puzzle / town management",
+   "minutes": 8,
+   "cover": "circuits.webp",
+   "query": ""
+  },
+  {
+   "id": "ecology",
+   "title": "Ten Winters",
+   "blurb": "Keep a valley's wolves, deer and meadow alive for ten years.",
+   "topic": "Population ecology: Lotka–Volterra predator–prey dynamics, the trophic 10% rule and carrying capacity",
+   "genre": "turn-based ecosystem management",
+   "minutes": 10,
+   "cover": "ecology.webp",
+   "query": ""
+  },
+  {
+   "id": "genetics",
+   "title": "What Will Bloom",
+   "blurb": "Breed greenhouse snapdragons across generations to deliver each customer's exact flower before the deadline.",
+   "topic": "Mendelian inheritance: segregation, independent assortment, incomplete dominance, test crosses and two-gene linkage with recombination",
+   "genre": "breeding sim (greenhouse order management)",
+   "minutes": 8,
+   "cover": "genetics.webp",
+   "query": ""
+  },
+  {
+   "id": "glider",
+   "title": "Glide Home",
+   "blurb": "Read where the air rises, climb in it without stalling, and pick the speed to fly between thermals (slow in lift, fast in sink) so a glider gets home before sunset.",
+   "topic": "Gliding: thermal soaring and speed to fly",
+   "genre": "cross-country soaring race",
+   "minutes": 8,
+   "cover": "glider.webp",
+   "query": ""
+  },
+  {
+   "id": "hanzi",
+   "title": "Piece by Piece",
+   "blurb": "Run a calligraphy stall on an old market street: snap a meaning part onto a sound part, brush the character, stamp it, before the queue walks off.",
+   "topic": "Chinese character structure: meaning components (形旁), sound components (声旁), and the 六书 categories 象形, 会意 and 形声, judged against the 2013 standard character list",
+   "genre": "order-rush shop sim",
+   "minutes": 8,
+   "cover": "hanzi.webp",
+   "query": ""
+  },
+  {
+   "id": "harmony",
+   "title": "Street Band",
+   "blurb": "Keep the street band going: pick the chord that lands on the downbeat.",
+   "topic": "Functional harmony: tonic, predominant and dominant function, cadences and basic voice leading (common-practice major keys).",
+   "genre": "rhythm",
+   "minutes": 8,
+   "cover": "harmony.png",
+   "query": ""
+  },
+  {
+   "id": "monetary",
+   "title": "Twelve Months at the Bank",
+   "blurb": "Chair the central bank for twelve meetings: your words move markets today, your rates reach the street months later.",
+   "topic": "Monetary policy: a rate rule that responds to inflation and output gaps, expectations-augmented Phillips curve, policy lags, forward guidance",
+   "genre": "turn-based management sim (central bank)",
+   "minutes": 8,
+   "cover": "monetary.webp",
+   "query": ""
+  },
+  {
+   "id": "objection",
+   "title": "Objection!",
+   "blurb": "Hear the question, spot the grounds, and object before the witness answers.",
+   "topic": "U.S. evidence rules (federal courts)",
+   "genre": "courtroom reaction game",
+   "minutes": 10,
+   "cover": "objection.webp",
+   "query": "?lang=en"
+  },
+  {
+   "id": "orbit",
+   "title": "Space Courier",
+   "blurb": "Haul cargo between stations on a thimble of fuel: plan each burn and watch the ellipse play out.",
+   "topic": "orbital mechanics",
+   "genre": "orbital delivery puzzle",
+   "minutes": 8,
+   "cover": "orbit.webp",
+   "query": ""
+  },
+  {
+   "id": "pharma",
+   "title": "Auntie Chen's Pills",
+   "blurb": "Keep four clay patients inside their drug window through a 24-hour ward shift.",
+   "topic": "Pharmacokinetics: half-life, accumulation and steady state, loading dose, renal dose adjustment",
+   "genre": "Turn-based ward management (one med round per hour)",
+   "minutes": 8,
+   "cover": "pharma.webp",
+   "query": ""
+  },
+  {
+   "id": "reaction",
+   "title": "Not One Atom",
+   "blurb": "Fill every order with exact amounts before the rent is due.",
+   "topic": "Chemical stoichiometry: balancing equations, limiting reagent, percent yield",
+   "genre": "turn-based shop management",
+   "minutes": 8,
+   "cover": "reaction.webp",
+   "query": ""
+  },
+  {
+   "id": "sorter",
+   "title": "Big-O Warehouse",
+   "blurb": "A warehouse-robot deckbuilder: every crate weighing drains the battery, so pick the sorting algorithm that suits each truck.",
+   "topic": "Sorting and searching algorithms: comparison counts, best and worst cases, the n log n lower bound, counting sort, binary search",
+   "genre": "roguelite deckbuilder",
+   "minutes": 8,
+   "cover": "sorter.webp",
+   "query": ""
+  },
+  {
+   "id": "traffic",
+   "title": "Green Wave",
+   "blurb": "Time the lights of a growing miniature town through rush hour without gridlock.",
+   "topic": "Traffic signal timing: the delay-minimizing cycle, saturation flow and capacity, green splits, offsets and queue storage.",
+   "genre": "traffic management sim",
+   "minutes": 8,
+   "cover": "traffic.webp",
+   "query": ""
+  },
+  {
+   "id": "triage",
+   "title": "Who's Next",
+   "blurb": "Clip each walk-in's ESI band before someone in the waiting room crashes.",
+   "topic": "Five-level emergency department triage for adult patients, algorithm version 5",
+   "genre": "time-pressure management (front-desk triage)",
+   "minutes": 7,
+   "cover": "triage.webp",
+   "query": "?lang=en"
+  },
+  {
+   "id": "weather",
+   "title": "Tomorrow's Sky",
+   "blurb": "Be the valley town's forecaster: read today's sky, hoist tomorrow's flag, live with the result.",
+   "topic": "Synoptic and local weather signs for an inland mid-latitude valley: fronts, pressure tendency, cloud genera, wind shifts and radiation fog",
+   "genre": "daily forecasting duel (deduction under uncertainty)",
+   "minutes": 9,
+   "cover": "weather.webp",
+   "query": ""
+  }
+ ]
+}

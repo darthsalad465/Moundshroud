@@ -1,0 +1,29 @@
+/* The Send to dialog and entry points on chat replies and code blocks. */
+#send-to {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-sizing: border-box;
+  color: var(--text);
+  max-height: 85dvh;
+  padding: 18px;
+  width: min(480px, calc(100% - 24px));
+}
+#send-to::backdrop { background: #0008; }
+#send-to form { display: grid; gap: 8px; }
+#send-to header, #send-to footer { display: flex; align-items: center; gap: 10px; }
+#send-to header { justify-content: space-between; }
+#send-to footer { justify-content: flex-end; }
+#send-to h2, #send-to p { margin: 0; }
+#send-to .send-preview {
+  border-left: 2px solid var(--line);
+  color: var(--mute);
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+  padding-left: 10px;
+}
+#send-to :is(input, select) { width: 100%; }
+#send-to [hidden], #codorigin[hidden] { display: none !important; }
+#send-to .send-error:empty { display: none; }
+.m .tools button[data-t=send] { border-radius: 999px; padding: 2px 9px; font-size: inherit; }
+.m pre .chat-code-send { display: block; margin: 10px 0 0 auto; }

@@ -843,7 +843,7 @@
     const box = fr.getBoundingClientRect();
     const x = box.left + Math.max(0, Math.min(+m.x || 0, box.width - 2));
     const y = box.top + Math.max(0, Math.min(+m.y || 0, box.height - 2));
-    if (A.ctxMenu && A.ctxMenu.page) A.ctxMenu.page({ x, y, link: m.link || '', sel: m.sel || '', url: m.url || '' });
+    if (A.ctxMenu && A.ctxMenu.page) A.ctxMenu.page({ x, y, link: m.link || '', sel: m.sel || '', url: m.url || '', title: m.title, picked: m.picked });
   }
   /* A page on this app's own address (MoundHub, a library you imported) has no lib-bridge, but it is same-origin, so
      its right-click is taken over here and the same Browser menu opens under the pointer — in the main Browser, in the

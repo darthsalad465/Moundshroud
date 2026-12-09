@@ -122,7 +122,7 @@ A.registerTab = (name, label, onShow, opts = {}) => { A.tabs[name] = { label, on
 A.awake = () => !document.hidden && (document.hasFocus ? document.hasFocus() : true);   // the app is in front and in use, not minimised or behind another window
 A.hold = new Set();
 A.aiBusy = (name, on) => { if (on) A.hold.add(name); else A.hold.delete(name); };
-A.pageAwake = name => A.cur === name || A.hold.has(name);
+A.pageAwake = name => A.cur === name || A.hold.has(name) || (A.cur === 'home' && !!A.todayWidgets?.isLive(name));
 A.every = (name, ms, fn) => setInterval(() => { if (A.pageAwake(name)) { try { fn(); } catch (e) { } } }, ms);
 
 /* Performance: reduced polling for background tabs. Foreground = normal speed, Background = 5x slower, Hidden = paused */

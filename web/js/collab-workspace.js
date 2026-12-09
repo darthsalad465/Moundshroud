@@ -83,6 +83,7 @@
     }
     roomUI.roster(room, me, rosterFilter, followingId);
     renderCursorsAndFollow();
+    renderWorkspaceFriends();
     if (tab === 'chat') roomUI.chat(room, me, pendingChat, { query: search, filter: speakerFilter, connected, reply: replyTo });
     if (tab === 'analytics') roomUI.analytics(room, files, me, connected);
     if (tab === 'map') roomUI.project(files, mapSelection || selected, mapFilter, room.totals);
@@ -157,10 +158,48 @@
     }
   }
 
+  function renderWorkspaceFriends() {
+    const list = el('cw-friends'), cnt = el('cw-friends-count');
+    if (!list) return;
+    const friends = window.MoundFriends ? window.MoundFriends.getFriends() : [];
+    if (cnt) cnt.textContent = String(friends.length);
+    list.replaceChildren();
+    if (!friends.length) {
+      const emp = document.createElement('p');
+      emp.className = 'cw-empty';
+      emp.textContent = 'No verified friends yet — click ＋ Add Friend to share your ECDSA-signed Friend Card.';
+      list.append(emp);
+      return;
+    }
+    const tsPeers = Array.isArray(tsStatus.peers) ? tsStatus.peers : [];
+    for (const f of friends) {
+      const tsOn = !!(f.tsIp && tsPeers.some(p => p && p.online && (p.ip === f.tsIp || (Array.isArray(p.ips) && p.ips.includes(f.tsIp)))));
+      const row = document.createElement('div');
+      row.className = 'cw-friend-row';
+      const meta = document.createElement('div');
+      meta.className = 'cw-person-info';
+      const title = document.createElement('strong');
+      title.textContent = f.name + (tsOn ? ' 🟢' : f.verifiedSig ? ' 🛡️' : '');
+      const sub = document.createElement('span');
+      sub.className = 'small mute';
+      sub.textContent = f.tsIp ? ((tsOn ? 'Online · ' : 'TS ') + f.tsIp) : (window.MoundFriends ? window.MoundFriends.emojiCode(f.fp) : f.fp.slice(0, 9));
+      meta.append(title, sub);
+      const dm = document.createElement('button');
+      dm.type = 'button'; dm.className = 'ib'; dm.textContent = '💬'; dm.title = 'Message ' + f.name + ' in MoundLounge';
+      dm.dataset.collab = 'dm-friend'; dm.dataset.fp = f.fp;
+      const inv = document.createElement('button');
+      inv.type = 'button'; inv.className = 'ib'; inv.textContent = '📨'; inv.title = 'Invite ' + f.name + ' to this Workspace';
+      inv.dataset.collab = 'invite-friend'; inv.dataset.fp = f.fp;
+      row.append(meta, dm, inv);
+      list.append(row);
+    }
+  }
+
   function profile() {
+    const myFp = window.MoundFriends ? window.MoundFriends.getProfile().fp : '';
     return { type: 'room-profile', name: displayName, model: chosenModel, focus: tab === 'files' ? selected : '',
       cursorLine: tab === 'files' ? cursorLine : 0, cursorCol: tab === 'files' ? cursorCol : 0,
-      ghLogin, ghNoreply, typing: Date.now() < typingUntil, thinking: sharedThinking };
+      fp: myFp, ghLogin, ghNoreply, typing: Date.now() < typingUntil, thinking: sharedThinking };
   }
 
   function changeProfile() {
@@ -792,7 +831,11 @@
               <h2>Multi-User Workspace</h2>
               <span class="cw-status-pill" data-collab="connection" data-state="idle"></span>
               <span class="cw-safety-pill" data-collab="safety-code" hidden title="Compare this safety number with your teammates to verify end-to-end encryption"></span>
-              <button type="button" class="ib" data-collab="open-lounge" title="Switch to MoundLounge (social chat &amp; voice)">&#128172; MoundLounge</button>
+              <div class="mf-wing-switch" role="group" aria-label="Switch multiplayer mode">
+                <button type="button" class="mf-wing-btn" data-collab="open-lounge">💬 MoundLounge</button>
+                <button type="button" class="mf-wing-btn on">💻 Workspace</button>
+              </div>
+              <button type="button" class="pri cw-btn-glow" data-collab="easy-add-friend" title="Share your ECDSA-signed Friend Card or add a friend">＋ Add Friend</button>
             </div>
             <div class="cw-crypto-strip">
               <span class="cw-crypto-tag">&#128737;&#65039; ML-KEM-1024 + X25519</span>
@@ -960,6 +1003,13 @@
         <header class="cw-pane-head"><h3>Participants</h3><span class="cw-topic" data-collab="roster-count">0</span></header>
         <input data-collab="roster-filter" type="search" aria-label="Filter participants" placeholder="Find a participant">
         <ul class="cw-roster" data-collab="roster"></ul>
+        <div class="cw-friends-sec">
+          <div class="cw-pane-head" style="margin-top:10px">
+            <h4 style="margin:0;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)">Verified Friends</h4>
+            <span class="cw-topic" data-collab="cw-friends-count">0</span>
+          </div>
+          <div class="cw-friends-list" data-collab="cw-friends"></div>
+        </div>
         <div class="cw-profile">
           <label>Your model<select data-collab="model"><option>Loading local models…</option></select></label>
           <button class="ib" data-collab="models">Refresh models</button>
@@ -986,6 +1036,20 @@
     el('map-filter').value = mapFilter;
     text('response', response);
     text('output', runOutput);
+    if (!window._moundCwFriendsBound) {
+      window._moundCwFriendsBound = true;
+      window.addEventListener('moundfriends:change', () => {
+        if (!window.MoundFriends) return;
+        const p = window.MoundFriends.getProfile();
+        if (p.name && p.name !== displayName) {
+          displayName = p.name;
+          if (el('display-name')) el('display-name').value = displayName;
+          if (el('member-name')) el('member-name').value = displayName;
+        }
+        renderWorkspaceFriends();
+        renderRoom();
+      });
+    }
     const editor = el('editor');
     editor.addEventListener('keyup', updateLocalCursor);
     editor.addEventListener('click', updateLocalCursor);
@@ -1086,6 +1150,39 @@
         jumpToLine(fname, Number(lineStr) || 1);
       },
       'open-lounge': () => { if (typeof A.showTab === 'function') A.showTab('chat'); },
+      'easy-add-friend': async () => {
+        if (!window.MoundFriends) return;
+        await window.MoundFriends.openEasyAddDialog({
+          tsIp: tsStatus.selfIp || '',
+          tsPeers: tsStatus.peers || [],
+          onAdded: () => renderRoom()
+        });
+      },
+      'add-peer-friend': control => {
+        const pid = control.dataset.peer || '';
+        const p = (room.people || []).find(x => x.id === pid);
+        if (!p || !p.fp || !window.MoundFriends) return;
+        window.MoundFriends.addFriend({ name: p.name || 'Teammate', fp: p.fp, ghLogin: p.ghLogin || '', verifiedSig: true });
+        renderRoom();
+        A.toast?.('🛡️ Added ' + (p.name || 'teammate') + ' as a verified friend (synced with MoundLounge)!');
+      },
+      'dm-friend': control => {
+        const fp = control.dataset.fp || '';
+        if (typeof A.showTab === 'function') A.showTab('chat');
+        if (A.lounge && typeof A.lounge.openDMForFriend === 'function') A.lounge.openDMForFriend(fp);
+      },
+      'invite-friend': async control => {
+        const fp = control.dataset.fp || '';
+        const f = window.MoundFriends ? window.MoundFriends.getFriends().find(x => x.fp === fp) : null;
+        if (!role) {
+          if (f && f.tsIp && tsStatus.connected) hostMode = 'tailscale';
+          await start(true);
+        }
+        if (invite) {
+          try { await navigator.clipboard.writeText(invite); } catch { }
+          A.toast?.('📨 Workspace invite copied for ' + (f?.name || 'friend') + ' — paste it in MoundLounge DM!');
+        }
+      },
       'follow-peer': control => {
         const pid = control.dataset.peer || '';
         followingId = followingId === pid ? '' : pid;

@@ -1541,3 +1541,83 @@
 .lg-mention-head { padding: 2px 8px 4px; font-size: .72rem; font-weight: 700; color: var(--mute); }
 .lg-mention-opt { display: flex; align-items: baseline; gap: 10px; text-align: left; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text); }
 .lg-mention-opt:hover, .lg-mention-opt.on { background: color-mix(in srgb, var(--acc) 18%, transparent); }
+
+/* ---- Unified Multiplayer Wing Switcher, Friends Rail & Persistent Floating Voice Dock ---- */
+.mf-wing-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--panel2, #1d212e);
+  border: 1px solid var(--line, #2a3042);
+}
+.mf-wing-btn {
+  border: 0;
+  background: transparent;
+  color: var(--mute, #9aa3ba);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+.mf-wing-btn:hover { color: var(--text, #e8ecf8); background: rgba(139, 124, 255, 0.12); }
+.mf-wing-btn.on {
+  color: #fff;
+  background: linear-gradient(135deg, var(--acc, #8b7cff), #6a5cff);
+  box-shadow: 0 2px 10px rgba(139, 124, 255, 0.35);
+}
+
+.cw-friends-sec {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #2a3042);
+}
+.cw-friends-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.cw-friend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: var(--panel2, #1d212e);
+  border: 1px solid rgba(139, 124, 255, 0.14);
+}
+.cw-friend-row .cw-person-info { flex: 1; min-width: 0; }
+.cw-friend-row .ib { padding: 3px 7px; font-size: 12px; }
+
+.mf-voice-dock {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 9500;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(18, 21, 31, 0.94);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(94, 230, 168, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(139, 124, 255, 0.25);
+  color: var(--text, #eef1fb);
+}
+.mf-vd-info { display: flex; align-items: center; gap: 10px; }
+.mf-vd-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ok, #5ee6a8);
+  box-shadow: 0 0 10px var(--ok, #5ee6a8);
+}
+.mf-vd-acts { display: flex; align-items: center; gap: 6px; }
+.lg-shell.lg-drag { outline: 2px dashed var(--acc2, #46d7c8); outline-offset: -4px; }

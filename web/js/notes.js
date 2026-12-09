@@ -32,6 +32,8 @@
     $('nbar').innerHTML = '<button type="button" id="ntitle" data-a="rename" class="collection-title" title="Rename note" style="flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></button>' +
       (runnable() ? '<button class="pri" data-a="run" title="Run this file in the safe terminal sandbox (no network, nothing on this PC is touched)">▶ Run</button>' : '') +
       '<button class="ib" data-a="pv">' + (preview ? 'Edit' : 'Preview') + '</button><button class="ib" data-a="copy" title="Copy everything in this note to the clipboard">📋 Copy</button><button class="ib" data-a="ai">Ask AI</button><button class="ib" data-a="listen">Listen</button><button class="ib" data-a="cards">Flashcards</button><button class="ib" data-a="runfile" title="Run any script or page from this PC in the safe terminal">🖥️ Run a file…</button><button class="ib" data-a="open">Open folder</button><button class="ib dang" data-a="del">Delete</button>';
+    $('nbar').insertAdjacentHTML('beforeend', '<button class="ib" data-a="send">Send to…</button><button type="button" class="ib td-pin-control" id="ntoday" data-a="today" disabled>Pin to Today</button>');
+    A.todayWidgets?.pinButton($('ntoday'), 'note', cur?.id);
     $('ntitle').textContent = cur?.title || 'New note'; pathLine();
   }
   /* the exact file this note lives in, shown at the top of the note */
@@ -88,6 +90,12 @@
     }
     else if (a === 'listen') A.speech.speak(ne.value, b);
     else if (a === 'cards') A.study.fromText(ne.value, cur ? cur.title : 'Note');
+    else if (a === 'today' && cur) A.todayWidgets.togglePin({ kind: 'note', key: cur.id, title: cur.title });
+    else if (a === 'send') {
+      const text = ne.value.slice(ne.selectionStart, ne.selectionEnd) || ne.value;
+      A.sendTo.open({ text, title: cur?.title || 'Note', source: A.notes.source(),
+        format: runnable() ? 'code' : 'text', lang: cur?.title.split('.').pop() });
+    }
     else if (a === 'open') A.api('/api/docs/open', { path: folder });
     else if (a === 'del') del();
     else if (a === 'rename') rename(cur?.id);
@@ -155,9 +163,12 @@
     dirty = false;
     saving = (async () => {
       try {
-        const r = await A.api('/api/notes/save', { id: cur?.id, title: cur?.title, content });
+        const priorId = cur?.id;
+        const r = await A.api('/api/notes/save', { id: priorId, title: cur?.title, content });
         if (!r.id) throw new Error(r.error);
         cur = { id: r.id, title: r.title, path: r.path, inert: !!r.inert };
+        if (priorId) A.todayWidgets?.updateTarget('note', priorId, { key: r.id, title: r.title });
+        A.todayWidgets?.pinButton($('ntoday'), 'note', cur.id);
         $('ntitle').textContent = r.title; pathLine();
         if (r.inert && !inertSeen.has(r.id)) { inertSeen.add(r.id); A.toast('Saved as inert text (.txt): nothing in this note can run on this PC.'); }
         await refresh(true);
@@ -189,6 +200,8 @@
       const n = await A.api('/api/notes/get?id=' + encodeURIComponent(id));
       if (!n.id) throw new Error(n.error || 'Note not found');
       showNote(n);
+      A.projects?.remember('note', n.id, n.title);
+      return true;
     });
   }
   async function blank() {
@@ -202,6 +215,8 @@
     return changeEditor(async () => {
       const r = await A.api('/api/notes/rename', { id, title });
       if (!r.id) throw new Error(r.error || 'Could not rename the note.');
+      A.projects?.renameNote(id, r.id, r.title);
+      A.todayWidgets?.updateTarget('note', id, { key: r.id, title: r.title });
       if (cur?.id === id) {
         cur = { id: r.id, title: r.title, path: r.path, inert: !!r.inert };
         ne.value = r.content;
@@ -216,6 +231,7 @@
     if (!(await A.confirm(message, { title: 'Delete notes', okLabel: 'Delete', danger: true }))) return;
     return changeEditor(async () => {
       const done = await collections.each(ids, id => A.api('/api/notes/delete', { id }));
+      A.todayWidgets?.forget('note', done);
       if (cur && done.includes(cur.id)) showNote(null);
       await refresh(true);
       return done;
@@ -226,6 +242,25 @@
   addEventListener('beforeunload', () => { if (dirty) navigator.sendBeacon('/api/notes/save', JSON.stringify({ id: cur && cur.id, title: cur && cur.title, content: ne.value })); });
 
   A.notes = {
+    source: () => cur ? { kind: 'note', id: cur.id, title: cur.title } : null,
+    async capture(item) {
+      if (changing) throw new Error('Wait for the current note to finish updating.');
+      changing = ne.readOnly = true;
+      try {
+        await flush();
+        const result = await A.api('/api/notes/capture', item);
+        if (!result.id) throw new Error(result.error || 'Could not save the note.');
+        if (cur?.id === result.id && typeof result.content === 'string') {
+          const start = ne.selectionStart, end = ne.selectionEnd, scroll = ne.scrollTop;
+          ne.value = result.content;
+          ne.setSelectionRange(start, end);
+          ne.scrollTop = scroll;
+          if (preview) $('npv').innerHTML = renderPreview(ne.value);
+        }
+        refresh(true).catch(() => {});
+        return result;
+      } finally { changing = ne.readOnly = false; }
+    },
     async create(title, content) {
       await flush(); const r = await A.api('/api/notes/save', { title, content: content.startsWith('#') ? content : '# ' + title + '\n\n' + content });
       await refresh(true); A.showTab('notes'); await open(r.id);
@@ -234,10 +269,11 @@
     async openByPath(p) {
       await refresh(true);
       const f = String(p).split(/[\\/]/).pop();
-      open(A.codeRunner && A.codeRunner.isCodeName(f) ? f : f.replace(/\.[^.]+$/, ''));
+      return open(list.find(note => note.path === p)?.id || (A.codeRunner && A.codeRunner.isCodeName(f) ? f : f.replace(/\.[^.]+$/, '')));
     },
-    open
+    open, newNote: blank
   };
   A.registerTab('notes', 'Notes', () => { bar(); refresh(true); });
+  A.on('today:pins', () => A.todayWidgets.pinButton($('ntoday'), 'note', cur?.id));
   A.on('newitem', () => { if (A.cur === 'notes') blank(); });
 })();

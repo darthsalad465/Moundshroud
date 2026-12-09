@@ -1,5 +1,5 @@
 // Today: a home page that pulls together what matters right now (greeting, day of the church year, reminders, cards due, streaks, where you left off,
-// backup and disk warnings, a tip) and quick doors to every tab. Everything is read from data already on this PC; nothing is stored here.
+// backup and disk warnings, a tip) and quick doors to every tab. The widget layout is saved on this PC.
 (() => {
   const root = document.getElementById('p-home'); if (!root) return;
   const esc2 = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -19,7 +19,7 @@
     ['Press F1 for help', 'The Guide has a search box and a What\'s new list; the Full presentation walks through every tab.', 'How this presentation'],
     ['Back up your progress', 'Settings > Backup & data exports your favorites, bookmarks, chess profile and more in one file.', 'Storage'],
   ];
-  const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Still up' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+  const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Hello' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
   const DAYS = 864e5;
   const streakStudy = () => { try { const d = new Set(JSON.parse(ls.get('studydays', '[]'))), k = t => new Date(t).toISOString().slice(0, 10), off = new Date().getTimezoneOffset() * 6e4; let n = 0, t = Date.now() - off; if (!d.has(k(t))) t -= DAYS; while (d.has(k(t))) { n++; t -= DAYS; } return n; } catch (e) { return 0; } };
   const TILES = [['chat', '💬', 'Chat', 'Ask anything'], ['web', '🌐', 'Browser', 'Search the offline internet'], ['lib', '📚', 'Library', 'Classics and chess books'], ['notes', '📝', 'Notes', 'Write it down'], ['study', '🎓', 'Study', 'Cards and quizzes'], ['cyber', '🛡', 'Cyber', 'Security tools and labs'], ['health', '🛟', 'Prepare', 'Plans, first aid, recipes'], ['play', '🎭', 'Entertainment', 'Games and chess'], ['music', '🎼', 'Music', 'Your library'], ['radio', '📻', 'Radio', 'Live stations'], ['tv', '📺', 'TV', 'Channels and YouTube'], ['faith', '✝️', 'Spiritual', 'Bible and prayer'], ['journal', '📓', 'Journal', 'Mood and thoughts']];
@@ -153,58 +153,64 @@
     };
   }
   let timer = 0;
+  A.todayWidgets.shortcuts(TILES);
   async function render() {
+    A.todayWidgets.detach();
     const now = new Date();
     const date = esc2(now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }));
-    const tiles = TILES.map(([id, emoji, title, description]) =>
-      '<button type="button" class="td-tile" data-go="' + id + '"><span class="td-tile-icon" aria-hidden="true">' +
-      ((A.icon && A.icon(id)) || emoji) + '</span><span class="td-tile-label"><b>' + title + '</b><span class="small mute">' +
-      description + '</span></span></button>').join('');
     root.innerHTML = `<div class="scroll pad td-scroll"><div class="td-wrap">
       <div class="td-welcome">
-        <div><div class="td-date" id="tdd">${date}</div><h1>${greet()}.</h1></div>
-        <form class="td-ask"><label class="sr-only" for="tdq">Ask Moundshroud</label>
+        <img class="td-hero-image" src="/web/images/today-observatory.webp" alt="" width="1800" height="600" fetchpriority="high">
+        <div class="td-welcome-copy">
+          <div class="td-date" id="tdd">${date}</div>
+          <h1>${greet()}.</h1>
+          <button type="button" class="td-welcome-search" id="td-search"><span class="td-search-icon" aria-hidden="true"></span><span>Search everything</span><kbd aria-hidden="true">Ctrl+K</kbd></button>
+        </div>
+      </div>
+      <div class="td-workspace-bar">
+        <h2 id="td-workspace-title">Your workspace</h2>
+        <div class="td-layout-actions"><button type="button" class="ib" id="td-widget-edit" aria-pressed="false">Edit layout</button><button type="button" class="pri" id="td-widget-add">Add widgets</button></div>
+      </div>
+      <div id="td-widgets" aria-labelledby="td-workspace-title"></div>
+      <p class="td-widgets-empty mute" id="td-widget-empty" hidden>Add widgets to make Today your own.</p>
+      <div id="td-widget-source" hidden>
+        <div id="tdask"><h4>Ask Moundshroud</h4><form class="td-ask"><label class="sr-only" for="tdq">Ask Moundshroud</label>
           <input id="tdq" type="text" placeholder="Ask anything…" autocomplete="off">
           <button class="pri" id="tdgo" type="submit">Ask</button>
           <button class="ib" id="tdall" type="button" title="Ask using your notes, chats, files, study cards and reminders">Ask my stuff</button>
           <small class="mute" id="tddisc">AI can make mistakes.</small>
-        </form>
-      </div>
-      <div id="tdalert"></div>
-      <h2 class="td-heading">Quick access</h2><div class="td-launch">${tiles}</div>
-      <h2 class="td-heading">Your workspace</h2>
-      <div class="td-grid td-priority">
+        </form></div>
+        <div id="tdalert"><h4>Backup and storage</h4><div class="small mute">Checking status…</div></div>
         <div class="td-card" id="tdday"><h4>Your day</h4><div class="mute small">Loading…</div></div>
         <div class="td-card" id="tdrem"><h4>Reminders</h4><div class="mute small">Loading…</div></div>
         <div class="td-card" id="tdresume"><h4>Pick up where you left off</h4></div>
-      </div>
-      <div class="td-grid td-detail">
         <div class="td-card td-wide" id="tdsp"><h4>Spiritual</h4><div class="mute small">Loading the verse of the day…</div></div>
         <div class="td-card td-wide" id="tdmu"><h4>Music</h4></div>
         <div class="td-card" id="tdstudy"><h4>Study</h4><div class="mute small">Loading…</div></div>
         <div class="td-card" id="tdjr"><h4>Journal</h4></div>
         <div class="td-card" id="tdlang"><h4>Language</h4></div>
         <div class="td-card" id="tdhist"><h4>This day in history</h4></div>
-        <div class="td-card" id="tdcom" style="display:none"><h4>Community</h4></div>
-        <div class="td-card" id="tdrt" style="display:none"><h4>Agent routines</h4></div>
+        <div class="td-card" id="tdcom"><h4>Community</h4><div class="small mute">Community activity appears here.</div></div>
+        <div class="td-card" id="tdrt"><h4>Agent routines</h4><div class="small mute">No routine activity yet.</div></div>
         <div class="td-card" id="tdtip"><h4>Tip</h4></div>
       </div></div></div>`;
     const $ = id => root.querySelector('#' + id);
+    $('td-search').onclick = () => A.search?.open();
     const ask = async () => {
       const prompt = $('tdq').value.trim();
+      await A.lazy?.load('chat');
       await A.showTab('chat');
       if (prompt && A.cur === 'chat') A.chat?.ask(prompt);
     };
-    spirit($('tdsp')); musicCard($('tdmu')); dayCard($('tdday')); histCard($('tdhist')); routineCard($('tdrt'));
     $('tdall').onclick = () => { if (A.askAll) A.askAll.open($('tdq').value.trim()); };
     $('tdq').form.onsubmit = e => { e.preventDefault(); ask(); };
     root.onclick = e => {
+      if (e.target.closest('.td-section-panel')) return;
       const g = e.target.closest('[data-go]'); if (g) { const id = g.dataset.go; if (id === 'journal') A.tools.go('journal'); else A.showTab(id); return; }
       const a = e.target.closest('[data-act]'); if (!a) return; const k = a.dataset.act;
       if (k === 'backup') A.tools.go('storage'); else if (k === 'tutorial') A.tutorial.resume(); else if (k === 'tip') { if (A.tutorial) A.tutorial.start(A.tutorial.find(a.dataset.n)); } else if (k === 'lib') A.lib.openUrl(a.dataset.u, a.dataset.t); else if (k === 'bible') { A.showTab('faith'); setTimeout(() => { const b = document.querySelector('#fasub [data-fs=bible]'); if (b) b.click(); }, 700); } else if (k === 'study') A.showTab('study'); else if (k === 'rem') A.tools.go('rem');
     };
     // tip of the day
-    try { A.community && A.community.digestCard($('tdcom')); } catch (e) { }
  const tip = TIPS[(Math.floor(now / DAYS)) % TIPS.length]; $('tdtip').innerHTML = '<h4>Tip</h4><b>' + esc2(tip[0]) + '</b><div class="small" style="margin:4px 0 8px;line-height:1.5">' + tip[1] + '</div><button class="ib" data-act="tip" data-n="' + esc2(tip[2]) + '">Show me</button> <button class="ib" data-act="tutorial">Full presentation</button>';
     // journal
     try { const j = A.journal ? A.journal.today() : null, st = A.journal ? A.journal.streak() : 0; $('tdjr').innerHTML = '<h4>Journal</h4>' + (j && (j.t || j.m) ? '<div>Written today ✓</div>' : '<div>No entry yet today.</div>') + '<div class="small mute" style="margin:4px 0 8px">🔥 ' + st + ' day streak</div><button class="ib" data-go="journal">' + (j && (j.t || j.m) ? 'Open journal' : 'Write today') + '</button>'; } catch (e) { }
@@ -212,9 +218,30 @@
     // resume
     try { let h = '', fh = A.fav ? A.fav.history()[0] : null; if (fh) h += '<div class="td-row"><span>📚</span><a style="cursor:pointer;flex:1" data-act="lib" data-u="' + esc2(fh.u) + '" data-t="' + esc2(fh.t) + '">' + esc2(fh.t) + '</a></div>'; h += '<div class="td-row"><span>📖</span><a style="cursor:pointer;flex:1" data-act="bible">Continue reading the Bible</a></div>'; const nf = A.fav ? A.fav.count() : 0; h += '<div class="td-row"><span>⭐</span><a style="cursor:pointer;flex:1" onclick="A.fav.open(\'all\')">' + nf + ' favorite' + (nf === 1 ? '' : 's') + '</a></div>'; $('tdresume').innerHTML = '<h4>Pick up where you left off</h4>' + h; } catch (e) { }
     // async cards
-    A.api('/api/cards').then(cards => { if (!Array.isArray(cards)) cards = []; const due = cards.filter(c => (c.due || 0) <= Date.now()).length, el = $('tdstudy'); if (el) el.innerHTML = '<h4>Study</h4><div class="td-big">' + due + '</div><div class="small mute">card' + (due === 1 ? '' : 's') + ' due today · ' + cards.length + ' in all · 🔥 ' + streakStudy() + ' day streak</div><div style="margin-top:8px"><button class="' + (due ? 'pri' : 'ib') + '" data-act="study">' + (due ? 'Review now' : 'Open Study') + '</button></div>'; }).catch(() => { const el = $('tdstudy'); if (el) el.innerHTML = '<h4>Study</h4><div class="mute small">Not available.</div>'; });
-    A.api('/api/reminders').then(list => { list = (Array.isArray(list) ? list : (list && list.items) || []).filter(r => r && r.at > Date.now() - 6e4).sort((a, b) => a.at - b.at); const el = $('tdrem'); if (!el) return; el.innerHTML = '<h4>Reminders</h4>' + (list.length ? list.slice(0, 4).map(r => '<div class="td-row"><span>⏰</span><div style="flex:1"><div>' + esc2(r.text) + '</div><div class="small mute">' + new Date(r.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '</div></div></div>').join('') : '<div class="small mute">Nothing coming up.</div>') + '<div style="margin-top:6px"><button class="ib" data-act="rem">Manage</button></div>'; }).catch(() => { });
-    A.api('/api/prep/health').then(h => { const al = $('tdalert'); if (!al || !h) return; const msgs = []; if (h.lastBackup === 0 || (h.lastBackup && Date.now() - h.lastBackup > 14 * DAYS)) msgs.push(['💾', h.lastBackup ? 'It has been over two weeks since your last backup.' : 'You have not made a backup yet.', 'Back up', 'backup']); if (h.disk && h.disk.freeGB < 15) msgs.push(['⚠️', 'Only ' + h.disk.freeGB + ' GB of disk space is free.', 'See what uses it', 'backup']); al.innerHTML = msgs.map(m => '<div class="td-card" style="margin-top:12px;border-color:var(--acc);display:flex;gap:10px;align-items:center"><span style="font-size:20px">' + m[0] + '</span><span style="flex:1">' + m[1] + '</span><button class="pri" data-act="' + m[3] + '">' + m[2] + '</button></div>').join(''); }).catch(() => { });
+    $('tdresume').insertAdjacentHTML('beforeend', '<div id="td-project-resume"></div>');
+    A.projects.renderToday();
+    const loaders = {
+      tdsp: () => spirit($('tdsp')), tdmu: () => musicCard($('tdmu')), tdday: () => dayCard($('tdday')),
+      tdhist: () => histCard($('tdhist')), tdrt: () => routineCard($('tdrt')), tdcom: () => A.community?.digestCard($('tdcom')),
+      tdstudy: () => A.api('/api/cards').then(cards => { if (!Array.isArray(cards)) cards = []; const due = cards.filter(c => (c.due || 0) <= Date.now()).length, el = $('tdstudy'); if (el) el.innerHTML = '<h4>Study</h4><div class="td-big">' + due + '</div><div class="small mute">card' + (due === 1 ? '' : 's') + ' due today · ' + cards.length + ' in all · 🔥 ' + streakStudy() + ' day streak</div><div style="margin-top:8px"><button class="' + (due ? 'pri' : 'ib') + '" data-act="study">' + (due ? 'Review now' : 'Open Study') + '</button></div>'; }).catch(() => { const el = $('tdstudy'); if (el) el.innerHTML = '<h4>Study</h4><div class="mute small">Not available.</div>'; }),
+      tdrem: () => A.api('/api/reminders').then(list => { list = (Array.isArray(list) ? list : (list && list.items) || []).filter(r => r && r.at > Date.now() - 6e4).sort((a, b) => a.at - b.at); const el = $('tdrem'); if (!el) return; el.innerHTML = '<h4>Reminders</h4>' + (list.length ? list.slice(0, 4).map(r => '<div class="td-row"><span>⏰</span><div style="flex:1"><div>' + esc2(r.text) + '</div><div class="small mute">' + new Date(r.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '</div></div></div>').join('') : '<div class="small mute">Nothing coming up.</div>') + '<div style="margin-top:6px"><button class="ib" data-act="rem">Manage</button></div>'; }).catch(() => { }),
+      tdalert: async () => {
+        const el = $('tdalert'), health = await A.api('/api/prep/health');
+        if (!health || health.error) throw new Error('Unavailable');
+        const messages = [];
+        if (health.lastBackup === 0) messages.push('You have not made a backup yet.');
+        else if (health.lastBackup && Date.now() - health.lastBackup > 14 * DAYS) messages.push('Your last backup was over two weeks ago.');
+        if (health.disk?.freeGB < 15) messages.push('Only ' + health.disk.freeGB + ' GB of disk space is free.');
+        el.innerHTML = '<h4>Backup and storage</h4><div class="td-row"><span class="small">' + esc2(messages.join(' ') || 'No backup or storage alerts.') + '</span><button type="button" class="ib" data-act="backup">Manage</button></div>';
+      }
+    };
+    const loaded = new Set();
+    A.todayWidgets.attach(root, id => {
+      if (!loaders[id] || loaded.has(id)) return;
+      const el = $(id);
+      loaded.add(id);
+      Promise.resolve().then(loaders[id]).catch(() => el.insertAdjacentHTML('beforeend', '<div class="small mute">Not available.</div>'));
+    });
     clearInterval(timer); timer = setInterval(() => { if (A.cur !== 'home') { clearInterval(timer); return; } const d = root.querySelector('#tdd'); if (d) d.textContent = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }); }, 60000);
   }
   A.today = { render };

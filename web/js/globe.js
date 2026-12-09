@@ -1882,6 +1882,7 @@
             '<button type="button" class="glb-btn on" id="glb-proj" title="Toggle 3D Globe vs Flat Map">🌍 3D</button>' +
             '<button type="button" class="glb-btn on" id="glb-spin" title="Toggle gentle Earth rotation">🔄 Spin</button>' +
             '<button type="button" class="glb-btn" id="glb-scan" title="Scan 250 km around camera center for live OSINT contacts">📡 Scan</button>' +
+            '<button type="button" class="glb-btn" id="glb-dir-btn" title="Directions: routes, alternatives and journey stats (works offline on saved roads)">🧭 Directions</button>' +
             '<button type="button" class="glb-btn" id="glb-meas" title="Measure great-circle distance">📏 Measure</button>' +
             '<button type="button" class="glb-btn" id="glb-packs-btn" title="Download specific towns, counties, states, or countries for 100% offline use">📥 Offline</button>' +
             '<button type="button" class="glb-btn" id="glb-ai-btn" title="Open AI Globe Commander">🤖 Command</button>' +
@@ -2068,6 +2069,7 @@
       });
       S.map = map;
       map.addControl(new ml.NavigationControl({ visualizePitch: true }), 'bottom-right');
+      if (A.globeDirections) A.globeDirections.attach(map, root.querySelector('.glb-wrap'));
 
       const applyGlobeEffects = () => {
         try { if (map.setProjection) map.setProjection({ type: S.proj }); } catch (e) { }
@@ -2081,6 +2083,7 @@
         syncPacksOnMap();
         syncOsintSources();
         applyLayerVis();
+        if (A.globeDirections) A.globeDirections.sync();   // style switches drop added layers; redraw the routes
       };
       const finishLoading = () => {
         const ld = root.querySelector('#glb-load');
@@ -2175,6 +2178,7 @@
       map.on('click', e => {
         stopSpinOnInteract();
         if (A.globe?.measurementClick?.(e.lngLat)) return;
+        if (A.globeDirections && A.globeDirections.claimsClick(e)) return;   // picking a point or clicking a route line
         if (S.measureOn) {
           if (S.measurePts.length >= 2) S.measurePts = [];
           S.measurePts.push([e.lngLat.lng, e.lngLat.lat]);
@@ -2340,6 +2344,7 @@
       };
 
       /* ---- Offline Region Packs Drawer Controls ---- */
+      root.querySelector('#glb-dir-btn').onclick = () => { if (A.globeDirections) A.globeDirections.toggle(); else A.toast('Directions did not load. Restart Moundshroud.'); };
       root.querySelector('#glb-packs-btn').onclick = () => {
         const dr = root.querySelector('#glb-packs');
         if (dr && dr.classList.contains('on')) closePacksDrawer();

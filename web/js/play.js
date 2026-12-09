@@ -2,7 +2,7 @@
 // Games register themselves in A.play.games (see play-g1.js and play-g2.js).
 (() => {
   const root = $('p-play');
-  const SUBS = [['arcade', '🕹️ Arcade'], ['sounds', '🔊 Sounds'], ['story', '📖 Storyteller'], ['trivia', '❓ Trivia'], ['fun', '🎭 Fun with Moundshroud'], ['calm', '🎧 Ambience']];
+  const SUBS = [['arcade', '🕹️ Arcade'], ['learn', '🎓 Learn by Playing'], ['sounds', '🔊 Sounds'], ['story', '📖 Storyteller'], ['trivia', '❓ Trivia'], ['fun', '🎭 Fun with Moundshroud'], ['calm', '🎧 Ambience']];
   let sub = ls.get('playsub', 'arcade'), tok = 0, cur = null; if (sub === 'cyber') sub = 'arcade';
   const P = A.play = { games: {}, active: () => !!cur, exit: () => leave(), diffs: {} };
   /* difficulty: games listed in P.diffs (play-levels.js) get an Easy / Normal / Hard bar and read api.level (0, 1 or 2) when they start. Saved per game (pd_<id>). */
@@ -78,7 +78,7 @@
   function leave(silent) { if (cur) { try { cur.stop && cur.stop(); } catch (e) {} try { cur.off && cur.off(); } catch (e) { } cur = null; if (A.music) A.music.stop(); P.focus(false); } if (!silent) render(); }
   addEventListener('keydown', e => { if (cur && A.cur === 'play' && /^(Arrow|Space| )/.test(e.key + (e.code || '')) && !/INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) e.preventDefault(); }, true);
 
-  const SEC = {};
+  const SEC = {}; P.sec = SEC;      /* other files add sections here (play-learn.js adds Learn by Playing) */
   P.addSub = (id, label, fn) => { if (!SUBS.some(s => s[0] === id)) SUBS.push([id, label]); SEC[id] = (b, my) => fn(b, my); };
   /* ---------------- SOUNDS ---------------- */
   SEC.sounds = b => {

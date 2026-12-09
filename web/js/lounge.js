@@ -104,7 +104,13 @@
   const liveSpace = () => spaces.find(s => s.id === liveSpaceId) || null;
   const findFriend = fp => fp ? friends.find(f => f.fp === fp) : null;
 
-  function saveFriends() { try { localStorage.setItem('moundshroud_lounge_friends', JSON.stringify(friends)); } catch { } }
+  function saveFriends() {
+    if (window.MoundFriends) {
+      try { localStorage.setItem('moundshroud_lounge_friends', JSON.stringify(friends)); window.dispatchEvent(new CustomEvent('moundfriends:change')); } catch { }
+      return;
+    }
+    try { localStorage.setItem('moundshroud_lounge_friends', JSON.stringify(friends)); } catch { }
+  }
   function saveSpaces() {
     try {
       const persisted = spaces.filter(s => !s.ephemeral).map(s => ({
@@ -122,13 +128,20 @@
     return a;
   }
 
-  function makeFriendCard() {
+  async function makeFriendCard() {
+    if (window.MoundFriends) return window.MoundFriends.makeSignedCard({ tsIp: netInfo.tailscaleIp || tsStatus.selfIp || '' });
     const payload = JSON.stringify({ name: displayName || 'Friend', fp: myFingerprint, tsIp: netInfo.tailscaleIp || '' });
     return 'MSF1.' + btoa(unescape(encodeURIComponent(payload)));
   }
 
   function addFriendEntry(entry) {
     if (!entry || !entry.fp || entry.fp === myFingerprint) return false;
+    if (window.MoundFriends) {
+      window.MoundFriends.addFriend(entry);
+      friends = window.MoundFriends.getFriends();
+      renderAll();
+      return true;
+    }
     const cleanFp = String(entry.fp).trim().toUpperCase();
     if (!/^[A-F0-9]{4}(?:-[A-F0-9]{4}){3}$/.test(cleanFp)) throw new Error('Invalid friend fingerprint.');
     const cleanName = String(entry.name || 'Friend').trim().slice(0, 40) || 'Friend';
@@ -141,7 +154,13 @@
     return true;
   }
 
-  function importFriendCard(raw) {
+  async function importFriendCard(raw) {
+    if (window.MoundFriends) {
+      const added = await window.MoundFriends.importCard(raw);
+      friends = window.MoundFriends.getFriends();
+      renderAll();
+      return added;
+    }
     const s = String(raw || '').trim();
     if (!s.startsWith('MSF1.')) throw new Error('Paste a valid MoundLounge Friend Card (starts with MSF1.).');
     const obj = JSON.parse(decodeURIComponent(escape(atob(s.slice(5)))));
@@ -1441,6 +1460,38 @@
     if (dBtn) { dBtn.hidden = !inVoice; dBtn.textContent = deafened ? '🔇 Undeafen' : '🎧 Deafen'; dBtn.classList.toggle('active-warn', deafened); }
     if (pBtn) { pBtn.hidden = !inVoice; pBtn.textContent = pttEnabled ? (pttActive ? '🟢 Talking (PTT)' : '🎙 PTT: ON') : '🎙 PTT'; pBtn.classList.toggle('active-live', pttEnabled && pttActive); pBtn.classList.toggle('active-warn', pttEnabled && !pttActive); }
     if (qSel) { qSel.hidden = !isLiveHere; qSel.value = screenQuality; }
+    updateFloatingVoiceDock();
+  }
+
+  function updateFloatingVoiceDock() {
+    let dock = document.getElementById('mound-floating-voice');
+    const onLounge = typeof A !== 'undefined' && A.cur === 'chat' && view && view.offsetParent !== null;
+    const activeCall = inVoice || sharingScreen || camOn;
+    if (!activeCall || onLounge) {
+      if (dock) dock.remove();
+      return;
+    }
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'mound-floating-voice';
+      dock.className = 'mf-voice-dock';
+      document.body.appendChild(dock);
+    }
+    const spName = liveSpace()?.name || 'MoundLounge';
+    const tags = [inVoice ? (micMuted ? '🔇 Muted' : '🎙️ Voice Live') : '', sharingScreen ? '🖥️ Screen' : '', camOn ? '📹 Cam' : ''].filter(Boolean).join(' · ');
+    dock.innerHTML =
+      '<div class="mf-vd-info"><span class="mf-vd-dot"></span><div><b>' + spName.replace(/[<>&"]/g, '') + '</b><div class="small mute">' + tags + '</div></div></div>' +
+      '<div class="mf-vd-acts">' +
+        (inVoice ? '<button type="button" class="ib" data-vd="mute">' + (micMuted ? '🔇' : '🎤') + '</button>' : '') +
+        '<button type="button" class="ib" data-vd="back">💬 Lounge</button>' +
+        '<button type="button" class="ib cw-btn-danger" data-vd="leave">📞</button>' +
+      '</div>';
+    dock.onclick = async e => {
+      const b = e.target.closest('[data-vd]'); if (!b) return;
+      if (b.dataset.vd === 'mute') toggleMute();
+      else if (b.dataset.vd === 'back') { if (typeof A !== 'undefined' && A.showTab) A.showTab('chat'); dock.remove(); }
+      else if (b.dataset.vd === 'leave') { stopAllMedia(); syncMyProfile(); renderVoicePanel(); renderStage(); }
+    };
   }
 
   function renderStage() {
@@ -1501,7 +1552,9 @@
       info.append(top, node('span', f.tsIp ? ((tsOn ? 'Online · ' : 'TS ') + f.tsIp) : f.fp.slice(0, 9), 'lg-member-status'));
       const dm = node('button', '💬', 'lg-add-friend-mini');
       dm.type = 'button'; dm.title = 'Message ' + f.name; dm.dataset.lg = 'dm-friend'; dm.dataset.fp = f.fp;
-      row.append(makeAvatar(f.name, f.fp, 'lg-avatar-md'), info, dm);
+      const codeBtn = node('button', '💻', 'lg-add-friend-mini');
+      codeBtn.type = 'button'; codeBtn.title = 'Code with ' + f.name + ' in Multi-User Workspace'; codeBtn.dataset.lg = 'open-workspace';
+      row.append(makeAvatar(f.name, f.fp, 'lg-avatar-md'), info, dm, codeBtn);
       if (tsOn) {
         const call = node('button', '📞', 'lg-add-friend-mini');
         call.type = 'button'; call.title = 'Start Tailscale room with ' + f.name; call.dataset.lg = 'call-ts-friend'; call.dataset.fp = f.fp;
@@ -1862,7 +1915,10 @@
             <div class="lg-ch-head-right">
               <input type="file" accept=".mslounge,application/json" data-lg="vault-input" hidden>
               <input class="lg-search" data-lg="search" type="search" placeholder="Search…">
-              <button type="button" class="ib" data-lg="open-workspace" title="Open Multi-User Workspace (keeps Voice active)">&#128187; Workspace</button>
+              <div class="mf-wing-switch" role="group" aria-label="Switch multiplayer mode">
+                <button type="button" class="mf-wing-btn on">💬 MoundLounge</button>
+                <button type="button" class="mf-wing-btn" data-lg="open-workspace" title="Open Multi-User Workspace (keeps Voice active)">💻 Workspace</button>
+              </div>
               <button type="button" class="ib" data-lg="panic-burn" title="Host: Cryptographically burn room from RAM for everyone" hidden>&#128293;</button>
               <button type="button" class="ib" data-lg="toggle-notifs" title="Toggle desktop notifications">&#128276;</button>
               <button type="button" class="ib" data-lg="toggle-pins" title="Pinned messages">&#128204;</button>
@@ -1950,26 +2006,40 @@
           A.toast?.(stealthMode ? 'Stealth ON: fresh burner ID for every temp room' : 'Stealth OFF: sharing verified ID');
         }
         else if (act === 'rotate-id') {
-          const ok = typeof A.confirm === 'function' ? await A.confirm('Generate a brand-new cryptographic ID? Existing friends will need your new Friend Card to verify you.', { title: 'Change Cryptographic ID', okLabel: 'Generate New ID' }) : true;
+          const ok = typeof A.confirm === 'function' ? await A.confirm('Generate a brand-new ECDSA P-256 cryptographic identity key? Existing friends will need your new Signed Friend Card to verify you.', { title: 'Change Cryptographic ID', okLabel: 'Generate New ID' }) : true;
           if (!ok) return;
-          myFingerprint = genFp();
+          if (window.MoundFriends) {
+            const id = await window.MoundFriends.ensureIdentity(true);
+            myFingerprint = id.fp;
+          } else {
+            myFingerprint = genFp();
+            try { localStorage.setItem('moundshroud_friend_fp', myFingerprint); } catch { }
+          }
           sessionFp = myFingerprint;
-          try { localStorage.setItem('moundshroud_friend_fp', myFingerprint); } catch { }
           syncMyProfile(); renderAll();
-          A.toast?.('Generated new cryptographic ID!');
+          A.toast?.('Generated new ECDSA P-256 cryptographic ID!');
         }
         else if (act === 'edit-name') {
-          const next = typeof A.prompt === 'function' ? await A.prompt('Your display name:', { title: 'Change Display Name', defaultValue: displayName, okLabel: 'Save' }) : '';
+          const next = typeof A.prompt === 'function' ? await A.prompt('Your display name (shared across Lounge & Workspace):', { title: 'Change Display Name', defaultValue: displayName, okLabel: 'Save' }) : '';
           if (next && next.trim()) {
             displayName = next.trim().slice(0, 40);
-            try { localStorage.setItem('moundshroud_lounge_name', displayName); } catch { }
+            if (window.MoundFriends) window.MoundFriends.setProfile({ name: displayName });
+            else { try { localStorage.setItem('moundshroud_lounge_name', displayName); localStorage.setItem('moundshroud_room_name', displayName); } catch { } }
             syncMyProfile(); renderAll();
           }
         }
-        else if (act === 'copy-friend-card') { await navigator.clipboard.writeText(makeFriendCard()); A.toast?.('Friend Card copied!'); }
+        else if (act === 'copy-friend-card') { await navigator.clipboard.writeText(await makeFriendCard()); A.toast?.('ECDSA-Signed Friend Card copied!'); }
         else if (act === 'add-friend-card') {
-          const card = typeof A.prompt === 'function' ? await A.prompt('Paste your friend\'s MoundLounge Friend Card (MSF1.…):', { title: 'Add Verified Friend', okLabel: 'Add Friend' }) : '';
-          if (card) { const a = importFriendCard(card); A.toast?.('Added verified friend ' + a.name + '!'); }
+          if (window.MoundFriends) {
+            await window.MoundFriends.openEasyAddDialog({
+              tsIp: netInfo.tailscaleIp || tsStatus.selfIp || '',
+              tsPeers: tsStatus.peers || [],
+              onAdded: () => { friends = window.MoundFriends.getFriends(); renderAll(); }
+            });
+          } else {
+            const card = typeof A.prompt === 'function' ? await A.prompt('Paste your friend\'s MoundLounge Friend Card (MSF2.…):', { title: 'Add Verified Friend', okLabel: 'Add Friend' }) : '';
+            if (card) { const a = await importFriendCard(card); A.toast?.('Added verified friend ' + a.name + '!'); }
+          }
         }
         else if (act === 'add-peer-friend') {
           const p = people.get(btn.dataset.peer);
@@ -2164,8 +2234,27 @@
     clearInterval(ttlTimer);
     ttlTimer = setInterval(pruneExpired, 10_000);
     refreshTailscale();
+    if (!window._moundLoungeFriendsBound) {
+      window._moundLoungeFriendsBound = true;
+      window.addEventListener('moundfriends:change', () => {
+        if (!window.MoundFriends) return;
+        friends = window.MoundFriends.getFriends();
+        const p = window.MoundFriends.getProfile();
+        if (p.name) displayName = p.name;
+        if (p.fp) { myFingerprint = p.fp; if (!stealthMode) sessionFp = p.fp; }
+        renderAll();
+      });
+      if (typeof A !== 'undefined' && typeof A.showTab === 'function') {
+        const origShow = A.showTab;
+        A.showTab = function () {
+          const r = origShow.apply(this, arguments);
+          setTimeout(updateFloatingVoiceDock, 60);
+          return r;
+        };
+      }
+    }
     fetch('/api/lounge/status').then(r => r.json()).then(d => { supportsRooms = Boolean(d && d.supported); }).catch(() => { });
   }
 
-  A.lounge = { mount };
+  A.lounge = { mount, openDMForFriend: fp => { const f = findFriend(fp); if (f) { openOrCreateDM(f); renderAll(); } } };
 })();

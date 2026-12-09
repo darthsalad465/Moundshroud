@@ -438,7 +438,7 @@
       txtSec.push({ icon: '✨', label: 'Ask Moundshroud: Explain', run: () => { A.showTab('chat'); A.chat && A.chat.ask('Explain this clearly:\n\n' + sel, { noLocal: true }); } });
       txtSec.push({ icon: '📝', label: 'Summarize selection', run: () => { A.showTab('chat'); A.chat && A.chat.ask('Summarize this concisely:\n\n' + sel, { noLocal: true }); } });
       txtSec.push({ icon: '🔊', label: 'Read aloud', run: () => A.speech && A.speech.speak(sel) });
-      txtSec.push({ icon: '🗒', label: 'Save selection to Note', run: () => { if (A.notes && A.notes.create) { A.notes.create(sel.slice(0, 42).replace(/\n/g, ' '), sel); A.toast('Saved to Notes'); } } });
+      txtSec.push({ icon: '↗', label: 'Send selection to…', run: () => A.sendTo.forElement(sel, t) });
       if (sel.split(/\s+/).length <= 3 && A.lib && A.lib.define) {
         txtSec.push({ icon: '📖', label: 'Define “' + sel.slice(0, 22) + '”', run: () => A.lib.define(sel.replace(/[^\p{L}'-]/gu, '')) });
       }
@@ -471,7 +471,7 @@
         { icon: '📋', label: 'Copy code block', run: () => A.copy(codeTxt) }
       ];
       if (runBtn) codeSec.push({ icon: '▶', label: 'Run code in sandbox', run: () => runBtn.click() });
-      if (A.notes && A.notes.create) codeSec.push({ icon: '🗒', label: 'Save code to Note', run: () => { A.notes.create('Code snippet', '```\n' + codeTxt + '\n```'); A.toast('Saved snippet to Notes'); } });
+      codeSec.push({ icon: '↗', label: 'Send code to…', run: () => A.sendTo.forElement(codeTxt, preEl, { format: 'code', lang: preEl.dataset.lang }) });
       sections.push(codeSec);
     }
 
@@ -605,7 +605,8 @@
         { icon: '🔍', label: 'Search “' + info.sel.slice(0, 24) + '”', run: () => { A.showTab('web'); A.lib.search(info.sel); } },
         { icon: '📖', label: 'Define “' + word.slice(0, 22) + '”', run: () => A.lib.define(word) },
         { icon: '🔊', label: 'Read aloud', run: () => A.speech && A.speech.speak(info.sel) },
-        { icon: '🗒', label: 'Save selection to Note', run: () => { if (A.notes && A.notes.create) { A.notes.create(info.sel.slice(0, 42).replace(/\n/g, ' '), info.sel); A.toast('Saved to Notes'); } } }
+        { icon: '↗', label: 'Send selection to…', run: () => A.sendTo.open({ text: info.picked?.text || info.sel, title: info.title,
+          source: { kind: 'book', url: info.url, title: info.title, spot: info.picked?.spot }, format: 'quote' }) }
       ]);
     }
     const items = A.lib && A.lib.pageItems ? A.lib.pageItems() : [];

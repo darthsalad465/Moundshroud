@@ -30,14 +30,14 @@
       (A.order || []).forEach(n => {
         const t = A.tabs[n]; if (!t || t.hidden) return;
         out.push({ id: 'tab:' + n, title: t.label, sub: 'Open this area', icon: A.NAVIC[n] || '▸', group: 'Go to',
-          tags: 'tab open go ' + n, boost: 1.06, run: () => A.showTab(n) });
+          tags: 'open ' + t.label + ' tab go ' + n, boost: 1.06, run: () => A.showTab(n) });
       });
     } catch (e) { }
     try {
-      const SECS = [['appearance', '🎨', 'Appearance'], ['voice', '🔊', 'Voice & sound'], ['buddy', '🦉', 'Your buddy'], ['ai', '🧠', 'AI & power'],
-        ['chess', '♟', 'Chess'], ['games', '🎮', 'Games & cards'], ['help', '🧭', 'Walkthroughs & help'], ['data', '💾', 'Backup & data'], ['keys', '⌨', 'Shortcuts & about']];
-      if (A.settings && A.settings.open) SECS.forEach(s => out.push({ id: 'set:' + s[0], title: 'Settings: ' + s[2], sub: 'Open that section of Settings', icon: s[1], group: 'Go to',
-        tags: 'settings preference options ' + s[0], run: () => A.settings.open(s[0]) }));
+      for (const { id, icon, title } of A.settings?.sections?.() || []) {
+        out.push({ id: 'set:' + id, title: 'Settings: ' + title, sub: 'Open that section of Settings', icon, group: 'Go to',
+          tags: 'settings preference options ' + id, run: () => A.settings.open(id) });
+      }
     } catch (e) { }
     return out;
   };
@@ -58,7 +58,7 @@
       return A.cmd;
     },
     list() { return all.filter(c => { try { return c.when ? !!c.when() : true; } catch (e) { return false; } }).concat(dynamic()); },
-    byId(id) { return by[id]; },
+    byId(id) { return by[id] || dynamic().find(command => command.id === id); },
     /* best matches for a query, best first; an empty query returns the list in its natural order */
     find(q, limit) {
       const out = [], query = String(q == null ? '' : q).trim();
@@ -76,7 +76,8 @@
     run(idOrCmd, keepOpen) {
       const c = typeof idOrCmd === 'string' ? by[idOrCmd] : idOrCmd; if (!c) return false;
       A.cmd.touch(c.id);
-      try { c.run(); } catch (e) { try { A.toast('That did not work: ' + (e && e.message ? e.message : 'unknown reason'), 4000); } catch (e2) { } }
+      const failed = error => A.toast(error?.message || 'Could not run that command.');
+      try { Promise.resolve(c.run()).catch(failed); } catch (error) { failed(error); }
       return true;
     },
     /* the last few commands run, newest first: the palette starts with these when the box is empty */
@@ -109,7 +110,7 @@
     /* ---- everything you can open, in one place ---- */
     { title: 'New chat', sub: 'Start a fresh conversation', icon: '✎', group: 'Do', keys: 'Ctrl+N', tags: 'chat ask question ai new', run: () => A.chat.newChat() },
     { title: 'Search everything', sub: 'Chats, notes, files and the offline library', icon: '🔎', group: 'Go to', tags: 'find lookup wiki', run: () => A.showTab('web') },
-    { title: 'New note', sub: 'Start writing a note', icon: '📝', group: 'Do', tags: 'note write jot new', run: () => { A.showTab('notes'); A.emit('newitem'); } },
+    { title: 'New note', sub: 'Start writing a note', icon: '📝', group: 'Do', tags: 'note write jot new', run: async () => { await A.lazy?.load('notes'); A.showTab('notes'); await A.notes.newNote(); } },
     { title: 'Open My Files', sub: 'Documents on this PC', icon: '🗂️', group: 'Go to', tags: 'files documents folder disk', run: () => A.showTab('files') },
     { title: 'Open the Library', sub: 'The offline books on this PC', icon: '📚', group: 'Go to', tags: 'library books wiki read', run: () => A.showTab('lib') },
     { title: 'Open a new library tab', icon: '➕', group: 'Do', tags: 'library tab new', when: () => !!(A.lib && A.lib.newTab), run: () => { A.showTab('lib'); A.lib.newTab(); } },

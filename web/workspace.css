@@ -111,19 +111,6 @@ html.os.ost-mound #osmenu .osm-ft { padding: 10px 12px; border-color: var(--desk
 /* Today brings actions and time-sensitive information into the first screen. */
 #p-home .td-scroll { flex: 1; padding: clamp(12px, 2.4vw, 30px); }
 html.sh #p-home .td-wrap { max-width: 1240px; padding-top: 0; }
-#p-home .td-welcome {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 24px;
-  justify-content: space-between;
-  padding: clamp(16px, 2.3vw, 30px);
-  border: 1px solid color-mix(in srgb, var(--acc) 28%, var(--line));
-  border-radius: 16px;
-  background: radial-gradient(ellipse at 6% 0%, color-mix(in srgb, var(--acc) 20%, transparent), transparent 65%), var(--workspace-panel, var(--panel));
-}
-#p-home .td-date { color: var(--mute); font-size: 13px; font-weight: 600; }
-#p-home .td-welcome h1 { margin: 3px 0 0; font-size: clamp(27px, 3vw, 43px); font-weight: 650; line-height: 1.13; letter-spacing: -.04em; }
 #p-home .td-ask { flex: 1 1 410px; max-width: 590px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 #p-home .td-ask > label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 html #p-home .td-ask #tdq { flex: 1 1 140px; min-width: 0; height: 38px; box-shadow: none; border-radius: 8px !important; padding-inline: 12px !important; }

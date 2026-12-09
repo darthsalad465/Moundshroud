@@ -1,0 +1,46 @@
+.prj-today {
+  align-items: center;
+  border-top: 1px solid var(--line, #8885);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+}
+.prj-today > div { flex: 1 1 130px; min-width: 0; overflow-wrap: anywhere; }
+#projects-dialog {
+  background: var(--panel, var(--bg, #191b22));
+  border: 1px solid var(--line, #8885);
+  border-radius: 16px;
+  box-sizing: border-box;
+  color: var(--text, inherit);
+  max-height: 86dvh;
+  padding: 20px;
+  width: min(540px, calc(100% - 24px));
+}
+#projects-dialog::backdrop { background: #0008; }
+#projects-dialog h2, #projects-dialog h4, #projects-dialog p { margin: 0; }
+#projects-dialog p { overflow-wrap: anywhere; }
+#projects-dialog .prj-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#projects-dialog header { justify-content: space-between; margin-bottom: 14px; }
+#projects-dialog form { margin-top: 10px; }
+#projects-dialog select, #projects-dialog input:not([type=checkbox]) {
+  background: var(--bg);
+  border: 1px solid var(--line, #8885);
+  border-radius: 8px;
+  color: inherit;
+  flex: 1 1 170px;
+  min-width: 0;
+  padding: 7px 9px;
+}
+#projects-dialog .prj-section {
+  border-top: 1px solid var(--line, #8885);
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+#projects-dialog ul { display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+#projects-dialog li { display: flex; align-items: flex-start; gap: 8px; justify-content: space-between; }
+#projects-dialog .prj-item { min-width: 0; overflow-wrap: anywhere; text-align: left; white-space: normal; }
+#projects-dialog .prj-context { align-items: baseline; display: flex; gap: 8px; margin-top: 14px; }

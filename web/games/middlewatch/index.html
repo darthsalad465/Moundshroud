@@ -338,6 +338,15 @@ body.reduced-motion .sound-hint { animation: none; }
 .pm .pane-help { flex: 0 0 auto; max-height: 9em; overflow-y: auto; }
 .pm .pane:has(.pane-list:empty) .pane-body { max-height: none; flex: 1 1 auto; }
 @media (pointer: coarse) { #title .keys { display: none; } }
+/* short frames (the game inside a small Moundshroud window): the title shrinks to fit the height */
+@media (max-height: 560px) {
+  #title { gap: .3em; padding: .4em; }
+  .logo h1 { font-size: clamp(1.6rem, 11vh, 5.6rem); }
+  .logo .pre { font-size: .7em; } .logo .post { margin-top: .1em; font-size: .8em; }
+  .title-menu .opt { min-height: 1.5em; padding-top: .1em; padding-bottom: .1em; font-size: 1em; }
+  #title .keys { display: none; }
+  .pm .tabs .opt { min-height: 1.5em; padding-top: .1em; padding-bottom: .1em; }
+}
 
 /* boss title card */
 .b-intro { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }

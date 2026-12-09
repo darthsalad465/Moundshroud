@@ -14,6 +14,7 @@ function mdInline(s) {
   }
   /* [name](https://link): only http(s) becomes a link, so a note or a page cannot smuggle in another scheme */
   let out = esc(work).replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?]|$)/g, '$1<i>$2</i>');
+  out = out.replace(/\[([^\]\n]+)\]\((\/\?open-source=[a-zA-Z0-9%_.-]+)\)/g, '<a href="$2">$1</a>');
   if (math.length) out = out.replace(/@@MDM(\d+)@@/g, (_, i) => math[+i]);
   return out;
 }
@@ -44,6 +45,7 @@ function md(t) {
       if (m = ln.match(/^\s*[-*]\s+(.*)/)) { if (list !== 'ul') { close(); html += '<ul>'; list = 'ul'; } html += '<li>' + mdInline(m[1]) + '</li>'; }
       else if (m = ln.match(/^\s*\d+[.)]\s+(.*)/)) { if (list !== 'ol') { close(); html += '<ol>'; list = 'ol'; } html += '<li>' + mdInline(m[1]) + '</li>'; }
       else if (m = ln.match(/^#{1,3}\s+(.*)/)) { close(); html += '<h3>' + mdInline(m[1]) + '</h3>'; }
+      else if (m = ln.match(/^>\s?(.*)/)) { if (list !== 'blockquote') { close(); html += '<blockquote>'; list = 'blockquote'; } html += '<p>' + esc(m[1]) + '</p>'; }
       else if (ln.trim() === '') close();
       else { close(); html += '<p>' + mdInline(ln) + '</p>'; }
     }

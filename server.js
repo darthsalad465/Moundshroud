@@ -185,9 +185,17 @@ function ollamaModelsBySize() {
 }
 /* Stream one model's answer to res. Resolves { started:true } once real output flows, or { started:false, error }
    if it failed to load (out of memory, missing, crash) before producing anything, so the caller can try another model. */
-function ollamaTry(obj, model, res) {
+async function ollamaTry(obj, model, res) {
+  const selected = obj.ignoreEffort ? undefined : effort.saved(model);
+  const body = { ...obj, model };
+  delete body.ignoreEffort;
+  if (model !== obj.model) delete body.think;
+  const outgoing = selected === undefined ? body : effort.apply(body, await ollamaEffort(model), selected);
+  delete outgoing.effort;
+  delete outgoing.effortKind;
+  if (res.writableEnded || res.destroyed) return { started: false };
   return new Promise(resolve => {
-    const payload = JSON.stringify(Object.assign({}, obj, { model }));
+    const payload = JSON.stringify(outgoing);
     const pr = http.request({ ...OLLAMA, path: '/api/chat', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, r => {
       r.setEncoding('utf8');
       let committed = false, buf = '', errText = '';
@@ -250,12 +258,12 @@ function bodyBuf(req, limit = 8e6) {
 const body = async (req, limit) => (await bodyBuf(req, limit)).toString('utf8');
 const jbody = async (req, limit) => { const t = await body(req, limit); return t ? JSON.parse(t) : {}; };
 function json(res, code, obj) { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); }
-function ollamaJson(method, pth, payload) {
+function ollamaJson(method, pth, payload, timeout = 20000) {
   const text = payload == null ? '' : JSON.stringify(payload);
   return new Promise(resolve => {
     let settled = false;
     const done = value => { if (!settled) { settled = true; resolve(value); } };
-    const req = http.request({ ...OLLAMA, path: pth, method, timeout: 20000,
+    const req = http.request({ ...OLLAMA, path: pth, method, timeout,
       headers: text ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(text) } : {} }, r => {
       let raw = ''; r.on('data', c => raw += c);
       r.on('end', () => { let data = {}; try { data = raw ? JSON.parse(raw) : {}; } catch (e) { return done({ error: 'Ollama returned an unreadable reply.' }); }
@@ -266,7 +274,7 @@ function ollamaJson(method, pth, payload) {
     req.end(text);
   });
 }
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.geojson': 'application/geo+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.pdf': 'application/pdf', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.zip': 'application/zip', '.whl': 'application/zip', '.tar': 'application/x-tar', '.mp4': 'video/mp4', '.webm': 'video/webm' };      /* .zip/.whl: the Python sandbox's standard library and packages (web/vendor/pyodide) */
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.geojson': 'application/geo+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.map': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.pdf': 'application/pdf', '.webp': 'image/webp', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.zip': 'application/zip', '.whl': 'application/zip', '.tar': 'application/x-tar', '.mp4': 'video/mp4', '.webm': 'video/webm', '.glb': 'model/gltf-binary' };      /* .zip/.whl: the Python sandbox's standard library and packages (web/vendor/pyodide) */
 const CHESSBOOKS = path.join(__dirname, 'nomad', 'chessbooks');
 const myLibraryStore = require('./lib/mylibrary');                                                                  /* libraries imported by the user, by their page source */
 const myLibrary = (() => { let store = null; return () => (store || (store = myLibraryStore.create(DATA))); })();
@@ -279,8 +287,52 @@ const safeDir = require('./lib/safe-dir'), harnessLib = require('./lib/harness')
 const harnessStore = harnessLib.store(DATA), jcodeLib = require('./lib/harness-jcode'), nativeLib = require('./lib/harness-native');
 const hfLib = require('./lib/hf-gguf');
 const modelUses = require('./lib/model-uses'), codeFind = require('./lib/code-find'), openaiBridge = require('./lib/openai-bridge');
+const openset = require('./lib/openset');   /* a 27B ternary model run in WSL, reached over its OpenAI server */
+const effort = require('./lib/model-effort');
+const { modelRef } = require('./lib/mcode-providers');
+const ollamaEffortCache = new Map();
+async function ollamaEffort(name) {
+  const hit = ollamaEffortCache.get(name);
+  if (hit && Date.now() < hit.expires) return hit.profile;
+  const result = await ollamaJson('POST', '/api/show', { model: name }, 2500);
+  const profile = effort.ollamaProfile(result.data, name);
+  if (result.ok) {
+    if (ollamaEffortCache.size >= 256) ollamaEffortCache.delete(ollamaEffortCache.keys().next().value);
+    ollamaEffortCache.set(name, { profile, expires: Date.now() + 60000 });
+  }
+  return profile;
+}
+async function modelEffort(name, localOnly = false) {
+  if (!localOnly) {
+    if (name.startsWith('lms:')) return openaiBridge.effortProfile(name.slice(4));
+    if (name.startsWith('gguf:')) {
+      const model = await modelUses.byId(name.slice(5));
+      const meta = model?.format === 'gguf' && require('./lib/model-finder').readGgufHeader(model.path, 16 * 1048576, true);
+      return effort.templateProfile(meta, model?.name || name);
+    }
+    if (openset.handles(name) || name === 'free-auto') return effort.fallback;
+    if (/^claude-/i.test(name)) return effort.hostedProfile('anthropic', name);
+    const ref = modelRef(name);
+    if (ref) return effort.hostedProfile(ref.provider, ref.model.replace(/^models\//, ''));
+    if (cloud.isFreeProvider(name) || cloud.isNoKeyProvider(name)) return effort.fallback;
+  }
+  return new Promise(resolve => ensureOllama(up => resolve(up ? ollamaEffort(name) : effort.ollamaProfile(null, name))));
+}
+
+async function effortSettings(name, input, localOnly = false) {
+  if (!effort.validModel(name)) return { error: 'Choose an AI model.' };
+  if (input && input.value !== null && !effort.validValue(input.value)) return { error: 'Choose an effort level.' };
+  const profile = await modelEffort(name, localOnly);
+  if (input) {
+    if (input.value !== null && !profile.values.includes(input.value)) return { error: 'This model offers different effort levels now. Open Effort again to refresh.' };
+    effort.set(name, input.value);
+  }
+  const value = effort.saved(name);
+  return { ...profile, selected: profile.values.includes(value) ? value : null };
+}
 const globeLib = require('./lib/globe').create(DATA, cams);
-const directionsLib = require('./lib/directions').create({ dataDir: DATA, isOffline: () => offline.isAppOffline() });   /* 3D Globe directions: Photon autocomplete, OSRM alternatives, Open-Meteo elevation */
+const directionsLib = require('./lib/directions').create({ dataDir: DATA, isOffline: () => offline.isAppOffline() });
+globeLib.setOnPackDone(meta => directionsLib.roadsDownload({ id: 'pack-' + meta.id, name: meta.name, bbox: meta.bbox, packId: meta.id }));   /* a new offline map region also gets its roads */   /* 3D Globe directions: Photon autocomplete, OSRM alternatives, Open-Meteo elevation */
 /* the lines a command leaves behind after it has answered (a model finishing its pull, a craft run): the Agent tab
    asks for the new ones as it polls, so a long job can report while the page is still open */
 const CMDNOTE = { seq: 0, list: [] };
@@ -364,6 +416,15 @@ const mediaconv = require('./lib/mediaconv');
 /* phone access (lib/remote.js): off until switched on in Settings; these are the only things a phone can do */
 const remote = require('./lib/remote').create({ dataDir: DATA, webDir: WEB, mainPort: PORT, deferStart: true, loopback: process.env.MOUNDSHROUD_REMOTE_LOOPBACK === '1', routes: {
   'GET /api/status': async x => x.send(200, { ok: true, models: await localModels(), defaultModel: modelOrder.getDefault(DATA), agent: (s => ({ running: s.running, busy: s.busy, title: s.title }))(harness.state(1e12)), routines: (r => ({ unread: r.unread, running: r.running }))(routines.list()) }),
+  'GET /api/model-effort': async x => {
+    if (!(await localModels()).includes(x.q.model)) return x.send(400, { error: 'Pick a model on the PC.' });
+    return x.send(200, await effortSettings(x.q.model, null, true));
+  },
+  'POST /api/model-effort': async x => {
+    if (!(await localModels()).includes(x.b.model)) return x.send(400, { error: 'Pick a model on the PC.' });
+    const result = await effortSettings(x.b.model, x.b, true);
+    return x.send(result.error ? 400 : 200, result);
+  },
   'POST /api/chat': async x => {
     const ms = await localModels(), model = String(x.b.model || ''), msgs = Array.isArray(x.b.messages) ? x.b.messages.slice(-30) : [];
     if (!ms.includes(model)) return x.send(400, { error: 'Pick a model on the PC.' });
@@ -427,16 +488,56 @@ function serveFile(res, root, rel, req) {
   if (req && req.method === 'HEAD') return res.end();
   fs.createReadStream(f).pipe(res);
 }
-function chatsSearch(q) {
-  const toks = (q.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).filter(t => t.length > 2).slice(0, 8); if (!toks.length) return [];
-  let chats = []; try { chats = JSON.parse(fs.readFileSync(CHATS, 'utf8')); } catch (e) {}
+const { matcher: searchMatcher, excerpt: searchExcerpt } = require('./lib/search-match');
+function chatsSearch(q, match) {
+  const chats = U.readJson(CHATS, []);
   const out = [];
-  for (const c of chats) {
-    let best = null, score = 0;
-    for (const m of c.messages || []) { const t = (m.display || m.content || '').toLowerCase(); let s = 0; for (const k of toks) if (t.includes(k)) s++; if (s > score) { score = s; best = m; } }
-    if (score > 0) { const t = (best.display || best.content || '').replace(/\s+/g, ' '); const i = Math.max(0, t.toLowerCase().indexOf(toks.find(k => t.toLowerCase().includes(k)))); out.push({ id: c.id, title: c.title, snippet: t.slice(Math.max(0, i - 40), i + 140), score }); }
+  for (const c of Array.isArray(chats) ? chats : []) {
+    if (!c?.id) continue;
+    const messages = Array.isArray(c.messages) ? c.messages : Array.isArray(c.msgs) ? c.msgs : [];
+    let best = '', score = 0, message = -1;
+    messages.forEach((m, index) => {
+      if (!m || !['user', 'assistant'].includes(m.role)) return;
+      const text = m.content || m.display || '', value = match(text);
+      if (value > score) { best = text; score = value; message = index; }
+    });
+    const titleScore = match(c.title);
+    if (score || titleScore) out.push({ id: c.id, title: c.title || 'Chat',
+      snippet: searchExcerpt(best || messages[0]?.content, q), message, score: score + titleScore * 2, updated: c.updated || 0 });
   }
-  return out.sort((a, b) => b.score - a.score).slice(0, 5);
+  return out.sort((a, b) => b.score - a.score || b.updated - a.updated).slice(0, 8);
+}
+
+function searchBookTitles(match) {
+  const hits = [];
+  for (const { t, a, s, u, b, id } of kiwix.cachedClassics()) {
+    const score = match(t) * 2 || match(t + ' ' + (a || ''));
+    if (score) hits.push({ title: t, author: a, book: s, score,
+      url: u || '/wiki/content/' + b + '/' + encodeURIComponent(t.replace('/', '-').slice(0, 230)) + '.' + id });
+  }
+  for (const item of myLibrary().list()) {
+    const score = match(item.title) * 2;
+    if (score) hits.push({ title: item.title, book: 'My Library', score, url: '/api/lib/mine/' + encodeURIComponent(item.id) + '.html' });
+  }
+  return hits.sort((a, b) => b.score - a.score || a.title.length - b.title.length).slice(0, 8);
+}
+
+async function searchArchive(q) {
+  if (!kiwix.available()) return [];
+  let timer;
+  try {
+    return await Promise.race([
+      (async () => {
+        if (!await kiwix.ensureP()) return [];
+        const books = kiwix.books().map(book => book.name);
+        return (await kiwix.searchMulti(q, books, 12)).map(item => ({
+          title: item.title, url: item.link, book: item.bookTitle, snippet: item.snippet
+        }));
+      })(),
+      new Promise(resolve => { timer = setTimeout(() => resolve([]), 4000); })
+    ]);
+  } catch (error) { return []; }
+  finally { clearTimeout(timer); }
 }
 /* read the text in a picture with the OCR engine built into Windows (ocr.ps1) */
 const ocrImage = buf => new Promise(resolve => {
@@ -599,6 +700,7 @@ function allowedCaller(req) {
   return SELF.has(host) && (!org || SELF_ORIGIN.has(String(org).toLowerCase())) && (!sfs || sfs === 'same-origin' || sfs === 'none');
 }
 const formaStudio = require('./lib/forma-studio').create(DATA);
+const learnGames = require('./lib/learn-games').create({ web: WEB, data: DATA });     /* Games > Learn by Playing: bundled Game-Anything games and AI-made ones, served on the library address */
 async function handleAppRequest(req, res) {
   const u = new URL(req.url, 'http://127.0.0.1'); const url = u.pathname, q = u.searchParams;
   const host = String(req.headers.host || '').toLowerCase();
@@ -850,6 +952,10 @@ if (url === '/api/models') {
     // Free LLM provider
     cloudList = cs.models.map(m => ({ name: m.id, size: 0, cloud: true, label: '☁ ' + m.name + (m.note ? ' - ' + m.note : ''), provider: cs.provider }));
   }
+  /* openset-llm: a 27B model run in WSL; offered when installed, started on first use */
+  if (await openset.installed().catch(() => false)) {
+    cloudList = cloudList.concat([{ name: openset.MODEL_ID, size: 5935527936, label: '🖥 openset-llm · 27B ternary (WSL)', openset: true }]);
+  }
   return ensureOllama(up => {
     if (!up) return json(res, 200, { ollama: false, cloud: cs.on, defaultModel: def, models: modelOrder.sortModels(cloudList, def), provider: cs.provider, hardware: hw });
     http.get({ ...OLLAMA, path: '/api/tags' }, r => { let b = ''; r.on('data', c => b += c); r.on('end', () => { try { const j = JSON.parse(b); const all = (j.models || []).map(m => ({ name: m.name, size: m.size || 0 })).concat(cloudList); json(res, 200, { ollama: true, cloud: cs.on, defaultModel: def, models: modelOrder.sortModels(all, def), provider: cs.provider, hardware: hw }); } catch (e) { json(res, 200, { ollama: true, cloud: cs.on, defaultModel: def, models: modelOrder.sortModels(cloudList, def), provider: cs.provider, hardware: hw }); } }); })
@@ -859,6 +965,9 @@ if (url === '/api/models') {
 /* ---- the AI engine and the small Qwen family that come with the app (lib/ollama-bundle.js) ---- */
 if (url === '/api/ollama') return json(res, 200, Object.assign(await ollamaBundle.status(), { job: ollamaBundle.state() }));
 if (url === '/api/ollama/setup' && req.method === 'POST') return ensureOllama(() => json(res, 200, { ok: true, job: ollamaBundle.setup() }));
+/* ---- openset-llm: the 27B ternary model run in WSL (lib/openset.js) ---- */
+if (url === '/api/openset/status' && req.method === 'GET') return json(res, 200, await openset.status());
+if (url === '/api/openset/start' && req.method === 'POST') { const ok = await openset.ensureUp(); return json(res, 200, { ok, model: openset.MODEL_ID }); }
 /* ---- every AI model on this PC, each with a use (lib/model-uses.js) ---- */
 /* Deep Eye (real): the upstream Python tool lives in tools/deep-eye and runs as a local process */
 if (url === '/api/deepeye/status' && req.method === 'GET') return json(res, 200, deepeye.status());
@@ -896,8 +1005,19 @@ if (url === '/api/models/stats' && req.method === 'GET') {
     return json(res, 200, { ok: false, error: error.message, models: [] });
   }
 }
+/* Games > Learn by Playing (lib/learn-games.js): the list, a check of a generated page, saving, reading and deleting AI-made games */
+if (url === '/api/learn/list' && req.method === 'GET') return json(res, 200, learnGames.list());
+if (url === '/api/learn/check' && req.method === 'POST') { let b = {}; try { b = JSON.parse(await body(req)); } catch (e) { } return json(res, 200, { problems: learnGames.check(b.html) }); }
+if (url === '/api/learn/save' && req.method === 'POST') { let b = {}; try { b = JSON.parse(await body(req)); } catch (e) { } return json(res, 200, learnGames.save(b)); }
+if (url === '/api/learn/read' && req.method === 'GET') { const g = learnGames.read(q.get('slug')); return g ? json(res, 200, g) : json(res, 404, { error: 'No such game' }); }
+if (url === '/api/learn/delete' && req.method === 'POST') { let b = {}; try { b = JSON.parse(await body(req)); } catch (e) { } return json(res, 200, { ok: learnGames.remove(b.slug) }); }
 /* AI: a local model, or a cloud provider (Anthropic or Free LLM) when the user has saved a key.
    Both answer in the same shape, so every feature in the app (chat, the buddy, quizzes, documents, the chess coach) works with either. */
+if (url === '/api/model-effort' && ['GET', 'POST'].includes(req.method)) {
+  const input = req.method === 'POST' ? await jbody(req, 4000) : null;
+  const result = await effortSettings(input?.model ?? q.get('model'), input);
+  return json(res, result.error ? 400 : 200, result);
+}
 if (url === '/api/chat' && req.method === 'POST') {
   let payload = await body(req);
   let b = null; try { b = JSON.parse(payload); } catch (e) { b = null; }
@@ -905,12 +1025,13 @@ if (url === '/api/chat' && req.method === 'POST') {
   const playgroundChat = surface === 'playground';
   const chessChat = surface === 'chess';
   const localChat = playgroundChat || chessChat;
+  const projectChat = surface === 'main' && q.get('project') === 'local';
   if (surface === 'main' || localChat) {
     const name = chessChat ? 'Chess' : playgroundChat ? 'Playground chat' : 'Main Chat';
     if (!b || typeof b.model !== 'string' || !b.model.trim() || /^any:/i.test(b.model) || !Array.isArray(b.messages)) {
       return json(res, 400, { error: name + ' requires a chat model and messages.' });
     }
-    if (localChat && /(?:^free-|^claude-|(?:^|[-:])cloud$|embed)/i.test(b.model)) {
+    if ((localChat || projectChat) && /(?:^free-|^claude-|(?:^|[-:])cloud$|embed)/i.test(b.model)) {
       return json(res, 400, { error: name + ' requires an installed local chat model.' });
     }
     // Keep these surfaces text-only, with optional images in Main Chat.
@@ -924,6 +1045,7 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (!messages.some(m => m.role === 'user')) return json(res, 400, { error: name + ' requires a user message.' });
     b = { model: b.model, stream: b.stream === true, messages,
       think: typeof b.think === 'boolean' ? b.think : undefined,
+      ignoreEffort: b.ignoreEffort === true,
       keep_alive: typeof b.keep_alive === 'string' ? b.keep_alive : undefined,
       options: b.options ? {
         temperature: Number.isFinite(b.options.temperature) ? b.options.temperature : undefined,
@@ -938,18 +1060,25 @@ if (url === '/api/chat' && req.method === 'POST') {
     return;
   }
   /* LM Studio models (lms:…) and GGUF files run directly (gguf:…) go through lib/openai-bridge.js */
-  if (!localChat && b && openaiBridge.handles(b.model)) return openaiBridge.chat(b, res, { modelUses, llama: require('./lib/llama-runner') });
+  const applyEffort = async profile => {
+    const value = b.ignoreEffort ? undefined : effort.saved(b.model);
+    return value === undefined ? b : effort.apply(b, await profile(), value);
+  };
+  if (!localChat && !projectChat && b && openaiBridge.handles(b.model)) return openaiBridge.chat(await applyEffort(() => modelEffort(b.model)), res, { modelUses, llama: require('./lib/llama-runner') });
+  /* openset-llm: the 27B ternary model in WSL, started on first use (lib/openset.js) */
+  if (!localChat && !projectChat && b && openset.handles(b.model)) return openset.chat(await applyEffort(() => effort.fallback), res);
   const cc = cloud.cfg();
   /* the free pool: try every free route in turn; if not one of them answers, the model on this PC does */
   if (b && b.model === 'free-auto') {
-    if (b.stream) return freeRoute.stream(b, res).then(async handled => {
+    const routed = await applyEffort(() => effort.fallback);
+    if (b.stream) return freeRoute.stream(routed, res).then(async handled => {
       if (handled) return;
       const local = await localModelName().catch(() => '');
       if (local) { cloud.set({ local }); return ollamaChat(JSON.stringify(Object.assign({}, b, { model: local })), res); }
       res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ error: 'No free route answered and there is no model on this PC to fall back to.' }) + '\n');
     });
-    return freeRoute.once(b, async (err, r) => {
+    return freeRoute.once(routed, async (err, r) => {
       if (r) return json(res, 200, r);
       const local = await localModelName().catch(() => '');
       if (local) { cloud.set({ local }); return ollamaChat(JSON.stringify(Object.assign({}, b, { model: local })), res); }
@@ -971,10 +1100,10 @@ if (url === '/api/chat' && req.method === 'POST') {
         request.on('error', () => resolve(''));
       });
       const j = JSON.parse(r || '{}');
-      return (j.models || []).some(m => m.name === b.model);
+      return (j.models || []).some(m => m.name === b.model && (!projectChat || (!m.remote_model && !m.remote_host)));
     } catch (e) { return false; }
   })();
-  if (localChat) {
+  if (localChat || projectChat) {
     if (!isLocalModel) return json(res, 404, { error: 'The selected local model is unavailable.' });
     return ollamaChat(payload, res);
   }
@@ -990,16 +1119,19 @@ if (url === '/api/chat' && req.method === 'POST') {
     delete b.tools;
   }
   if (isAnthropic) {
+    b = await applyEffort(() => effort.hostedProfile('anthropic', b.model));
     if (b.stream) return cloud.streamTo(b, res);
     return cloud.once(b, r => json(res, 200, r));
   }
   if (isFree) {
+    b = await applyEffort(() => effort.fallback);
     /* a provider that fails must answer with an error; a rejection used to leave the page waiting for ever */
     const fail = e => { try { if (!res.headersSent) json(res, 502, { error: 'That free provider did not answer: ' + String((e && e.message) || e) }); else res.end(); } catch (x) { } };
     if (b.stream) return Promise.resolve(cloud.streamFree(cc.provider, b, res)).catch(fail);
     return Promise.resolve(cloud.callFree(cc.provider, b, r => json(res, 200, r))).catch(fail);
   }
   if (isNoKey) {
+    b = await applyEffort(() => effort.fallback);
     if (b.stream) return cloud.streamNoKey(cc.provider, b, res);
     return cloud.callNoKey(cc.provider, b, r => json(res, 200, r));
   }
@@ -1154,6 +1286,8 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/globe/roads' && req.method === 'GET') return json(res, 200, directionsLib.roadsList());
     if (url === '/api/globe/roads/download' && req.method === 'POST') return json(res, 200, directionsLib.roadsDownload(await jbody(req, 1e4)));
     if (url === '/api/globe/roads/delete' && req.method === 'POST') return json(res, 200, directionsLib.roadsRemove((await jbody(req, 1e4)).id));
+    if (url === '/api/globe/roads/lines') return json(res, 200, directionsLib.roadsLines({ s: q.get('s'), n: q.get('n'), w: q.get('w'), e: q.get('e'), z: q.get('z') }));
+    if (url === '/api/globe/roads/extract/delete' && req.method === 'POST') return json(res, 200, directionsLib.extractRemove((await jbody(req, 1e4)).file));
     if (url === '/api/globe/feed') return json(res, 200, await globeLib.getFeed(q.get('k') || '', q));
     if (url === '/api/globe/cache/clear' && req.method === 'POST') return json(res, 200, globeLib.clearCache());
     if (url === '/api/globe/packs' && req.method === 'GET') return json(res, 200, globeLib.listPacks());
@@ -1206,7 +1340,7 @@ if (url === '/api/chat' && req.method === 'POST') {
     if (url === '/api/lib/mine') return json(res, 200, { libraries: myLibrary().list() });
     if (url === '/api/lib/mine/import' && req.method === 'POST') {
       const body = await jbody(req, 3e6);
-      return json(res, 200, myLibrary().save({ title: body.title, html: body.html }));
+      return json(res, 200, myLibrary().save({ title: body.title, html: body.html, plainText: body.plainText === true }));
     }
     if (url === '/api/lib/mine/remove' && req.method === 'POST') { const body = await jbody(req, 1e4); return json(res, 200, myLibrary().remove(body.id)); }
     if (url.startsWith('/api/lib/mine/')) {
@@ -1224,6 +1358,15 @@ if (url === '/api/chat' && req.method === 'POST') {
       const { link } = await jbody(req, 1e5); if (!/^\/wiki\//.test(link || '')) return json(res, 200, { text: '' });
       if (!(await kiwix.ensureP())) return json(res, 200, { text: '' });
       try { return json(res, 200, { text: await kiwix.text(link, 14000) }); } catch (e) { return json(res, 200, { text: '' }); }
+    }
+    if (url === '/api/lib/book-page' && req.method === 'POST') {
+      const { link } = await jbody(req, 4000);
+      const html = await kiwix.bookPage(link);
+      return json(res, html === null ? 404 : 200, html === null ? { error: 'Offline book page unavailable.' } : { html });
+    }
+    if (url === '/api/lib/book-preview' && req.method === 'POST') {
+      const preview = await require('./lib/book-preview').preview(await jbody(req, 8000));
+      return json(res, preview ? 200 : 404, preview || { error: 'Book preview unavailable.' });
     }
     /* ---- Python packages for the code sandboxes (moundshell pip install): wheels in data\python-libs ---- */
     if (url === '/api/pylibs') return json(res, 200, { packages: pylibs.list() });
@@ -1590,6 +1733,8 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
       if (cmd === 'reach') { if (!h.setReach) return json(res, 200, only); return json(res, 200, h.setReach(!!v)); }
       if (cmd === 'think') { if (!h.setThink) return json(res, 200, only); return json(res, 200, h.setThink(!!v)); }
       if (cmd === 'turbo') { if (!h.setTurbo) return json(res, 200, only); return json(res, 200, h.setTurbo(!!v)); }
+      if (cmd === 'undo') { if (!h.undo) return json(res, 200, only); return json(res, 200, v === 'list' ? { ok: true, turns: h.undoList() } : h.undo(Math.max(1, Math.min(20, +v || 1)))); }
+      if (cmd === 'mcp') { if (!h.mcpStatus) return json(res, 200, only); return json(res, 200, Object.assign({ ok: true }, h.mcpStatus())); }
       if (cmd === 'model') {
         if (harnessKind !== 'native') return json(res, 200, only);
         const cur = h.state(1e12);
@@ -1675,6 +1820,10 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/notes') return json(res, 200, { folder: store.NOTES, notes: store.notesList() });
     if (url === '/api/notes/get') { const n = store.noteGet(q.get('id') || ''); return n ? json(res, 200, n) : json(res, 404, { error: 'not found' }); }
     if (url === '/api/notes/save' && req.method === 'POST') return json(res, 200, store.noteSave(await jbody(req, 4e6)));
+    if (url === '/api/notes/capture' && req.method === 'POST') {
+      const result = store.noteCapture((await jbody(req, 4e6)) || {});
+      return json(res, result.error ? 400 : 200, result);
+    }
     /* ---- Studio > Sketchpad: a finished picture saved as a file in Pictures\Moundshroud Sketches ---- */
     if (url === '/api/sketch/save' && req.method === 'POST') return json(res, 200, require('./lib/sketch-save').save(await jbody(req, 60e6)));
     if (url === '/api/notes/rename' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, store.noteRename(b.id, b.title)); }
@@ -2281,15 +2430,18 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
     if (url === '/api/thesaurus') { try { return json(res, 200, await thesaurus.lookup(q.get('word'))); } catch (e) { return json(res, 200, { error: String(e.message) }); } }
     /* ---- one search for everything ---- */
     if (url === '/api/search' && req.method === 'POST') {
-      const qq = String((await jbody(req, 1e5)).q || '').trim(); if (!qq) return json(res, 200, { notes: [], docs: [], chats: [], library: [] });
-      const d = await docs.searchSmart(qq, 8, ['doc', 'note']);
-      let lib = [];
-      if (kiwix.available() && await kiwix.ensureP()) {
-        const bl = kiwix.books().slice(0, 8);
-        const rs = await Promise.all(bl.map(async b => { try { return (await Promise.race([kiwix.search(b.name, qq, 2), new Promise((_, rj) => setTimeout(() => rj(new Error('slow')), 4000))])).map(i => ({ title: i.title, url: i.link, book: b.title })); } catch (e) { return []; } }));
-        lib = rs.flat().slice(0, 12);
-      }
-      return json(res, 200, { notes: d.filter(x => x.kind === 'note'), docs: d.filter(x => x.kind === 'doc'), chats: chatsSearch(qq), library: lib });
+      const b = await jbody(req, 3e4), q = String(b.q || '').trim().slice(0, 180);
+      if (!q) return json(res, 200, { notes: [], docs: [], chats: [], books: [], library: [], coding: [] });
+      if (b.scope === 'archive') return json(res, 200, { library: await searchArchive(q) });
+      if (b.scope === 'coding') return json(res, 200, { coding: await codeWorkspace.searchFiles(Array.isArray(b.folders) ? b.folders : [], q) });
+      const match = searchMatcher(q);
+      const noteHits = docs.search(q, 8, ['note']);
+      const notePaths = new Set(noteHits.map(item => item.path));
+      const notes = store.notesList().filter(item => !notePaths.has(item.path) && match(item.title)).slice(0, 8);
+      const files = docs.search(q, 8, ['doc']).map(item => ({ ...item, text: String(item.text || '').slice(0, 1200) }));
+      return json(res, 200, { notes: [...noteHits, ...notes].slice(0, 10).map(({ id, path, title, snippet }) => ({ id, path, title, snippet })), docs: files,
+        chats: chatsSearch(q, match), books: searchBookTitles(match),
+        library: b.scope === 'personal' ? [] : await searchArchive(q) });
     }
     /* ---- Search tab: one question across every library, your documents and notes ---- */
     if (url === '/api/web/search' && req.method === 'POST') {
@@ -2338,6 +2490,7 @@ function handleLibRequest(req, res) {
   const app = host === 'moundshroud-lib' ? 'app://moundshroud' : ('http://' + host.split(':')[0] + ':' + PORT), url = req.url.split('#')[0];
   const sec = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin', 'Content-Security-Policy': libCsp(app), 'Cache-Control': 'no-cache' };
   if (url === '/__bridge.js') { return fs.readFile(path.join(WEB, 'lib-bridge.js'), (e, b) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, Object.assign({ 'Content-Type': 'application/javascript; charset=utf-8' }, sec)); res.end(b); }); }
+  if (learnGames.serve(url, res, sec)) return;                                        /* Learn by Playing games: their scripts stay on this address */
   if (!url.startsWith('/wiki/')) { res.writeHead(404, sec); return res.end(); }
   kiwix.ensure(ok => {
     if (!ok) { res.writeHead(503, Object.assign({ 'Content-Type': 'text/plain' }, sec)); return res.end('The offline library is not installed'); }

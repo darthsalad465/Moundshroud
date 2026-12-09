@@ -7,7 +7,7 @@
     desc: 'An original pixel-art fantasy adventure in four chapters: explore, talk, trade, make allies and fight (or calm) your way through. Saves your progress. Arrow keys or WASD to move, Z to talk, Esc for the menu.',
     mount(el, api) {
       el.style.padding = '0'; el.style.alignItems = 'stretch';
-      el.innerHTML = '<iframe id="mwframe" src="/web/games/middlewatch/index.html" title="Middle Watch" allow="autoplay; fullscreen" style="flex:1;width:100%;min-height:calc(100vh - 150px);border:0;background:#16111c"></iframe>';
+      el.innerHTML = '<iframe id="mwframe" src="/web/games/middlewatch/index.html" title="Middle Watch" allow="autoplay; fullscreen" style="flex:1;width:100%;min-height:0;height:100%;border:0;background:#16111c"></iframe>';
       const f = el.querySelector('#mwframe'); f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) { } });
       try { api.hud('Esc opens the game menu'); } catch (e) { }
       try { A.music && A.music.stop(); } catch (e) { }                       // the game has its own music

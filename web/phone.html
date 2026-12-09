@@ -8,34 +8,49 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="stylesheet" href="/phone.css">
-<title>Moundshroud</title>
+<meta name="apple-mobile-web-app-title" content="Moundshroud Pocket">
+<title>Moundshroud Pocket</title>
 </head>
 <body>
-<div id="lock" class="lock" hidden>
+<form id="lock" class="lock" hidden>
   <img src="/icon.png" alt="" width="84" height="84">
-  <h1>Moundshroud</h1>
+  <h1>Moundshroud Pocket</h1>
   <p class="mute">Enter the PIN you set on the PC (Settings › Phone access).</p>
-  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN">
-  <button id="unlock" class="pri">Unlock</button>
-  <p id="lockmsg" class="bad"></p>
-</div>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN" aria-label="Phone access PIN" required>
+  <button id="unlock" type="submit" class="pri">Unlock</button>
+  <p id="lockmsg" class="bad" role="status"></p>
+</form>
 <div id="app" class="app" hidden>
-  <header><b>Moundshroud</b><span id="hstat" class="mute small"></span><button id="lockbtn" class="ghost" title="Lock this phone">🔒</button></header>
-  <nav><button data-tab="chat" class="on">💬 Chat</button><button data-tab="agent">🤖 Agent</button><button data-tab="routines">⏱ Routines<span id="rbadge" class="badge" hidden></span></button></nav>
+  <header aria-label="Moundshroud Pocket"><b>Moundshroud <span>Pocket</span></b><span id="hstat" class="mute small"></span><button id="lockbtn" class="ghost" aria-label="Lock Pocket">Lock</button></header>
   <main>
     <section id="t-chat">
-      <div class="bar"><select id="model"></select><button id="newchat" class="ghost">✎ New</button></div>
-      <div id="msgs" class="msgs"></div>
-      <form id="cform" class="composer"><textarea id="cin" rows="1" placeholder="Message, or “make me an image of…”"></textarea><button class="pri send" aria-label="Send">↑</button></form>
+      <div class="bar chat-bar"><select id="model" aria-label="Chat model"></select><button id="newchat" class="ghost" aria-label="New chat">New chat</button></div>
+      <div id="msgs" class="msgs" role="region" aria-label="Chat messages" tabindex="0"></div>
+      <form id="cform" class="composer"><textarea id="cin" rows="1" placeholder="Message your model…" aria-label="Chat message"></textarea><button id="chat-send" class="pri send" aria-label="Send message">↑</button></form>
+    </section>
+    <section id="t-compare" hidden>
+      <div id="compare-scroll" class="compare-scroll" role="region" aria-label="Model comparison" tabindex="0">
+        <div class="compare-models">
+          <label>Model A<select id="compare-a"></select></label>
+          <label>Model B<select id="compare-b"></select></label>
+        </div>
+        <p class="compare-status mute small" id="compare-status" role="status"></p>
+        <div class="compare-grid" id="compare-results" hidden>
+          <article><h2 id="compare-name-a"></h2><div class="compare-answer" id="compare-answer-a" aria-labelledby="compare-name-a"></div></article>
+          <article><h2 id="compare-name-b"></h2><div class="compare-answer" id="compare-answer-b" aria-labelledby="compare-name-b"></div></article>
+        </div>
+      </div>
+      <form id="compare-form" class="composer"><textarea id="compare-input" rows="1" aria-label="Prompt for both models" placeholder="Ask both models…" required></textarea><button id="compare-send" type="submit" class="pri">Compare</button></form>
     </section>
     <section id="t-agent" hidden>
-      <div class="bar"><button id="anew" class="ghost">✎ New session</button><button id="alist" class="ghost">🕘 Sessions</button><span id="astat" class="mute small"></span><button id="astop" class="ghost bad" hidden>■ Stop</button></div>
+      <div class="bar agent-bar"><button id="anew" class="ghost">New session</button><button id="alist" class="ghost">Sessions</button><button id="astop" class="ghost bad" hidden>Stop</button><span id="astat" class="mute small" role="status"></span></div>
       <div id="sess" class="sess" hidden></div>
       <div id="amsgs" class="msgs"></div>
-      <form id="aform" class="composer"><textarea id="ain" rows="1" placeholder="Tell the agent what to build or fix…"></textarea><button class="pri send" aria-label="Send">↑</button></form>
+      <form id="aform" class="composer"><textarea id="ain" rows="1" placeholder="Ask the coding agent…" aria-label="Message the coding agent"></textarea><button class="pri send" aria-label="Send to agent">↑</button></form>
     </section>
     <section id="t-routines" hidden><div id="rbody" class="pad"></div></section>
   </main>
+  <nav aria-label="Pocket views"><button data-tab="chat" class="on" aria-pressed="true">Chat</button><button data-tab="compare" aria-pressed="false">Compare</button><button data-tab="agent" aria-pressed="false">Agent</button><button data-tab="routines" aria-pressed="false">Routines<span id="rbadge" class="badge" hidden></span></button></nav>
 </div>
 <script src="/phone.js"></script>
 </body>

@@ -21,7 +21,7 @@ const CollabRoom = (() => {
     const people = new Map();
     const seen = new Set();
     let sequence = 0, messageBytes = 0;
-    const newPerson = id => ({ id, name: id === 'host' ? 'Host' : '', model: '', focus: '', cursorLine: 0, cursorCol: 0, ghLogin: '', ghNoreply: '', online: true,
+    const newPerson = id => ({ id, name: id === 'host' ? 'Host' : '', model: '', focus: '', cursorLine: 0, cursorCol: 0, fp: '', ghLogin: '', ghNoreply: '', online: true,
       typing: 0, thinking: false, joined: clock(), ...metric() });
 
     function members(ids) {
@@ -46,6 +46,7 @@ const CollabRoom = (() => {
         name: name(proposal.name) || person.name, model: model(proposal.model), focus: label(proposal.focus, 120),
         cursorLine: Math.max(0, Math.min(999999, Math.trunc(Number(proposal.cursorLine) || 0))),
         cursorCol: Math.max(0, Math.min(9999, Math.trunc(Number(proposal.cursorCol) || 0))),
+        fp: typeof proposal.fp === 'string' && /^[A-F0-9]{4}(?:-[A-F0-9]{4}){3}$/i.test(proposal.fp.trim()) ? proposal.fp.trim().toUpperCase() : (person.fp || ''),
         ghLogin: proposal.ghLogin !== undefined ? ghLogin(proposal.ghLogin) : (person.ghLogin || ''),
         ghNoreply: proposal.ghNoreply !== undefined ? ghNoreply(proposal.ghNoreply) : (person.ghNoreply || ''),
         typing: proposal.typing === true ? clock() + 3600 : 0, thinking: proposal.thinking === true

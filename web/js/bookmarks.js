@@ -73,7 +73,17 @@
     } catch (e) { return false; }
   }
   /* the page may still be growing (images, long book pages): try a few times */
-  function restore(fr, s) { if (!s) return; if (fr && fr.lf) return fr.lf.restore(s); [30, 400, 1400].forEach(ms => setTimeout(() => apply(fr, s), ms)); }
+  function restore(fr, s) {
+    if (!s) return;
+    if (fr && fr.lf) return fr.lf.restore(s);
+    let found = false;
+    const d = fr?.contentDocument;
+    [30, 400, 1400].forEach(ms => setTimeout(() => {
+      if (found || (d && fr.contentDocument !== d)) return;
+      if (d && s.quote) found = !!window.MoundshroudBookText?.goToQuote(fr.contentWindow, s);
+      if (!found) apply(fr, s);
+    }, ms));
+  }
   /* remember the last place read in each page */
   function track(fr, url) {
     if (!url || !fr) return;

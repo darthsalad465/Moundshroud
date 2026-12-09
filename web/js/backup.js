@@ -1,7 +1,7 @@
 // Full backup and restore: one zip holding the server data (notes, flashcards, chats, prompts, reminders...) and everything this window remembers
 // (settings, progress, chess careers and ratings, scores, favourites, playlists, weather and sky logs...). Used by Settings and Tools > Storage.
 (() => {
-  const KEYRE = /^(oa_|middlewatch\.)/, enc = new TextEncoder(), dec = new TextDecoder();
+  const KEYRE = /^(oa_|middlewatch\.|gambitroad\.)/, enc = new TextEncoder(), dec = new TextDecoder();
   const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   const crc = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = crcT[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   const fmt = b => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';

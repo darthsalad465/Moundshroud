@@ -40,6 +40,9 @@
       css: t => post(fr, 'css', { css: t }), zoom: z => post(fr, 'zoom', { z }), restore: s => post(fr, 'restore', { s }),
       find: (q, back) => post(fr, 'find', { q, back: !!back }, true), clearFind: () => post(fr, 'clearFind'), print: () => post(fr, 'print'),
       reload: () => post(fr, 'reload'), stop: () => post(fr, 'stop'), text: () => post(fr, 'text', null, true).then(t => t || ''), snap: () => post(fr, 'snap', null, true), focus: () => post(fr, 'focus'),
+      bookText: selection => post(fr, 'bookText', { selection }, true),
+      selection: () => post(fr, 'selection', null, true),
+      bookPage: direction => post(fr, 'bookPage', { direction }, true),
       source: () => post(fr, 'source', null, true).then(t => t || ''),
       go: u => { fr.src = src(u); }
     };

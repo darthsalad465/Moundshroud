@@ -9,7 +9,7 @@
     desc: 'Live a life in Rome: choose who you are, walk the city, talk with any Roman in the street through the local AI (and get jobs from them), debate on the Senate floor, take provinces by war, fight real-time battles as the general on the field, build your domus and climb from nobody to Princeps. Play your own career in 63 BC or the life of Julius Caesar. A role-playing game and a battle simulator in one, with its own music.',
     mount(el, api) {
       el.style.padding = '0'; el.style.alignItems = 'stretch';
-      el.innerHTML = '<iframe id="impframe" src="/web/games/imperium/index.html" title="Imperium" allow="autoplay; fullscreen" style="flex:1;width:100%;min-height:calc(100vh - 150px);border:0;background:#1a1208"></iframe>';
+      el.innerHTML = '<iframe id="impframe" src="/web/games/imperium/index.html" title="Imperium" allow="autoplay; fullscreen" style="flex:1;width:100%;min-height:0;height:100%;border:0;background:#1a1208"></iframe>';
       const f = el.querySelector('#impframe');
       f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) { } });
       try { api.hud('WASD to walk · E to enter · Esc to close'); } catch (e) { }

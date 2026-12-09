@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-12-08';
+  const GUIDE_UPDATED = '2026-12-09';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -26,10 +26,19 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-12-09', [
+      '<b>🎓 Learn by Playing.</b> A new section in <b>Games</b> has 16 learning games from Game-Anything (sorting algorithms, chords, courtroom evidence, orbits, triage, genetics, monetary policy and more): to win you have to use the idea. <b>✨ Make a learning game</b> turns any topic into a new game with your chosen AI model. It designs the rules, writes the game, checks it, fixes what breaks, and keeps it under <b>Your games</b>, where <b>✏️ Change it</b> improves it from your description. Games run from the library\'s separate address, so they cannot reach your files or the app.',
+      '<b>🛠 Moundshroud Code grows up.</b> <b>/undo</b> puts back the files the last turn changed. An <b>AGENTS.md</b> in the project is read as its instructions. With <b>/net on</b> it can search the web and read pages as short numbered lists it follows by number. Every edit to a .js, .json or .py file is syntax-checked and errors go straight back to it, and a new check_code tool runs the project\'s tsc and eslint. It can use tools from <b>MCP servers</b> listed in mcp.json (<b>/mcp</b>). A 30-job bench (scripts\\harness-bench.js) scores any model, and <code>node scripts\\build-mcode.js</code> makes a standalone mcode.exe with its own Node and llama.cpp plus an installer.',
+    ]],
     ['2026-12-08', [
+      '<b>♞ Gambit Road.</b> A new chess RPG in <b>Games &rarr; Arcade</b>, built on Middle Watch\'s engine with a look of its own: the ground is laid out in board squares, people are carved chess pieces, and the menus are ebony and brass in a book typeface. Walk the road through four chapters, talk to people, shop, take quests, and gather an army of pieces. Touching a wandering enemy starts a battle: a real chess game on a board sized to the fight, played with the pieces you choose to bring. Captured pieces are hurt, not lost, and an inn or watchfire heals them. Survivors gain levels, and a seasoned pawn can be promoted. Named players challenge you to ordinary 8x8 duels. Saves are included in Tools &rarr; Storage &rarr; Export settings and progress.',
       '<b>⚔ Chess Wars.</b> A new <b>Wars</b> tab in Chess plays battles on boards from 36 to 1,024 squares with any armies. The <b>Sandbox</b> sets the board size and how many of each piece each side gets (uneven armies are fine) against the computer or a second player on this PC. Each side places its own army in a formation on its home rows before the fight. The <b>Campaign</b> has ten battles that grow to a 24&times;24 war, and your wins are saved. Kings are captured rather than checkmated, and pawns become queens on the far edge.',
+      '<b>🤖 Each answer names its model.</b> Under every answer in Main Chat, next to the time, is the model that wrote it, read from the reply itself. When the model you picked cannot run and another one answers instead, it says so, for example <i>🤖 lfm3-omni-2b (instead of qwen3.5:9b)</i>. The name is saved with the chat.',
+      '<b>💭 Show thinking works with Turbo on.</b> OpenWhip Turbo Speed was switching thinking off on every chat request, so ticking Show thinking or Think harder showed nothing. Turbo now leaves thinking on when you ask for it. When Show thinking is on and a model still sends no thinking (many models skip it on easy questions), the answer says <i>💭 no thinking shared</i>.',
+      '<b>🖥 Bigger model with openset-llm.</b> A 27-billion-parameter ternary model (opensetlabs/openset-llm, Qwen3.8 27B) now runs on this PC through WSL and appears in the chat model picker as <b>openset-llm</b>. Pick it like any model; the app starts its server in WSL on first use, which takes about 90 seconds to load the 5.6 GB model. It runs on the processor alone, slower than openset\'s quoted 17 to 20 words a second because its speed-up add-on is not installed. It needs WSL2 with the engine and model installed under <code>~/.openset-llm</code> in the Linux home, and everything stays on this PC.',
     ]],
     ['2026-12-07', [
+      '<b>🧭 Directions on the 3D Globe.</b> Press <b>🧭 Directions</b> on the globe, type a start and a destination (any address or place in the world, or <code>lat, lon</code>) and pick from the suggestions as you type. Add up to 5 stops, or set any point with 📍 and a click on the map. Choose 🚗 Drive, 🚲 Cycle or 🚶 Walk to get up to 3 routes drawn on the globe; click a route card or a line to select it. Each route shows distance, time, arrival time, average speed, highway and likely toll distance, ferries, turns, roundabouts, climb and descent with an elevation profile, fuel and CO₂ (driving) or energy (cycling and walking), and turn-by-turn steps you can click or copy. <b>Directions work offline</b> on saved roads: every new offline map region saves its roads too, and <b>🛣️ Offline roads</b> in the panel saves roads for the map view or for regions you already downloaded. When an offline trip has no saved roads, <b>🛣️ Save roads for this trip</b> saves them in one press. Saved roads are drawn on the map (orange motorways, yellow main roads, white streets) so you can see where offline directions work. When the Overpass road servers are busy, roads come from a Geofabrik country file instead, downloaded once and reused; any <code>.osm.pbf</code> file copied into <code>data\\globe-roads\\_extracts</code> is used too. With no road data the panel shows the straight-line distance.',
       '<b>🐉 Ghidra decompiler in the Reverse engineering lab.</b> After you drop a program into Cyber › 🔬 Reverse engineering lab, <b>Decompile with Ghidra</b> shows each function as readable C in a panel on the same page, with a filter and <b>Save all as .c</b>. The first use offers <b>Install Ghidra</b>: a one-time download of about 600 MB (Ghidra and its Java) into <code>engines\\ghidra</code>. Ghidra runs headless, so it never opens its own window, and it only reads the file.',
     ]],
     ['2026-12-04', [
@@ -380,6 +389,8 @@
 <ul>
 <li>Type a question and press <kbd>Enter</kbd> (<kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line). <b>Stop</b> interrupts an answer.</li>
 <li>The model picker switches between chat models. Main Chat replies with text and code. <b>Think harder</b> lets the model reason step by step first - slower, but better for maths, logic and tricky questions. <b>💭 Show thinking</b> lets you watch that reasoning while the model works.</li>
+<li>Under each answer is the model that wrote it (🤖), how long it took, and <i>(instead of …)</i> when another model answered because the one you picked could not run. With <b>💭 Show thinking</b> on, an answer from a model that sent no thinking says <i>💭 no thinking shared</i>.</li>
+<li>When WSL has openset-llm installed, the picker also offers <b>openset-llm</b>, a 27-billion-parameter model (Qwen3.8 27B) that runs on the processor through WSL. The app starts its server on first use (about 90 seconds to load), then it answers like any other model, all on this PC.</li>
 <li><b>Use my files</b> and <b>Use libraries</b> make Moundshroud look in your documents and the offline books first. Small <span class="src">[1] source</span> chips appear under the answer - click one to open the exact page or file.</li>
 <li>Hover an answer for <b>Copy</b>, <b>Listen</b> (reads it aloud), <b>Redo</b>, <b>Save to note</b> and <b>Make flashcards</b>. Hover your own message to <b>Edit</b> it.</li>
 <li><b>Prompts</b> (next to Send) opens your saved prompts - reply to a message, proofread, explain simply and more. Type or paste text first, then pick one. Edit them in Prepare &rarr; Prompts.</li>
@@ -556,6 +567,16 @@
 <li><b>Stop</b> ends what it is doing. <b>Continue</b> picks the same conversation up again.</li>
 <li><b>Sessions:</b> the list on the left keeps your last 60 conversations, grouped by day, with a search box. Click one to read it; type in it to pick it up again. Only one session runs at a time (the graphics card holds one model), so if another is still working you are asked first. ✎ <b>New session</b> starts a fresh one. In a narrow window, ☰ shows the list.</li>
 <li><b>Under the message box:</b> the folder, model and reach for the next new session. Click one to change it.</li>
+</ul>
+<h3>Undo, project rules, the web, code checks and MCP (Moundshroud Code)</h3>
+<ul>
+<li><b>/undo</b> puts back every file the last turn changed, and removes files it made. <b>/undo 3</b> goes back 3 turns; <b>/undo list</b> shows which turns changed which files. A copy of each file is kept before every change.</li>
+<li><b>Project instructions:</b> an <b>AGENTS.md</b> in the project folder (or MOUNDSHROUD.md, .moundshroud\\rules.md or CLAUDE.md) is read when a session starts, and the agent follows it.</li>
+<li><b>The web:</b> with <b>/net on</b> it can search (web_search, through DuckDuckGo) and read pages. A page comes back as a short numbered list of headings, text and links; it opens link 7 by asking for link 7. Long menus fold into one line. It always says it is Moundshroud Code and never pretends to be a browser.</li>
+<li><b>Code checks:</b> after every change to a .js, .json or .py file, the file is checked (node --check, JSON, python) and any error goes straight back to the agent. The <b>check_code</b> tool also runs the project's own tsc and eslint when it has them.</li>
+<li><b>MCP servers:</b> list servers in <b>mcp.json</b> in the app's data folder (the same format as Claude's: <code>{"mcpServers": {"name": {"command": "npx", "args": [...]}}}</code>) and their tools are offered to the agent as mcp__name__tool. A project's own .mcp.json or .moundshroud\\mcp.json asks you before its server starts. <b>/mcp</b> lists what is running.</li>
+<li><b>The bench:</b> <code>node scripts\\harness-bench.js --models qwen4b-agent-64k</code> gives a model 30 small coding jobs and scores it; each run is saved in data\\mcode-bench.</li>
+<li><b>mcode on its own:</b> <code>node scripts\\build-mcode.js</code> makes dist\\mcode-win-x64.zip: mcode.exe with its own Node and llama.cpp, so it runs GGUF model files with nothing else installed. Unzip it and run install.ps1.</li>
 </ul>
 <h3>Playbooks</h3>
 <ul>
@@ -850,6 +871,23 @@
 <li><b>Accessibility:</b> text size, a high-contrast mode, a readable font option and reduced motion are in the game's Settings.</li>
 <li>Moundshroud's own game music is turned off while you play, because the game has its own sound. Tap or press a key inside the game once to turn its sound on.</li>
 </ul>` },
+    { id: 'learnplay', icon: '🎓', title: 'Learn by Playing', html: `
+<p><b>Games &rarr; 🎓 Learn by Playing</b> holds games whose rules are the lesson: you win only by using the idea, and every choice shows its result straight away.</p>
+<ul>
+<li><b>Game-Anything collection:</b> 16 games from the Game-Anything project (HKUDS, MIT licence), such as Big-O Warehouse (sorting), Street Band (chords), Objection! (evidence rules), Space Courier (orbits) and Who's Next (ER triage). Click a cover to play; <kbd>Esc</kbd> or &larr; Games leaves.</li>
+<li><b>✨ Make a learning game:</b> type a topic (and optionally what the player should do), then press <b>Make the game</b>. The AI model chosen at the top designs 3 to 5 true rules, writes a one-page game, checks it for syntax errors, internet use and errors when it runs, and asks the model to fix problems up to twice. A bigger model makes better games. You can leave the page while it works.</li>
+<li><b>Your games:</b> made games are kept in <code>data\\learn-games</code>. <b>✏️ Change it</b> sends your description of bugs or wishes back to the model; 🗑 deletes a game.</li>
+<li><b>Safety:</b> every game runs from the offline library's separate address, so its scripts cannot reach your files, your settings or Moundshroud's controls.</li>
+</ul>` },
+    { id: 'gambitroad', icon: '♞', title: 'Gambit Road (chess RPG)', html: `
+<p><b>Gambit Road</b> is an original chess RPG in four chapters, built on Middle Watch's engine. Open it from <b>Games &rarr; Arcade</b>. It runs entirely on this PC.</p>
+<ul>
+<li><b>Controls:</b> arrow keys or WASD to move, <kbd>Z</kbd>, Enter or Space to talk or confirm, <kbd>X</kbd> or <kbd>Esc</kbd> for the menu (status, army, items, quests, saving).</li>
+<li><b>Battles:</b> touching a wandering enemy starts a real chess game. First tick which pieces to bring, then swap their squares inside your zone, then play. Take the enemy king, or every enemy piece when they have none, to win. Resign needs two clicks.</li>
+<li><b>Your army:</b> captured pieces are hurt, not lost. Rest at an inn or a watchfire to heal them. Pieces that survive gain levels: a level 3 pawn can become a knight or bishop, a level 5 knight or bishop a rook, a level 7 rook a queen, at any Promotion Shrine. Hire more at each town's muster hall.</li>
+<li><b>Duels:</b> named players challenge you to ordinary 8x8 chess. You play white.</li>
+<li><b>Saving:</b> use the game's own Save and Load. <b>Tools &rarr; Storage &rarr; Export settings and progress</b> backs them up with the rest of your data.</li>
+</ul>` },
     { id: 'president', icon: '🗳️', title: 'President of Velmora: a president simulator', html: `
 <p><b>President of Velmora</b> puts you in charge of a made-up republic of 9 million people. Open it from <b>Games &rarr; Arcade</b>, or search for "president" in the game room. A term is 16 turns; each turn is one quarter of a year.</p>
 <ul>
@@ -990,6 +1028,17 @@
 <ul>
 <li><b>Ctrl+K › What the AI remembers about me</b> lists everything and lets you add, delete one, or forget everything.</li>
 <li>The facts are stored in <code>data\memory.json</code> and are in backups. Main Chat replies from the current conversation and any sources you choose.</li>
+</ul>` },
+    { id: 'globe', icon: '🌎', title: '3D Globe: maps and directions', html: `
+<p>The <b>🌎 3D Globe</b> tab shows the world as a spinning globe or a flat map, with live layers (flights, satellites, quakes, weather, webcams) and offline map regions.</p>
+<ul>
+<li><b>🧭 Directions:</b> type a start and a destination in any country, or <code>lat, lon</code>; suggestions appear as you type (↑ ↓ and Enter pick one). Add up to 5 stops, swap the ends, or press 📍 and click the map to set a point. Pick 🚗 Drive, 🚲 Cycle or 🚶 Walk.</li>
+<li><b>Several routes:</b> up to 3 routes are drawn on the globe. Click a route card or a line on the map to select it. Routes with stops come back as one best route.</li>
+<li><b>Journey stats:</b> distance in km and miles, travel time, arrival time, average speed, straight-line distance and detour, highway distance, likely toll roads, ferries, turns and roundabouts, climb, descent and an elevation profile, fuel and CO₂ for driving, energy for cycling and walking, and the main roads. Turn-by-turn steps fly to each turn when clicked; <b>📋 Copy</b> copies them. Fuel, CO₂, energy and tolls are estimates.</li>
+<li><b>Offline directions:</b> directions need saved roads when there is no internet. Every new 📥 offline map region saves its roads too. In the panel, <b>🛣️ Offline roads</b> saves roads for the map view or for a region downloaded earlier. Small areas keep every street and path; larger areas keep only bigger roads (whole countries keep main roads). Tick <b>Offline roads only</b> to use saved roads while online. Offline answers have no elevation, and times are estimates from road types.</li>
+<li><b>See your saved roads:</b> with the panel open, saved roads show on the map from zoom 7: orange motorways, yellow main roads, white streets. Untick <b>Show saved roads on the map</b> to hide them. When an offline trip fails for lack of roads, press <b>🛣️ Save roads for this trip</b> (needs internet once).</li>
+<li><b>Busy road servers:</b> when the Overpass servers turn requests away, Moundshroud downloads the smallest Geofabrik <code>.osm.pbf</code> file that covers the area (a country or state, up to 1.6 GB) and reads the roads from it. The file stays in <code>data\\globe-roads\\_extracts</code> so other areas inside it need no new download; delete it from the <b>Downloaded road files</b> list. You can also copy any <code>.osm.pbf</code> file into that folder yourself.</li>
+<li>Online routes come from OpenStreetMap's routing servers (OSRM), suggestions from Photon, and elevation from Open-Meteo. With no route at all the panel draws a dashed straight line with its distance.</li>
 </ul>` },
     { id: 'appmap', icon: '🗺️', title: 'App map: the whole app, laid out', html: `
 <p>The <b>🗺️ App map</b> tab (next to the Guide) lays out everything Moundshroud is and does. Most of it is read live from the app, so it is always current. The search box at the top left searches every section at once.</p>

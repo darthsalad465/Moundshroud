@@ -676,6 +676,8 @@
       ['/find', 'search the folder by meaning with an embedding model · /find login check'],
       ['/swarm', 'open the Moundshroud Code team workspace · /swarm run <task>'],
       ['/pc', 'open the live PC monitor in the team workspace'],
+      ['/undo', 'put back the files the last turn changed · /undo 3 · /undo list'],
+      ['/mcp', 'the MCP servers it is using (from mcp.json in the app data folder or the project)'],
       ['/help', 'this list'],
     ];
     async function cmd(line) {
@@ -727,6 +729,22 @@
         if (!arg) { say('Internet · ' + ((H && H.web) ? 'on — it may read public pages and APIs' : 'off — nothing it does leaves this PC') + '   —   /net on · /net off'); return; }
         const r = await ctl('web', on);
         say(r.ok ? (on ? 'Internet on — it may read public pages and APIs, and still nothing on this PC.' : 'Internet off — nothing leaves this PC.') : esc(r.error || 'That did not work.'));
+        return;
+      }
+      if (c === '/undo') {
+        if (/^list$/i.test(arg)) {
+          const r = await ctl('undo', 'list');
+          if (!r.ok) { say(esc(r.error || 'That did not work.')); return; }
+          say(!r.turns.length ? 'Nothing to undo yet.' : '<b>Turns that changed files</b> (newest first)<div class="small" style="margin-top:4px">' + r.turns.map((t, i) => '<div>' + (i + 1) + '. ' + esc(new Date(t.at).toLocaleTimeString()) + ' · ' + esc(t.files.map(base).join(', ')) + '</div>').join('') + '</div>');
+          return;
+        }
+        const r = await ctl('undo', +arg || 1);
+        say(r.ok ? 'Put back ' + r.restored.length + ' file' + (r.restored.length === 1 ? '' : 's') + ': ' + esc(r.restored.map(base).join(', ')) : esc(r.error || 'That did not work.'));
+        return;
+      }
+      if (c === '/mcp') {
+        const r = await ctl('mcp');
+        say(!r.ok ? esc(r.error || 'That did not work.') : r.servers.length ? 'MCP servers: <b>' + esc(r.servers.join(', ')) + '</b> · ' + r.tools.length + ' tools' : 'No MCP server is running. Put a list in mcp.json in the app data folder (or .moundshroud\\mcp.json in the project) and start a new session.');
         return;
       }
       if (c === '/think' || c === '/thoughts') {

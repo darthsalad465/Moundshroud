@@ -564,6 +564,8 @@ try {
     try { await require('./agent-test.js')(ok); } catch (e) { ok('the agent module loads', false, e.message); }
     try { await require('./harness-test.js')(ok); } catch (e) { ok('the harness module loads', false, e.message); }
     try { await require('./native-test.js')(ok); } catch (e) { ok('the Moundshroud Code harness loads', false, e.message); }
+    try { await require('./mcode-extras-test.js')(ok); } catch (e) { ok('the Moundshroud Code extras test loads', false, e.message); }
+    try { await require('./mcode-bench-test.js')(ok); } catch (e) { ok('the Moundshroud Code bench test loads', false, e.message); }
     try { await require('./routines-test.js')(ok); } catch (e) { ok('the routines module loads', false, e.message); }
     try { await require('./remote-test.js')(ok); } catch (e) { ok('the phone access module loads', false, e.message); }
     try { await require('./olympics-test.js')(ok); } catch (e) { ok('the AI Olympics loads', false, e.message); }
@@ -613,6 +615,7 @@ try {
     try { await require('./globe-test.js')(ok); } catch (e) { ok('the 3D World Globe test loads', false, e.message); }
     try { require('./section-collections-test.js')(ok); } catch (e) { ok('the section collection tests load', false, e.message); }
     try { await require('./globe-packs-test.js')(ok); } catch (e) { ok('the Globe offline region packs test loads', false, e.message); }
+    try { await require('./globe-directions-test.js')(ok); } catch (e) { ok('the Globe directions test loads', false, e.message); }
     try { await require('./modelmon-test.js')(ok); } catch (e) { ok('the Model Monsters test loads', false, e.message); }
     try { await require('./model-finder-test.js')(ok); } catch (e) { ok('the model finder test loads', false, e.message); }
     try { await require('./micro-test.js')(ok); } catch (e) { ok('the micro repos test loads', false, e.message); }
@@ -643,6 +646,8 @@ try {
     try { await require('./offline-test.js')(ok); } catch (e) { ok('the offline mode checks load', false, e.message); }
     try { await require('./linux-port-test.js')(ok); } catch (e) { ok('the cross-platform Linux/Windows port tests load', false, e.message); }
     try { await require('./chess-wars-test.js')(ok); } catch (e) { ok('the Chess Wars test loads', false, e.message); }
+    try { await require('./gambitroad-test.js')(ok); } catch (e) { ok('the Gambit Road test loads', false, e.message); }
+    try { await require('./learn-games-test.js')(ok); } catch (e) { ok('the Learn by Playing test loads', false, e.message); }
     const switchyard = require('node:child_process').spawnSync(process.execPath,
       ['--test', path.join(__dirname, 'switchyard-test.js')], { encoding: 'utf8', windowsHide: true, timeout: 15000 });
     ok('switchyard: standalone board rules pass', switchyard.status === 0,
