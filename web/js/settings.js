@@ -11,6 +11,47 @@
   const keySheet = () => (A.keys && A.keys.help) ? A.keys.help() : A.settings.open('keys');
   const row = (label, desc, ctl, kw) => '<div class="sxrow" data-k="' + esc((label + ' ' + desc + ' ' + (kw || '')).toLowerCase()) + '" style="display:flex;gap:14px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)"><div style="flex:1;min-width:0"><b>' + label + '</b>' + (desc ? '<div class="small mute" style="margin-top:3px;line-height:1.45">' + desc + '</div>' : '') + '</div><div style="flex:none;max-width:56%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">' + ctl + '</div></div>';
   const tog = (id, on) => '<label class="chk" style="margin:0;gap:7px"><input type="checkbox" data-t="' + id + '"' + (on ? ' checked' : '') + '> <span class="small mute">' + (on ? 'On' : 'Off') + '</span></label>';
+  async function initFreeCatalog(host) {
+    if (!host) return;
+    let selected = '';
+    async function draw() {
+      const data = await A.api('/api/cloud/catalog');
+      const providers = data.providers || [];
+      const provider = providers.find(p => p.id === selected) || providers[0];
+      if (!provider) { host.textContent = 'The free API catalog could not be loaded.'; return; }
+      selected = provider.id;
+      host.innerHTML = '<div class="small mute">MiniMax and DeepSeek are under Featured free models in Chat. Connect a provider below for more models. Provider quotas and account billing settings apply.' +
+        (data.offline ? ' App Offline Lockdown is on.' : '') + '</div>' +
+        '<div class="row" style="gap:8px;flex-wrap:wrap;margin:8px 0"><label>Provider <select data-free-provider>' +
+        providers.map(p => '<option value="' + esc(p.id) + '"' + (p.id === selected ? ' selected' : '') + '>' + esc(p.name) + ' (' + p.modelCount + ')</option>').join('') +
+        '</select></label><span class="small mute">' + (provider.anonymous ? 'No API key needed' : provider.ready ? 'Connected' : 'An API key is required') + '</span></div>' +
+        (provider.anonymous ? '' : '<div class="row" style="gap:8px;flex-wrap:wrap"><a href="' + esc(provider.keyUrl) +
+          '" target="_blank" rel="noopener noreferrer">Provider account</a><input data-free-key type="password" autocomplete="off" spellcheck="false" aria-label="Provider API key" placeholder="API key"><button type="button" class="pri" data-free-action="save">Save key</button>' +
+          (provider.saved ? '<button type="button" class="ib" data-free-action="remove">Remove key</button>' : '') + '</div>') +
+        '<div class="small mute" style="margin-top:6px"><a href="' + esc(data.source) + '" target="_blank" rel="noopener noreferrer">Awesome Free AI APIs by @RitOnchain</a> · CC BY 4.0</div>';
+    }
+    host.addEventListener('change', e => {
+      if (!e.target.matches('[data-free-provider]')) return;
+      selected = e.target.value;
+      draw().catch(() => A.toast('Could not load provider details.'));
+    });
+    host.addEventListener('click', async e => {
+      const button = e.target.closest('[data-free-action]');
+      if (!button) return;
+      const key = button.dataset.freeAction === 'remove' ? '' : host.querySelector('[data-free-key]').value.trim();
+      if (!key && button.dataset.freeAction === 'save') return A.toast('Enter the provider API key first.');
+      button.disabled = true;
+      try {
+        const result = await A.api('/api/cloud/catalog', { provider: selected, key });
+        if (!result?.ok) throw new Error(result?.error || 'Could not update the provider key.');
+        await draw();
+        A.chat?.loadModels();
+        A.toast(key ? 'Provider key saved.' : 'Provider key removed.');
+      } catch (error) { A.toast(error.message || 'Could not update the provider key.'); }
+      finally { button.disabled = false; }
+    });
+    try { await draw(); } catch { host.textContent = 'The free API catalog could not be loaded.'; }
+  }
   /* Settings › Appearance › My looks: a set of saved appearances, each one the theme, style, customizer and desktop. */
   const looksRow = () => '<div class="sxrow" data-k="my looks saved looks custom preset switch themes styles one click appearance wallpaper desktop" style="display:block;padding:14px 16px"><div class="row" style="gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>My looks</b><div class="small mute" style="margin-top:3px;line-height:1.45">Save the whole appearance as one named look: the colour theme, the interface style, the fonts and sizes from the customizer, the accent colours, and the desktop&#39;s system look and wallpaper. Press a look to switch to it in one click. Whatever is on screen is what opens next time.</div></div><button class="pri" data-a="looksave">💾 Save this look</button></div><div id="slooks" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;margin-top:12px"></div></div>';
   /* the cards, their buttons and the save button; the look itself lives in looks.js */
@@ -148,11 +189,12 @@
       row('Opponents and players reply from the AI', 'Chess opponents, poker players, club members and friends answer with the local AI. Turn off for short canned lines.', tog('olai', bool('olai', true)), 'opponent chat ai replies') +
       row('Internet access for the assistant', 'Off by default. Switched on, the chat can search the web and read pages when you tick <b>&#127760; Web</b> under the message box, and Moundshroud shows what it read as sources you can click. Searches leave this PC from your own connection, and Moundshroud refuses to fetch anything on your own network (the router, other devices, itself).', '<label class="chk" style="margin:0;gap:7px"><input type="checkbox" id="cweb"> <span class="small mute">Allow</span></label><button class="ib" data-a="webtest">Try a search</button>', 'internet online web search look up network privacy firewall') +
       '<div class="sxrow" data-k="free frontier ai no key auto fallback unlimited model ovhcloud pollinations qwen gpt oss llama" style="display:block"><div style="flex:1;min-width:0"><b>✦ Free frontier AI (no key)</b>' +
-      '<div class="small mute" style="margin-top:3px;line-height:1.48">Frontier-class models with no sign-up and no card: Moundshroud keeps several free routes and moves to the next one by itself when one hits its free limit, then to the model on this PC, so an answer always comes back. <b>Nothing free is truly unlimited</b>: the public routes allow a few requests a minute, which is plenty for ordinary use. Pick <b>✦ Free frontier · auto</b> in the model box at the top of the chat, or press the button below.</div>' +
+      '<div class="small mute" style="margin-top:3px;line-height:1.48">Moundshroud tries the next free route when a provider is unavailable or rate-limited, then tries an installed model if one is available. Pick <b>✦ Free frontier · auto</b> in the Chat model picker, or press the button below.</div>' +
       '<div id="frbox" class="small" style="margin-top:10px">Checking the free routes…</div></div></div>' +
       '<div class="sxrow" data-k="claude anthropic api key online ai cloud model groq openrouter gemini nim free llm" style="display:block"><div style="flex:1;min-width:0"><b>&#9729; Online AI</b>' +
       '<div class="small mute" style="margin-top:3px;line-height:1.48">Off by default. Pick a provider, add your API key, and Moundshroud will answer with that model instead of the local one. <b>Anthropic (Claude)</b> is billed by Anthropic. <b>Free LLM providers</b> (Groq, OpenRouter, Google Gemini, NVIDIA NIM, Mistral, Cohere, Cloudflare, and more) offer free tiers - no credit card needed for most. The key is kept on this PC in <code>data\\cloud.json</code>, encrypted by Windows for your account, never shown to this window.</div>' +
       '<div class="small" id="clstate" style="margin-top:10px"></div><div id="clbox" style="margin-top:10px"></div></div></div>' +
+      '<div class="sxrow" data-k="free online models free api catalog blockrun kilo ovh groq openrouter gemini" style="display:block"><b>Free online models</b><div id="free-api-connections" style="margin-top:8px">Loading providers…</div></div>' +
       '<div class="sxrow" data-k="no-key free api open ai cloud model glhf chutes ovhcloud" style="display:block"><div style="flex:1;min-width:0"><b>&#128274; No API Key Required</b>' +
       '<div class="small mute" style="margin-top:3px;line-height:1.48">These providers work without any signup or API key. <b>OVHcloud AI</b> is the one that answers reliably (anonymous tier, 2 requests a minute); Glhf.chat and Chutes.ai are often down or rate limited. The <b>✦ Free frontier AI</b> box above already uses whichever of these is working. Nothing leaves this PC except your prompt to the provider; no keys are stored.</div>' +
       '<div class="small" id="nkstate" style="margin-top:10px"></div><div id="nkbox" style="margin-top:10px"></div></div></div>');
@@ -659,6 +701,7 @@
     if ($$('#cweb')) $$('#cweb').addEventListener('change', e => cset({ web: e.target.checked }));
     if ($$('#sacommit')) { A.api('/api/autocommit').then(r => { const c = $$('#sacommit'); if (c) c.checked = !!(r && r.on); }).catch(() => {}); $$('#sacommit').addEventListener('change', e => { A.api('/api/autocommit', { on: e.target.checked }).catch(() => {}); A.toast(e.target.checked ? 'Auto-commit on' : 'Auto-commit off: changes are no longer committed by themselves.'); }); }
     cget();
+    initFreeCatalog($$('#free-api-connections'));
     /* No API Key Required section */
     const nkState = $$('#nkstate'), nkBox = $$('#nkbox');
     let nkProviders = [];
@@ -972,6 +1015,7 @@
     if ($$('#cweb')) $$('#cweb').addEventListener('change', e => cset({ web: e.target.checked }));
     if ($$('#sacommit')) { A.api('/api/autocommit').then(r => { const c = $$('#sacommit'); if (c) c.checked = !!(r && r.on); }).catch(() => {}); $$('#sacommit').addEventListener('change', e => { A.api('/api/autocommit', { on: e.target.checked }).catch(() => {}); A.toast(e.target.checked ? 'Auto-commit on' : 'Auto-commit off: changes are no longer committed by themselves.'); }); }
     cget();
+    initFreeCatalog($$('#free-api-connections'));
     /* No API Key Required section */
     const nkState = $$('#nkstate'), nkBox = $$('#nkbox');
     let nkProviders = [];

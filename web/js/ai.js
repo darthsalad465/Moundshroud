@@ -7,7 +7,7 @@
     const model = String(name || '');
     const option = Array.from(document.getElementById('model')?.options || []).find(option => option.value === model);
     if (option?.dataset.online != null) return option.dataset.online === 'true';
-    return /(?:^claude-|^free-|(?:^|[-:])cloud$)/i.test(model);
+    return /(?:^claude-|^free[-:]|(?:^|[-:])cloud$)/i.test(model);
   }
   const allowed = kind => { try { return ls.get('cl_ok_' + kind, '0') === '1'; } catch (e) { return false; } };
   let localCache = null;

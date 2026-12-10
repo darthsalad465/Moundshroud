@@ -373,6 +373,7 @@ const modelUses = require('./lib/model-uses'), codeFind = require('./lib/code-fi
 const openset = require('./lib/openset');   /* a 27B ternary model run in WSL, reached over its OpenAI server */
 const effort = require('./lib/model-effort');
 const { modelRef } = require('./lib/mcode-providers');
+const freeCatalog = require('./lib/free-api-catalog');
 const ollamaEffortCache = new Map();
 async function ollamaEffort(name) {
   const hit = ollamaEffortCache.get(name);
@@ -394,6 +395,8 @@ async function modelEffort(name, localOnly = false) {
       return effort.templateProfile(meta, model?.name || name);
     }
     if (openset.handles(name) || name === 'free-auto') return effort.fallback;
+    const catalogRoute = freeCatalog.resolve(name);
+    if (catalogRoute) return effort.routedProfile(catalogRoute.provider.id, catalogRoute.model.id);
     if (/^claude-/i.test(name)) return effort.hostedProfile('anthropic', name);
     if (cloud.cfg().provider === 'openrouter' && (cloud.isFreeProvider(name) || cloud.isNoKeyProvider(name))) return effort.routedProfile('openrouter', name);
     const ref = modelRef(name);
@@ -420,6 +423,7 @@ const chatRoutes = require('./lib/chat-routes').create({
   json, body, cloud, freeRoute, openaiBridge, openset, ollamaChat, ollamaTry, localModelName, effortSettings,
   modelEffort, modelUses, llama: require('./lib/llama-runner'),
   listLocalModels: async () => (await ollamaCatalog(1500)).models,
+  isOffline: () => offline.isAppOffline(),
   isRemoteOllama,
 });
 const globeLib = require('./lib/globe').create(DATA, cams);
@@ -933,7 +937,7 @@ async function handleAppRequest(req, res) {
     /* the tray helper says {why:'closed'} when the window was closed: a routine that is running finishes first (Quit stops everything) */
     if (url === '/api/shutdown') { let b = {}; try { b = req.method === 'POST' ? await jbody(req, 1e3) : {}; } catch (e) { } json(res, 200, { ok: true }); if (b && b.why === 'closed' && (routines.busy() || longvideo.busy() || (remote.on() && !outdated(0)))) { seen = false; return; } return setTimeout(shutdown, 50); }
     if (url === '/api/warm' && req.method === 'POST') {
-      const m = (await jbody(req, 1e5)).model || ''; json(res, 200, { ok: true }); if (!m) return;
+      const m = (await jbody(req, 1e5)).model || ''; json(res, 200, { ok: true }); if (!m || freeCatalog.isCatalogModel(m)) return;
       return ensureOllama(up => { if (!up) return; const p = JSON.stringify({ model: m, prompt: '', stream: false, keep_alive: '3m' });
         const r = http.request({ ...OLLAMA, path: '/api/generate', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(p) } }, x => x.resume()); r.on('error', () => {}); r.end(p); });
     }
@@ -1040,20 +1044,21 @@ if (url === '/api/models') {
   const def = modelOrder.getDefault(DATA);
   const hw = hardware();
   /* the free pool is always offered: no key, no setup, and it moves to another free route or the local model by itself */
-  let cloudList = [{ name: 'free-auto', size: 0, cloud: true, label: '✦ Free frontier · auto (free, no key)' }];
+  const cloudList = [{ name: 'free-auto', size: 0, cloud: true, label: '✦ Free frontier · auto (free, no key)' }];
   if (cs.on && cs.provider === 'anthropic') {
-    cloudList = cs.models.map(m => ({ name: m.id, size: 0, cloud: true, label: '☁ ' + m.name + (m.note ? ' - ' + m.note : '') }));
+    cloudList.push(...cs.models.map(m => ({ name: m.id, size: 0, cloud: true, label: '☁ ' + m.name + (m.note ? ' - ' + m.note : '') })));
   } else if (cs.on && cs.provider !== 'anthropic' && cs.provider !== 'local') {
     // Free LLM provider
-    cloudList = cs.models.map(m => ({ name: m.id, size: 0, cloud: true, label: '☁ ' + m.name + (m.note ? ' - ' + m.note : ''), provider: cs.provider }));
+    cloudList.push(...cs.models.map(m => ({ name: m.id, size: 0, cloud: true, label: '☁ ' + m.name + (m.note ? ' - ' + m.note : ''), provider: cs.provider })));
   }
   /* openset-llm: a 27B model run in WSL; offered when installed, started on first use */
   if (await openset.installed().catch(() => false)) {
-    cloudList = cloudList.concat([{ name: openset.MODEL_ID, size: 5935527936, label: '🖥 openset-llm · 27B ternary (WSL)', openset: true }]);
+    cloudList.push({ name: openset.MODEL_ID, size: 5935527936, label: '🖥 openset-llm · 27B ternary (WSL)', openset: true });
   }
   const catalog = await new Promise(ensureOllama) ? await ollamaCatalog() : { available: false, models: [] };
   const ollamaModels = catalog.models.map(m => ({ name: m.name, size: m.size || 0, ...(isRemoteOllama(m) ? { cloud: true } : {}) }));
   const models = modelOrder.sortModels([...ollamaModels, ...cloudList], def);
+  if (!offline.isAppOffline()) models.push(...await cloud.catalogModels());
   return json(res, 200, { ollama: catalog.available, cloud: cs.on, defaultModel: def, models, provider: cs.provider, hardware: hw });
 }
 /* ---- the AI engine and the small Qwen family that come with the app (lib/ollama-bundle.js) ---- */
@@ -1132,6 +1137,15 @@ if (url === '/api/learn/delete' && req.method === 'POST') { let b = {}; try { b 
       return json(res, 200, st);
     }
     if (url === '/api/cloud/models') { const r = await cloud.refreshModels(); return json(res, 200, Object.assign({ status: await cloud.status() }, r)); }
+    if (url === '/api/cloud/catalog' && req.method === 'GET') {
+      await cloud.ready;
+      return json(res, 200, { providers: cloud.catalogConnections(), source: freeCatalog.source, offline: offline.isAppOffline() });
+    }
+    if (url === '/api/cloud/catalog' && req.method === 'POST') {
+      const input = await jbody(req, 4000);
+      const result = await cloud.setCatalogKey(input?.provider, input?.key);
+      return json(res, result.ok ? 200 : 400, result);
+    }
     if (url === '/api/cloud/test' && req.method === 'POST') return json(res, 200, await cloud.test());
     /* ---- Free LLM providers (Groq, OpenRouter, NVIDIA NIM, Google Gemini, etc.) ---- */
     if (url === '/api/cloud/providers' && req.method === 'GET') return json(res, 200, await cloud.getProviders());

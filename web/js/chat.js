@@ -718,8 +718,14 @@ function readBudget(m) {
       };
       const online = m => !!m.cloud || /(?:^|[-:])cloud$/i.test(m.name);
       const opt = m => '<option value="' + esc(m.name) + '" data-online="' + online(m) + '" data-ollama="' + (!online(m) && !m.openset && !/^(?:lms|gguf):/.test(m.name)) + '">' + esc(A.modelOrder ? A.modelOrder.label(m, { defaultModel: def }) : (m.cloud ? (m.label || m.name) : m.name.replace(/:latest$/, '') + (m.size ? ' · ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''))) + fit(m) + '</option>';
-      const isCopy = m => !m.cloud && /-agent(-\d+k)?(:|$)/i.test(m.name), main = list.filter(m => !isCopy(m)), copies = list.filter(isCopy);
-      $('model').innerHTML = copies.length ? '<optgroup label="Models">' + main.map(opt).join('') + '</optgroup><optgroup label="Agent tab copies (same models, larger memory)">' + copies.map(opt).join('') + '</optgroup>' : main.map(opt).join('');
+      const isCopy = m => !m.cloud && /-agent(-\d+k)?(:|$)/i.test(m.name);
+      const main = list.filter(m => !isCopy(m) && !m.freeCatalog), copies = list.filter(isCopy);
+      const featured = list.filter(m => m.featuredOrder).sort((a, b) => a.featuredOrder - b.featuredOrder);
+      const free = list.filter(m => m.freeCatalog && !m.featuredOrder);
+      const group = (label, entries) => entries.length ? '<optgroup label="' + esc(label) + '">' + entries.map(opt).join('') + '</optgroup>' : '';
+      $('model').innerHTML = featured.length || copies.length || free.length
+        ? group('Featured free models', featured) + group('Models', main) + group('Agent tab copies', copies) + group('Other free online models', free)
+        : main.map(opt).join('');
       $('model').title = 'The AI model that answers in Chat. Models are ordered largest first unless you choose a default in Settings.' + (hw.vramGB ? ' ⚡ fast = fits in the graphics memory (' + hw.vramGB + ' GB), 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.' : ' 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.');
       const defHit = def && list.find(m => A.modelOrder && A.modelOrder.matches(m, def));
       const biggestLocal = main.find(m => !online(m)) || list.find(m => !online(m));

@@ -5,6 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const stream = require('../web/js/chat-stream');
 const { create } = require('../lib/chat-routes');
+const freeCatalog = require('../lib/free-api-catalog');
 
 async function check(ok) {
   const encoded = new TextEncoder().encode('{"message":{"content":"Café"}}\r\n{"done":true}');
@@ -51,12 +52,13 @@ async function check(ok) {
   ok('chat transport: the shared AI helper reports errors by default and private requests select a local model',
     posted[0].model === 'free-auto' && posted[1].model === 'local-fixture');
 
-  let credential = '', config = { provider: 'anthropic' }, installed = [], lookups = 0;
+  let credential = '', config = { provider: 'anthropic' }, installed = [], lookups = 0, lockdown = false;
   const localReply = input => ({ route: 'ollama', input });
   const routes = create({
     body: async req => req.raw, json: (_, status, data) => ({ status, data }),
     listLocalModels: async () => { lookups++; return installed; },
     isRemoteOllama: model => !!model.remote_host,
+    isOffline: () => lockdown,
     localModelName: async () => 'fixture-local',
     ollamaChat: localReply, ollamaTry: async () => ({ started: false, error: 'Selected model failed.' }),
     openaiBridge: { handles: () => false }, openset: { handles: () => false },
@@ -67,6 +69,8 @@ async function check(ok) {
       getProviderKey: () => credential,
       once: input => ({ route: 'anthropic', input }),
       callNoKey: (provider, input, callback) => callback(null, { model: input.model, message: { content: provider } }),
+      callCatalog: (route, input, callback) => callback(null, { model: route.model.id, provider: route.provider.id }),
+      streamCatalog: (route, input) => ({ provider: route.provider.id, messages: input.messages }),
     },
     freeRoute: { once: (_, callback) => callback({ error: 'Pool unavailable' }), stream: async () => false },
   });
@@ -99,6 +103,27 @@ async function check(ok) {
   const noKey = await request({ model: 'provider-model', messages: msg });
   ok('chat routing: the free pool retains local fallback and non-streaming no-key providers return their reply',
     pool.input.model === 'fixture-local' && streamedPool.input.model === 'fixture-local' && noKey.data.message.content === 'fixture');
+
+  const open = 'free:blockrun/poolside/laguna-xs-2.1';
+  const direct = await request({ model: open, messages: msg }, 'surface=main');
+  const streamed = await request({ model: open, stream: true, messages: msg }, 'surface=main');
+  const invalid = await request({ model: 'free:blockrun/paid-or-unknown', messages: msg }, 'surface=main');
+  const project = await request({ model: open, messages: msg }, 'surface=main&project=local');
+  lockdown = true;
+  const blocked = await request({ model: open, messages: msg }, 'surface=main');
+  ok('chat routing: an explicit free catalog model uses its provider and respects local-only and offline modes',
+    direct.data?.model === 'poolside/laguna-xs-2.1' && streamed.provider === 'blockrun' &&
+    invalid.status === 404 && project.status === 400 && blocked.status === 403);
+  ok('free catalog: supported routes have unique model IDs and fixed HTTPS endpoints',
+    Object.values(freeCatalog.providers).every(provider => new URL(provider.baseUrl).protocol === 'https:' &&
+      new Set(provider.models.map(model => model.id)).size === provider.models.length));
+  const featured = freeCatalog.featuredModels();
+  assert.deepEqual(featured.map(model => [model.featuredOrder, model.name]), [
+    [1, 'free:blockrun/nvidia/minimax-m3.1-flash'],
+    [2, 'free:ovhcloud-ai-endpoints/DeepSeek-V4.1-Flash-1017'],
+  ]);
+  ok('free catalog: both featured model IDs are valid and require no key',
+    featured.every(model => freeCatalog.resolve(model.name)?.provider.anonymous));
 }
 
 module.exports = check;
