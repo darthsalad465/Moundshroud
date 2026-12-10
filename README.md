@@ -1,12 +1,16 @@
 # Moundshroud
 
-**Cross-platform Private Offline AI Desktop App for Windows, Linux, and macOS (v2.0.0).**
+**Cross-platform Private Offline AI Desktop App for Windows, Linux, and macOS (v2.1.0).**
 
-- **Windows 10 / 11 (x64):** Download `Moundshroud-Setup-2.0.0.exe` (or zero-install `Moundshroud-Portable-2.0.0.exe`) from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest).
+- **Windows 10 / 11 (x64):** Download `Moundshroud-Setup-2.1.0.exe` (or zero-install `Moundshroud-Portable-2.1.0.exe`) from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest).
 - **Linux (x64 — Ubuntu, Debian, Fedora, Arch, Mint, openSUSE & more):** Download `.AppImage`, `.deb`, `.rpm`, or `.tar.gz` from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest), or run from source with `./setup.sh && ./open-moundshroud.sh`.
-- **macOS (Apple Silicon `arm64` & Intel `x64`):** Download `Moundshroud-2.0.0-mac-arm64.dmg` or `Moundshroud-2.0.0-mac-x64.dmg` from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest).
+- **macOS (Apple Silicon `arm64` & Intel `x64`):** Download `Moundshroud-2.1.0-mac-arm64.dmg` or `Moundshroud-2.1.0-mac-x64.dmg` from [GitHub Releases](https://github.com/darthsalad465/Moundshroud/releases/latest).
 
 Moundshroud brings local AI, post-quantum encrypted multi-user collaboration, research tools, creative studios, and everyday utilities into one standalone desktop app (`app://moundshroud/`). On first launch it fetches its own copy of Ollama, the small Qwen 3.5 model family, and the offline library reader so local AI chat and offline knowledge work out of the box. Online services are strictly optional and controlled by built-in **App Offline Lockdown** and **PC Total Air-Gap** kill switches.
+
+### What's New in v2.1.0
+- Browse 90 hosted model routes across 11 providers, with MiniMax M3.1 Flash and DeepSeek V4.1 Flash at the top of the model picker.
+- Run multiple models together in Agent Team or mcode Swarm. In mcode, select the featured pair with `/swarm use featured`, the full catalog with `/swarm use all`, or add individual models with `/swarm add-models`.
 
 ### What's New in v2.0.0
 - **Windows, Linux & macOS Native Support:** Full feature parity across all three operating systems (OS keyring/DPAPI/Keychain secrets, native PC controls, freedesktop/macOS autostart, native sandboxing, and automated CI builds for `.exe`, `.AppImage`, `.deb`, `.rpm`, `.tar.gz`, and `.dmg`).
@@ -20,7 +24,7 @@ Moundshroud brings local AI, post-quantum encrypted multi-user collaboration, re
 <!-- BEGIN GENERATED APP REFERENCE -->
 ## Live app reference
 
-- **App version:** 2.0.0
+- **App version:** 2.1.0
 - **In-app Guide last updated:** 2026-12-09
 
 ### Main sections
