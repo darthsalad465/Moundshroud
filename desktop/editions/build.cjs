@@ -134,7 +134,7 @@ function stageApp(stage, baseline, id, version) {
     if (!page.includes('src="/web/edition.js"')) throw new Error('Missing desktop renderer setup');
     fs.writeFileSync(html, page);
     replace(path.join(web, 'js', 'main.js'), 'incoming(); A.guide.firstRun();', '');
-    for (const name of ['main.js', 'backend-worker.js', 'inprocess-bridge.js', 'preload.js', 'splash.html', 'first-run.js']) {
+    for (const name of ['main.js', 'backend-worker.js', 'worker-requests.js', 'inprocess-bridge.js', 'preload.js', 'splash.html', 'first-run.js']) {
       copy(path.join(baseline, 'desktop', name), path.join(project, name));
     }
     const main = path.join(project, 'main.js');
