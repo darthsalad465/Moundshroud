@@ -281,7 +281,8 @@
     barEl.addEventListener('pointermove', e => {
       if (!drag) return;
       const l = Math.max(-60, Math.min(innerWidth - 100, e.clientX - drag.dx));
-      const t = Math.max(0, Math.min(innerHeight - 100, e.clientY - drag.dy));
+      const tb = theme(), minT = tb.barTop ? tb.barH : 0;   // a window cannot be dragged up under a top taskbar
+      const t = Math.max(minT, Math.min(innerHeight - 100, e.clientY - drag.dy));
       queueRect(l, t, drag.w, drag.h);
     });
     const endDrag = () => { if (!drag) return; drag = null; finishMove(); };
@@ -529,7 +530,9 @@
       if (b.dataset.tab) {
         const n = b.dataset.tab;
         if (A.apps && A.apps.isFloating && A.apps.isFloating(n)) {
-          return A.apps.isMinimized(n) ? A.apps.open(n) : A.apps.minimize(n);
+          /* like a real taskbar: a minimised or hidden overlay comes to the front first; only the front one is put away */
+          if (A.apps.isMinimized(n) || (A.apps.isTop && !A.apps.isTop(n))) return A.apps.open(n);
+          return A.apps.minimize(n);
         }
         if (n === A.cur && !desk()) return showDesk();     // clicking the open app puts it away, like a taskbar
         return openApp(n);

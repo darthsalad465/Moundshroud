@@ -105,6 +105,16 @@
   const mru = [];                // most-recently-used stack
   const floats = new Map();      // id -> { el, bar, min, z, rect }
   let zTop = 7420;
+  const pending = new Set();     // ids whose overlay is still being set up
+  /* bring an overlay to the front; the layers are packed again before they climb over the Start menu (8100) or the lock screen (9000) */
+  const raise = f => {
+    f.z = ++zTop;
+    if (zTop > 8000) {
+      zTop = 7420;
+      [...floats.values()].sort((a, b) => a.z - b.z).forEach(x => { x.z = ++zTop; x.el.style.zIndex = String(x.z); });
+    }
+    f.el.style.zIndex = String(f.z);
+  };
   let swEl = null, btnEl = null;
 
   const touchMru = id => {
@@ -124,17 +134,22 @@
     const f = floats.get(id); if (!f) return;
     f.min = false;
     f.el.classList.remove('os-fmin');
-    f.z = ++zTop;
-    f.el.style.zIndex = String(f.z);
+    raise(f);
     touchMru(id);
     updateUi();
   };
 
+  /* with the taskbar at the top of the screen, an overlay's title bar stays below it */
+  const barTopH = () => {
+    const root = document.documentElement;
+    if (!root.classList.contains('os') || !root.classList.contains('os-bar-top')) return 0;
+    return parseInt(root.style.getPropertyValue('--os-bar-h'), 10) || 0;
+  };
   const clampRect = r => {
     const w = Math.max(340, Math.min(Math.round(r.w), innerWidth - 16));
     const h = Math.max(240, Math.min(Math.round(r.h), innerHeight - 24));
     const l = Math.max(8, Math.min(Math.round(r.l), innerWidth - Math.min(w, 120)));
-    const t = Math.max(8, Math.min(Math.round(r.t), innerHeight - 64));
+    const t = Math.max(barTopH() + 8, Math.min(Math.round(r.t), innerHeight - 64));
     return { l, t, w, h };
   };
   const applyFloatRect = (f, r) => {
@@ -156,6 +171,7 @@
     if (!panel) return;
     closeSwitcher();
     if (floats.has(id)) { focusFloat(id); return; }
+    if (pending.has(id)) return;
     A.todayWidgets?.release(id);
 
     /* If floating the currently active main panel, switch the background main view to the previous open app (or home) */
@@ -169,7 +185,9 @@
     }
 
     markOpen(id);
-    await ensurePanelReady(id);
+    pending.add(id);
+    try { await ensurePanelReady(id); } finally { pending.delete(id); }
+    if (floats.has(id)) { focusFloat(id); return; }
     A.todayWidgets?.release(id);
 
     const bar = document.createElement('div');
@@ -192,11 +210,11 @@
     const offset = (floats.size % 6) * 28;
     const w = Math.min(820, Math.max(460, Math.round(innerWidth * 0.56)));
     const h = Math.min(620, Math.max(380, Math.round(innerHeight * 0.68)));
-    const f = { id, el: panel, bar, handles, min: false, z: ++zTop, rect: { l: Math.round((innerWidth - w) / 2) + offset, t: Math.max(54, Math.round((innerHeight - h) / 2) + offset), w, h } };
+    const f = { id, el: panel, bar, handles, min: false, z: 0, rect: { l: Math.round((innerWidth - w) / 2) + offset, t: Math.max(54, Math.round((innerHeight - h) / 2) + offset), w, h } };
     floats.set(id, f);
 
     panel.classList.add('os-float');
-    panel.style.zIndex = String(f.z);
+    raise(f);
     applyFloatRect(f, f.rect);
 
     const onDownFocus = () => { if (floats.has(id)) focusFloat(id); };
@@ -453,7 +471,8 @@
     floats: () => [...floats.keys()],
     isOpen: id => openApps.includes(id),
     isFloating: id => floats.has(id),
-    isMinimized: id => !!(floats.has(id) && floats.get(id).min)
+    isMinimized: id => !!(floats.has(id) && floats.get(id).min),
+    isTop: id => !!(floats.has(id) && !floats.get(id).min && floats.get(id).z === Math.max(...[...floats.values()].filter(x => !x.min).map(x => x.z)))
   };
   setTimeout(updateUi, 0);
 })();
