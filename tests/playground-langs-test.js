@@ -90,5 +90,5 @@ module.exports = async ok => {
     const r = await local.run({ lang: l.id, code: l.ex, input: l.inp || '' });
     ok('playground: the ' + l.n + ' example runs with this PC\'s tools', r.ok && r.stdout.includes(hello[l.id]), (r.error || '') + ' ' + JSON.stringify((r.stderr || r.stdout || '').slice(0, 160)));
   }
-  if (st.c) { const r = await local.run({ lang: 'c', code: 'int main(void) { return missing; }', input: '' }); ok('playground: a C compile error is shown without the temporary folder', !r.ok && /error C2065/.test(r.stderr) && !r.stderr.includes(path.sep + 'moundshroud-play' + path.sep)); }
+  if (st.c) { const r = await local.run({ lang: 'c', code: 'int main(void) { return missing; }', input: '' }); ok('playground: a C compile error is shown without the temporary folder', !r.ok && /error C2065|undeclared/.test(r.stderr) && !r.stderr.includes(path.sep + 'moundshroud-play' + path.sep)); }
 };

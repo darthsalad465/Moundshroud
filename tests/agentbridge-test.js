@@ -162,7 +162,7 @@ module.exports = async function (ok) {
   ok('routing: a model on this PC is never sent to the free provider, which is what left the studios hanging', cloud.isFreeProvider('Qwen3.5:2b') === false && cloud.isFreeProvider('smollm:latest') === false);
   ok('routing: the free pool keeps its own route', cloud.isFreeProvider('free-auto') === false);
   cloud.set({ provider: savedCfg.provider, model: savedCfg.model });
-  ok('routing: a failed provider answer can be turned into an error instead of a request that never returns', /did not answer/.test(rd('server.js')) && /\.catch\(fail\)/.test(rd('server.js')));
+  ok('routing: a failed provider answer can be turned into an error instead of a request that never returns', /did not answer/.test(rd('lib/chat-routes.js')) && /catch \(error\) \{\s*const failure = 'That free provider did not answer: '/.test(rd('lib/chat-routes.js')));
   ok('routing: reading the provider list cannot throw and strand the caller', /typeof net\.on === 'function'/.test(rd('lib/freellm.js')) && /try \{ return await readProviders\(\)/.test(rd('lib/freellm.js')));
 
   const sh = R.shape({ messages: [

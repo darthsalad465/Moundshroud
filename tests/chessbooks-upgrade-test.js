@@ -25,10 +25,13 @@ module.exports = async ok => {
     ok('chess books upgrade: a database of positions (over ' + U.MAX_BOARDS + ') gets no pictures', r.count === 0 && r.tooMany === U.MAX_BOARDS + 1 && wrote === 0 && r.html === big);
   }
   /* the plan from the real shelf and the Internet Archive answers of 2026-11-28 */
-  const idx = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'nomad', 'chessbooks', 'index.json'), 'utf8'));
+  /* the shelf lives only on the PC that downloaded it (nomad/ is not in the repository), so a fresh copy skips this part */
+  const idxFile = path.join(__dirname, '..', 'nomad', 'chessbooks', 'index.json');
+  const idx = fs.existsSync(idxFile) ? JSON.parse(fs.readFileSync(idxFile, 'utf8')) : null;
   const NOPDF = ['ia-bub-gb-nbacaaaayaaj', 'ia-bub-gb-ccycaaaayaaj', 'ia-bub-gb-n7kuaaaayaaj', 'ia-chessplayerstext00stau-0', 'ia-bub-gb-d-4uaaaayaaj', 'ia-bub-gb-ycucaaaayaaj'];
-  const ia = {}; idx.filter(b => b.id.startsWith('ia-')).forEach(b => { ia[b.id] = NOPDF.includes(b.id) ? { pdf: null } : { pdf: b.id.slice(3) + '_bw.pdf', bytes: 5e6 }; });
-  if (idx.some(b => b.id.startsWith('ia-') && /\.pdf$/i.test(b.file))) ok('chess books upgrade: plan (skipped: the shelf is already upgraded)', true);
+  const ia = {}; (idx || []).filter(b => b.id.startsWith('ia-')).forEach(b => { ia[b.id] = NOPDF.includes(b.id) ? { pdf: null } : { pdf: b.id.slice(3) + '_bw.pdf', bytes: 5e6 }; });
+  if (!idx) ok('chess books upgrade: plan (skipped: no chess shelf on this PC)', true);
+  else if (idx.some(b => b.id.startsWith('ia-') && /\.pdf$/i.test(b.file))) ok('chess books upgrade: plan (skipped: the shelf is already upgraded)', true);
   else {
     const p = U.planOf(idx, ia), del = p.delete.map(d => d.id).sort();
     ok('chess books upgrade: the plan deletes the 12 agreed books', del.length === 12 && NOPDF.every(i => del.includes(i)) && U.OFF_TOPIC.every(i => del.includes(i)) && del.includes('pg-55278'), del.join(' '));

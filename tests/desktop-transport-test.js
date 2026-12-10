@@ -1,3 +1,5 @@
+// Tests the desktop app's in-process bridge and worker request transport (desktop/inprocess-bridge.js and
+// desktop/worker-requests.js): requests reach the server and answers come back without leaking listeners.
 const assert = require('node:assert/strict');
 const { once, getEventListeners } = require('node:events');
 const { test } = require('node:test');

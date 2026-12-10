@@ -64,6 +64,10 @@
 !/scripts/heretic-setup.sh
 !/scripts/ft-setup.sh
 !/scripts/toolkit-setup.sh
+!/scripts/finetune.py
+!/scripts/forge_train.py
+!/scripts/forge_convert.py
+!/scripts/ft-setup.ps1
 !/scripts/heretic_cli.py
 !/scripts/heretic_prepare.py
 !/scripts/heretic_vision.py
