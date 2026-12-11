@@ -67,7 +67,7 @@ module.exports.client = async ok => {
   {   /* the progress copy takes chess keys only, without the oa_ prefix, and never the switch's own keys */
     const store = { oa_chgames: '[1]', oa_chset: '{}', oa_actab: '"play"', oa_cbfav: '[]', oa_notes: 'x', oa_chess_mode: 'fianchetto', oa_chess_mode_copied: '1', other: 'y', oa_sf_use: '1', oa_theme: 'dark', oa_model: 'qwen3.5:9b' };
     const keys = Object.keys(store), lsx = { get length() { return keys.length; }, key: i => keys[i], getItem: k => store[k] };
-    const fn = new Function('localStorage', /function classicData\(\) \{[\s\S]*?\n    return out;\n  \}/.exec(cm)[0] + '; return classicData();');
+    const fn = new Function('localStorage', /function classicData\(\) \{[\s\S]*?\r?\n    return out;\r?\n  \}/.exec(cm)[0] + '; return classicData();');
     const got = fn(lsx);
     ok('chess mode: progress copy takes the chess keys only', JSON.stringify(Object.keys(got).sort()) === JSON.stringify(['actab', 'cbfav', 'chgames', 'chset', 'model', 'sf_use']), JSON.stringify(Object.keys(got)));
   }

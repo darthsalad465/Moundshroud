@@ -139,6 +139,18 @@
   const WORDS = ('123456 password 12345678 qwerty 123456789 12345 1234 111111 1234567 dragon 123123 baseball abc123 football monkey letmein 696969 shadow master 666666 qwertyuiop 123321 mustang 1234567890 michael 654321 pussy superman 1qaz2wsx 7777777 fuckyou 121212 000000 qazwsx 123qwe killer trustno1 jordan jennifer zxcvbnm asdfgh hunter buster soccer harley batman andrew tigger sunshine iloveyou fuckme 2000 charlie robert thomas hockey ranger daniel starwars klaster 112233 george asshole computer michelle jessica pepper 1111 zxcvbn 555555 11111111 131313 freedom 777777 pass fuck 1234qwer maggie 159753 aaaaaa ginger princess joshua cheese amanda summer love ashley 6969 nicole chelsea biteme matthew access yankees 987654321 dallas austin thunder taylor matrix mobilemail mom monitor monitoring montana moon moscow')
     .split(' ');
 
+  /* the long list: 100,000 common passwords merged from SecLists and the Top-common-passwords repo and cut down so
+     it stays under a megabyte (tools/build-wordlists.js makes it). The file is read the first time it is ticked. */
+  const LONG_URL = '/web/data/wordlists/common-passwords.txt', LONG_META = '/web/data/wordlists/index.json';
+  let LONG = null;
+  async function longList() {
+    if (LONG) return LONG;
+    const r = await fetch(LONG_URL, { cache: 'no-store' });
+    if (!r.ok) throw new Error('the file is missing (web/data/wordlists/common-passwords.txt)');
+    LONG = (await r.text()).split(/\r?\n/).filter(Boolean);
+    return LONG;
+  }
+
   /* the simple patterns people really put on the end of a word — the same idea as hashcat's rules */
   function rulesOf(w, opts) {
     const out = [w], o = opts || {};
@@ -178,7 +190,7 @@
       Object.keys(ALGOS).map(k => '<option value="' + k + '">' + esc(ALGOS[k].label) + '</option>').join('') + '</select><span class="small crk-mute" id="crk-note"></span></div>' +
       '<div class="crk-row"><span class="crk-mute" style="font-size:12.5px">Salt (optional):</span><input class="crk-in" id="crk-salt" placeholder="leave empty if none" style="width:200px" spellcheck="false"><select id="crk-saltpos" class="crk-in" style="width:auto;padding:5px 8px"><option value="after">salt after the password</option><option value="before">salt before the password</option></select></div>' +
       '<div class="crk-row" style="gap:14px;border-top:1px solid var(--line);padding-top:10px"><label><input type="radio" name="crk-mode" value="dict" checked> Try a wordlist and patterns</label><label><input type="radio" name="crk-mode" value="mask"> Try every short combination</label></div>' +
-      '<div id="crk-dict"><div class="crk-row"><label><input type="checkbox" id="crk-builtin" checked> The built-in list of ' + WORDS.length + ' common passwords</label><label><input type="checkbox" id="crk-digits" checked> add 0–9 and 12/123/1234 on the end</label><label><input type="checkbox" id="crk-symbols" checked> add ! @ # on the end</label><label><input type="checkbox" id="crk-leet" checked> leet-speak (p4ssw0rd)</label><label><input type="checkbox" id="crk-caps" checked> lowercase / Capitalised / UPPER</label></div>' +
+      '<div id="crk-dict"><div class="crk-row"><label><input type="checkbox" id="crk-builtin" checked> The built-in list of ' + WORDS.length + ' common passwords</label><label title="SecLists and Top-common-passwords, merged and cut to 100,000 lines"><input type="checkbox" id="crk-long"> The long list <span id="crk-long-n">(100,000)</span></label><label><input type="checkbox" id="crk-digits" checked> add 0–9 and 12/123/1234 on the end</label><label><input type="checkbox" id="crk-symbols" checked> add ! @ # on the end</label><label><input type="checkbox" id="crk-leet" checked> leet-speak (p4ssw0rd)</label><label><input type="checkbox" id="crk-caps" checked> lowercase / Capitalised / UPPER</label></div>' +
       '<label class="crk-mute" style="font-size:12.5px">Your own words (one per line, or paste a whole list)</label><textarea id="crk-words" class="crk-in" rows="4" spellcheck="false" placeholder="sam\nfluffy\nbirthday 1994"></textarea>' +
       '<div class="crk-row"><button class="ib2" id="crk-load">📂 Load a .txt wordlist</button><input type="file" id="crk-file" accept=".txt,.lst,.dic,text/plain" style="display:none"><span class="small crk-mute" id="crk-count"></span></div></div>' +
       '<div id="crk-mask" style="display:none"><div class="crk-row"><label>Characters: <select id="crk-charset" class="crk-in" style="width:auto;padding:5px 8px"><option value="0123456789">digits 0–9</option><option value="abcdefghijklmnopqrstuvwxyz">a–z</option><option value="abcdefghijklmnopqrstuvwxyz0123456789">a–z and 0–9</option><option value="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789">letters and digits</option></select></label>' +
@@ -212,6 +224,15 @@
       if (!ALGOS[algoSel.value].fn) $('#crk-algo').parentElement.querySelector('span').textContent = ALGOS[algoSel.value].note;
     }
     hashIn.oninput = refreshNote; algoSel.onchange = () => { algoSel.dataset.manual = '1'; refreshNote(); };
+    fetch(LONG_META).then(r => r.json()).then(j => { if (j && j.lines) $('#crk-long-n').textContent = '(' + nb(j.lines) + ' words, ' + (j.bytes / 1048576).toFixed(1) + ' MB)'; }).catch(() => { });
+    $('#crk-long').onchange = async () => {
+      if (!$('#crk-long').checked) return;
+      const span = $('#crk-long-n');
+      if (LONG) { span.textContent = '(' + nb(LONG.length) + ' words)'; return; }
+      span.textContent = '(reading…)';
+      try { await longList(); span.textContent = '(' + nb(LONG.length) + ' words)'; }
+      catch (e) { $('#crk-long').checked = false; span.textContent = '(cannot read: ' + e.message + ')'; }
+    };
     $('#crk-load').onclick = () => $('#crk-file').click();
     $('#crk-file').onchange = () => {
       const f = $('#crk-file').files[0]; if (!f) return;
@@ -243,6 +264,10 @@
       if (!/^[0-9a-f]+$/.test(hash)) return say('A hash is hex characters only (0–9 and a–f).', true);
       if (hash.length !== ALGOS[algo].len) return say('A ' + ALGOS[algo].label + ' hash is ' + ALGOS[algo].len + ' hex characters; this one has ' + hash.length + '. Pick the type above.', true);
       if (!ALGOS[algo].fn && !(window.crypto && crypto.subtle)) return say('This browser has no SHA-512 support.', true);
+      if ($('#crk-long').checked && !LONG) {
+        say('Reading the long list…');
+        try { await longList(); } catch (e) { return say('The long list could not be read: ' + e.message, true); }
+      }
       running = true; stopFlag = false; goBtn.disabled = true; stopBtn.disabled = false; out.innerHTML = ''; fill.style.width = '0%';
       const t0 = performance.now();
       let tries = 0;
@@ -258,6 +283,7 @@
       function* dictList() {
         const list = [];
         if ($('#crk-builtin').checked) list.push(...WORDS);
+        if ($('#crk-long').checked && LONG) list.push(...LONG);
         list.push(...$('#crk-words').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
         const opts = { digits: $('#crk-digits').checked, symbols: $('#crk-symbols').checked, leet: $('#crk-leet').checked, case: $('#crk-caps').checked };
         const seen = new Set();

@@ -372,7 +372,7 @@
     const out = [];
     for (const m of list) {
       if (/-agent(-\d+k)?(:latest)?$/.test(m.name)) continue;      /* the agent's copies of a model are the same model */
-      if (m.cloud) { out.push({ name: m.name, label: (m.label || m.name).replace(/^☁\s*/, ''), cloud: true, chat: true, vision: true, embed: false, size: 0 }); continue; }
+      if (m.cloud) { out.push({ name: m.name, label: (m.label || m.name).replace(/^☁\s*/, ''), cloud: true, chat: true, vision: m.vision ?? !m.freeCatalog, featuredOrder: m.featuredOrder, embed: false, size: 0 }); continue; }
       let caps = []; try { caps = (await A.api('/api/modelcaps?name=' + encodeURIComponent(m.name))).caps || []; } catch (e) { }
       const chat = !caps.length || caps.includes('completion');
       /* search needs a real embedding model (e.g. nomic-embed-text): this Ollama cannot make embeddings with chat models */

@@ -150,8 +150,12 @@
       const msgs = [{ role: 'system', content: sys }, ...st.turns.slice(-14).map(t => ({ role: t.role === 'user' ? 'user' : 'assistant', content: t.text }))];
       let out = ''; try {
         const r = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ model: $('model').value, stream: true, think: false, keep_alive: '3m', options: { temperature: 0.9 }, messages: msgs }) });
-        if (!r.ok) throw new Error('The AI engine did not answer'); const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-        for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; try { const j = JSON.parse(ln); if (j.message && j.message.content) { out += j.message.content; const n = $('stnow'); if (n) { n.innerHTML = md(out); $('stlog').scrollTop = $('stlog').scrollHeight; } } } catch (e) {} } }
+        await MoundChatStream.text(r, story => {
+          out = story;
+          const current = $('stnow');
+          if (current) { current.innerHTML = md(story); $('stlog').scrollTop = $('stlog').scrollHeight; }
+        });
+        if (!out.trim()) throw new Error('The model finished without continuing the story.');
       } catch (e) { out = out || '*The storyteller lost the thread (' + e.message + '). Try again.*'; }
       st.turns.push({ role: 'ai', text: out.trim() }); save(); busy = false; if (tok === my && $('stlog')) { draw(); if (ls.get('storyread', '0') === '1') A.speech.speak(out.replace(/^\s*[1-4][.)].*$/gm, '')); }
     }

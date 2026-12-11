@@ -71,7 +71,16 @@
           choice.name === choice.model ? 'Runs on this PC' : choice.model + ' · runs on this PC';
         button.append(name, info);
         button.onclick = () => ctx.selectAgent(choice);
-        grid.append(button);
+        const row = document.createElement('div');
+        row.className = 'chess-agent-entry';
+        const effort = document.createElement('button');
+        effort.type = 'button';
+        effort.className = 'ib';
+        effort.textContent = 'Effort';
+        effort.setAttribute('aria-label', 'Reasoning effort for ' + choice.name);
+        effort.onclick = () => { if (typeof A !== 'undefined') A.modelEffort?.open(choice.model); };
+        row.append(button, effort);
+        grid.append(row);
       }
       host.append(heading, grid);
     }

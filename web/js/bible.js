@@ -25,23 +25,27 @@
 
   async function pickModels() {
     if (!A.olympics || !A.olympics.models) return [];
-    try { const ms = (await A.olympics.models()).filter(m => m.chat && !m.cloud); return A.modelOrder ? A.modelOrder.sort(ms) : ms; } catch (e) { return []; }
+    try { const ms = (await A.olympics.models()).filter(m => m.chat && (!m.cloud || m.featuredOrder)); return A.modelOrder ? A.modelOrder.sort(ms) : ms; } catch (e) { return []; }
   }
   const bestModel = (ms, preferDefault) => {
     const def = A.modelOrder ? A.modelOrder.get() : '';
-    const defHit = def && ms.find(m => A.modelOrder.matches(m, def));
+    const defHit = def && ms.find(m => !m.cloud && A.modelOrder.matches(m, def));
     if (preferDefault && defHit) return defHit.name;
     const want = lsGet('bible_model');
-    if (want && ms.some(m => m.name === want)) return want;
+    if (want && ms.some(m => m.name === want && (!m.cloud || A.ai.allowed('files')))) return want;
     if (defHit) return defHit.name;
-    return (ms[0] || {}).name || '';
+    return ms.find(m => !m.cloud)?.name || '';
   };
   function fillModelSel(preferDefault) {
     const sel = root && root.querySelector('#bbm'); if (!sel || !MODELS) return;
     const sorted = A.modelOrder ? A.modelOrder.sort(MODELS) : MODELS;
     MODELS = sorted;
     const cur = bestModel(sorted, preferDefault);
-    sel.innerHTML = sorted.length ? sorted.map(m => '<option value="' + esc(m.name) + '"' + (m.name === cur ? ' selected' : '') + '>' + esc(A.modelOrder ? A.modelOrder.label(m) : (m.label || bare(m.name))) + '</option>').join('') : '<option value="">No local model found</option>';
+    const canShare = A.ai.allowed('files');
+    sel.innerHTML = '<option value="">Choose a model</option>' + sorted.map(m => '<option value="' + esc(m.name) + '"' +
+      (m.cloud && !canShare ? ' disabled' : '') + '>' + esc(A.modelOrder.label(m, { showWhere: true }) +
+      (m.cloud && !canShare ? ' · allow online file use in Privacy' : '')) + '</option>').join('');
+    sel.value = cur;
   }
 
   async function render(host) {
@@ -99,7 +103,8 @@
   async function ask(text) {
     if (busy) { if (ctl) ctl.abort(); return; }
     const inp = root.querySelector('#bbin'), q = String(text != null ? text : inp.value).trim(); if (!q) return;
-    const model = root.querySelector('#bbm').value; if (!model) { A.toast && A.toast('No local model is installed.'); return; }
+    const model = root.querySelector('#bbm').value; if (!model) { A.toast('Choose a model first.'); return; }
+    if (A.ai.isCloud(model) && !A.ai.allowed('files')) { A.toast('Choose a local model or allow online file use in Privacy.'); return; }
     inp.value = '';
     const am = { role: 'assistant', content: '', sources: [] };
     msgs.push({ role: 'user', content: q }, am); paint(); setBusy(true); ctl = new AbortController();

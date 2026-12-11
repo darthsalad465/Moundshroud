@@ -42,7 +42,7 @@
       suggested.map((q, i) => '<button type="button" data-question="' + i + '">' + esc(q) + '<span aria-hidden="true">↗</span></button>').join('') +
       '</div></div></aside><div class="lb-main"><div id="lb-book-spot" class="lb-book-spot" hidden></div><div class="lb-log" id="lb-log" role="log" aria-label="Conversation"></div>' +
       '<div class="lb-composer"><div class="lb-modes" role="group" aria-label="Librarian mode">' + Object.entries(modes).map(([mode, label]) => '<button type="button" data-mode="' + mode + '" aria-pressed="' + (mode === 'auto') + '">' + label + '</button>').join('') + '</div>' +
-      '<div class="lb-bar"><input id="lb-in" type="text" aria-label="Ask the Librarian" placeholder="Ask about a topic, title, or author…" autocomplete="off" maxlength="2000" data-ownkeys><button type="button" class="ly-primary" id="lb-send">Ask</button></div></div></div></div>';
+      '<div class="lb-bar"><input id="lb-in" type="text" aria-label="Ask the Librarian" placeholder="Ask about a topic, title, or author…" autocomplete="off" maxlength="2000" data-ownkeys><button type="button" class="ib" id="lb-effort">Effort</button><button type="button" class="ly-primary" id="lb-send">Ask</button></div></div></div></div>';
     $('p-lib').appendChild(ov);
     $('lb-x').onclick = () => { close(); $('lyclib')?.focus(); };
     $('lb-new').onclick = () => {
@@ -54,6 +54,11 @@
       const id = e.target.closest('[data-chat-id]')?.dataset.chatId;
       const chat = chats.find(item => item.id === id);
       if (chat) switchChat(chat);
+    };
+    $('lb-effort').onclick = async () => {
+      const current = $('model')?.value || '';
+      const model = localTag(current) ? current : await A.ai?.localModel?.();
+      A.modelEffort?.open(model, !model);
     };
     $('lb-send').onclick = () => {
       const request = requests.get(activeChat.id);
@@ -527,27 +532,7 @@
       + 'Put the best matches first. Skip anything irrelevant. If asked to compare, choose only the books that answer the comparison. Do not invent details or say you have read a book.\n\nCANDIDATES:\n' + list;
     const body = { model, stream: true, think: false, keep_alive: '3m', options: { temperature: 0.2, num_predict: 900 }, messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: text }] };
     const r = await fetch('/api/chat?surface=main', { method: 'POST', body: JSON.stringify(body), signal });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const reader = r.body.getReader(), decoder = new TextDecoder();
-    let buffer = '', raw = '';
-    const consume = line => {
-      let chunk;
-      try { chunk = JSON.parse(line); } catch (e) { return; }
-      if (chunk.error) throw new Error(chunk.error);
-      raw += chunk.message?.content || '';
-    };
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop();
-        lines.forEach(consume);
-      }
-      consume(buffer + decoder.decode());
-      return parseRows(raw, cands);
-    } finally { reader.releaseLock(); }
+    return parseRows(await MoundChatStream.text(r), cands);
   }
 
   async function ask(text, suggestedMode) {

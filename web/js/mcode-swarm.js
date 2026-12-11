@@ -21,6 +21,48 @@
     return { roles };
   }
 
+  function addModelRoles(roles, models) {
+    const added = [];
+    const names = new Set(roles.map(role => role.name.toLowerCase()));
+    const assigned = new Set(roles.map(role => role.model));
+    let hasLead = roles.some(role => role.lead);
+    const reviewFocus = ['requirements and edge cases', 'test coverage and regressions',
+      'integration and compatibility', 'maintainability and correctness'];
+    for (const model of models) {
+      if (!model?.name || assigned.has(model.name)) continue;
+      assigned.add(model.name);
+      const base = cleanName((model.displayName || model.name.split('/').at(-1)).replace(/[^a-z0-9]+/gi, '-')) || 'agent';
+      let name = base;
+      for (let index = 2; names.has(name); index++) {
+        const suffix = '-' + index;
+        name = base.slice(0, 16 - suffix.length) + suffix;
+      }
+      names.add(name);
+      const lead = !hasLead;
+      const focus = reviewFocus[added.length % reviewFocus.length];
+      const job = lead
+        ? 'Coordinate the coding task. Assign disjoint work, then integrate the changes and run the final checks.'
+        : 'Start by reviewing ' + focus + '. Report specific findings and edit only files explicitly assigned to you.';
+      added.push({ name, model: model.name, job, lead, route: '' });
+      hasLead = true;
+    }
+    return added;
+  }
+
+  function selectModelGroup(models, input) {
+    const query = input.trim();
+    const kind = query.toLowerCase();
+    if (!kind) return null;
+    if (kind === 'featured') return models.filter(model => model.featuredOrder);
+    if (kind === 'all') return models.filter(model => model.freeCatalog);
+    if (kind === 'local' || models.some(model => model.provider === kind)) {
+      return models.filter(model => model.provider === kind);
+    }
+    const selected = query.split(/[\s,]+/).map(value => /^\d+$/.test(value)
+      ? models[Number(value) - 1] : models.find(model => model.name === value));
+    return selected.every(Boolean) ? selected : null;
+  }
+
   const gb = bytes => Math.round(bytes / GB * 10) / 10;
   // Memory a swarm needs: each distinct model is loaded once and shared by every role that uses it.
   // Budget: all graphics memory plus half the system RAM, leaving the rest for Windows and the app.
@@ -123,5 +165,5 @@
       'You see a shared board with what every teammate ran and found. Do your own part and do not repeat a teammate’s command.';
   }
 
-  return { createState, fit, fitMessage, command, help, picker, cycle, rolePrompt, DEFAULT_ROLES, MAX_ROLES, MAX_ROUNDS, OVERHEAD };
+  return { createState, addModelRoles, selectModelGroup, fit, fitMessage, command, help, picker, cycle, rolePrompt, DEFAULT_ROLES, MAX_ROLES, MAX_ROUNDS, OVERHEAD };
 });

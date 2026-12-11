@@ -6,7 +6,9 @@
 (() => {
   const root = document.getElementById('p-map'); if (!root) return;
   const SECS = [['overview', '🧭 Overview'], ['tabs', '🗂 Tabs & sections'], ['ref', '📋 Reference sheet'], ['keys', '⌨ Shortcuts'], ['settings', '⚙ Settings'], ['data', '💾 Your data'], ['downloads', '📦 Downloads'], ['outside', '🌐 Outside connections'], ['running', '🔌 Running parts'], ['code', '🧱 Code files'], ['api', '🔗 Server addresses']];
-  let sec = ls.get('map_sec', 'overview'), q = '', M = null, INV = null, PRV = null;
+  let sec = ls.get('map_sec', 'overview'), q = '', INV = null, PRV = null;
+  const snapshots = new Map(), requests = new Map();
+  let stopAtlas = () => {};
   const gbs = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : b >= 1024 ? Math.round(b / 1024) + ' KB' : b + ' B';
   const css = `.am{display:flex;flex:1;min-height:0}.am-nav{width:220px;flex:none;border-right:1px solid var(--line);padding:12px 8px;overflow:auto}.am-nav button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--text);padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}.am-nav button.on{background:var(--acc);color:#fff}.am-nav button:hover:not(.on){background:var(--panel)}
 .am-main{flex:1;min-width:0;overflow:auto;padding:16px 22px 50px}.am-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}.am-card h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
@@ -155,16 +157,32 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
   const has = (...xs) => !q || xs.join(' ').toLowerCase().includes(q.toLowerCase());
   const guideLink = id => id ? '<a href="#" data-guide="' + id + '" title="Open this in the Guide">Guide ›</a>' : '';
   const tabBtn = id => A.tabs[id] ? '<button class="ib" data-open="' + id + '">Open ›</button>' : '';
-  async function need() {
-    if (!M) { try { M = await (await fetch('/api/appmap')).json(); } catch (e) { M = { error: e.message }; } }
+  function need(part, fresh = false) {
+    if (fresh && (part === 'summary' || part === 'code' || part === 'api')) {
+      for (const sourcePart of ['summary', 'code', 'api']) snapshots.delete(sourcePart);
+    }
+    if (requests.has(part)) return requests.get(part);
+    const hit = snapshots.get(part);
+    if (!fresh && hit && hit.expires > Date.now()) return Promise.resolve(hit.value);
+    const pending = (async () => {
+      const response = await fetch('/api/appmap?part=' + part + (fresh ? '&refresh=1' : ''));
+      const value = await response.json().catch(() => null);
+      if (!response.ok || !value || value.error) throw new Error(value?.error || 'The App Map could not load this section.');
+      const ttl = part === 'running' ? 0 : part.startsWith('data') ? 30000 : 60000;
+      snapshots.set(part, { value, expires: Date.now() + ttl });
+      return value;
+    })().finally(() => requests.delete(part));
+    requests.set(part, pending);
+    return pending;
   }
 
   function atlasNodes() {
+    const sections = snapshots.get('summary')?.value.sections || [];
     const colors = { 'Office':'#5dd9ff','Education':'#a893ff','Personal':'#62e0a4','Entertainment':'#ffc66d','Cyber':'#ff779c','Spiritual':'#d6a4ff','Explore':'#84aaff','Core':'#ffe58b' };
     const nodes = A.order.filter(id => A.tabs[id] && !A.tabs[id].hidden).map(id => {
       const tab = A.tabs[id], nav = (A.NAVGROUPS || []).find(g => g.tabs.includes(id));
       const group = nav ? nav.label : /faith|bible|spiritual/.test(id) ? 'Spiritual' : /home|chat|news/.test(id) ? 'Core' : /brain|globe|map|guide/.test(id) ? 'Explore' : /cyber/.test(id) ? 'Cyber' : 'Explore';
-      return { id, label: tab.label || id, group, color: colors[group] || colors.Explore, desc: (M.sections || []).filter(s => s.tabs.some(t => t.id === id)).flatMap(s => s.lists || []).flatMap(l => l.items || []).map(i => i.label).slice(0,5).join(' · ') };
+      return { id, label: tab.label || id, group, color: colors[group] || colors.Explore, desc: sections.filter(s => s.tabs.some(t => t.id === id)).flatMap(s => s.lists || []).flatMap(l => l.items || []).map(i => i.label).slice(0,5).join(' · ') };
     });
     const phi = Math.PI * (3 - Math.sqrt(5));
     nodes.forEach((n, i) => { const y = 1 - (i / Math.max(1,nodes.length - 1)) * 2, radius = Math.sqrt(1 - y*y), a = phi*i; n.p = [Math.cos(a)*radius, y, Math.sin(a)*radius]; });
@@ -179,7 +197,6 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
     legend.innerHTML = '<button class="on" data-group="">All sections</button>' + groups.map(g => '<button data-group="' + esc(g) + '" style="--gc:' + list.find(n=>n.group===g).color + '"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + list.find(n=>n.group===g).color + ';margin-right:5px"></i>' + esc(g) + '</button>').join('');
     legend.onclick = e => { const b=e.target.closest('[data-group]');if(!b)return;filter=b.dataset.group;legend.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.group===filter)); };
     function choose(n) { selected=n; tip.innerHTML=n?'<b>' + esc(n.label) + '</b><div class="small mute">' + esc(n.group) + (n.desc?' · '+esc(n.desc):'') + '</div><button class="ib" style="margin-top:8px" data-atlas-open="' + esc(n.id) + '">Open ' + esc(n.label) + ' →</button>':'<b>Moundshroud</b><div class="small mute">Drag to rotate · scroll to zoom · select a glowing section.</div>'; }
-    root.querySelector('#ammain').addEventListener('click', e => { const b=e.target.closest('[data-atlas-open]');if(b)A.showTab(b.dataset.atlasOpen); });
     canvas.addEventListener('pointerdown', e => { drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false};canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => {
       if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;yaw=drag.yaw+dx*.006;pitch=Math.max(-1.15,Math.min(1.15,drag.pitch+dy*.006));return;}
@@ -191,7 +208,8 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
     root.querySelector('#am-atlas-search').oninput=e=>{filter=e.target.value.trim().toLowerCase();};
     function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(1.5,window.devicePixelRatio||1);canvas.width=Math.max(1,Math.round(r.width*d));canvas.height=Math.max(1,Math.round(r.height*d));ctx.setTransform(d,0,0,d,0,0);dots=Array.from({length:90},(_,i)=>({x:((i*127.1)%997)/997*r.width,y:((i*311.7)%991)/991*r.height,a:.15+((i*37)%70)/100,s:.4+((i*13)%12)/10}));}
     const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
-    function render(ts){if(!canvas.isConnected){cancelAnimationFrame(frame);ro.disconnect();return;}if(!root.closest('.panel.on')){frame=setTimeout(()=>requestAnimationFrame(render),360);return;}frame=requestAnimationFrame(render);if(ts-last<32)return;last=ts;if(!drag)yaw+=.00048;
+    stopAtlas = () => { cancelAnimationFrame(frame); ro.disconnect(); stopAtlas = () => {}; };
+    function render(ts){if(!canvas.isConnected || !root.closest('.panel.on')){stopAtlas();return;}frame=requestAnimationFrame(render);if(ts-last<32)return;last=ts;if(!drag)yaw+=.00048;
       const w=canvas.clientWidth,h=canvas.clientHeight,cx=w*.5,cy=h*.51,R=Math.min(w*.36,h*.36)*zoom;ctx.clearRect(0,0,w,h);
       const bg=ctx.createRadialGradient(cx,cy*.9,4,cx,cy,Math.max(w,h)*.72);bg.addColorStop(0,'#111e3b');bg.addColorStop(.48,'#081126');bg.addColorStop(1,'#030711');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
       for(const d of dots){ctx.globalAlpha=d.a;ctx.fillStyle='#c6dcff';ctx.beginPath();ctx.arc(d.x,d.y,d.s,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;
@@ -215,21 +233,25 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
   async function loadAtlasModels(){const sel=root.querySelector('#am-ai-model');if(!sel)return;const r=await A.api('/api/models').catch(()=>null),rows=((r&&r.models)||[]).filter(x=>x&&!x.cloud&&x.name&&x.name!=='free-auto');sel.innerHTML=rows.length?rows.map(x=>'<option value="'+esc(x.name)+'"'+(x.name===r.defaultModel?' selected':'')+'>'+esc(x.label||x.name)+'</option>').join(''):'<option value="">No local model available</option>';}
   function initAtlasAssistant(){const log=root.querySelector('#am-ai-log'),input=root.querySelector('#am-ai-input'),send=root.querySelector('#am-ai-send');if(!log||log.dataset.ready)return;log.dataset.ready='1';let messages=[];
     const paint=()=>{log.innerHTML=messages.map(x=>'<div class="am-atlas-msg '+(x.role==='user'?'user':'')+'"><b>'+(x.role==='user'?'You':'Moundshroud')+'</b><div>'+esc(x.content)+'</div></div>').join('')||'<div class="small mute">Ask where something lives, how a feature works, or say “open Studio”.</div>';log.scrollTop=log.scrollHeight;};
-    const submit=async()=>{const ask=input.value.trim(),model=root.querySelector('#am-ai-model').value;if(!ask)return;if(!model){messages.push({role:'assistant',content:'I need an installed local model to answer here. You can still explore the map and open any section.'});paint();return;}messages.push({role:'user',content:ask});input.value='';paint();send.disabled=true;send.textContent='Thinking…';
+    const submit=async()=>{const ask=input.value.trim(),model=root.querySelector('#am-ai-model').value;if(!ask || send.disabled)return;messages.push({role:'user',content:ask});input.value='';paint();send.disabled=true;send.textContent='Thinking…';
       const intent=ask.match(/(?:open|go to|take me to|show me)\s+(.+)/i);if(intent){const needle=intent[1].replace(/[.!?]+$/,'').toLowerCase(),n=atlasNodes().find(x=>x.id===needle||x.label.toLowerCase()===needle||x.label.toLowerCase().includes(needle));if(n){messages.push({role:'assistant',content:'Opening '+n.label+'.'});paint();await A.showTab(n.id);send.disabled=false;send.textContent='Send';return;}}
+      if (!model) {
+        messages.push({ role: 'assistant', content: 'Choose a local model to ask about Moundshroud. You can open a section by name without a model.' });
+        send.disabled = false; send.textContent = 'Send'; paint(); return;
+      }
       const appGuide=(A.appMap&&A.appMap.reference?A.appMap.reference():'')+'\n\nCurrent app sections: '+A.order.filter(id=>A.tabs[id]).map(id=>id+' — '+A.tabs[id].label).join(', ');const system='You are the friendly Moundshroud App Map guide. Answer questions using only the reference below; if it does not say, say so. Keep answers clear and short. You can help the user find sections by name, but never claim to operate or change settings.\n\nREFERENCE:\n'+appGuide.slice(0,42000);try{const r=await A.api('/api/chat',{model,messages:[{role:'system',content:system},...messages.slice(-10)],stream:false});const out=r&&(r.message&&r.message.content||r.choices&&r.choices[0]&&r.choices[0].message&&r.choices[0].message.content||r.response);if(!out)throw new Error(r&&r.error||'No answer returned.');messages.push({role:'assistant',content:String(out)});}catch(e){messages.push({role:'assistant',content:'I could not reach that local model: '+(e.message||'check that it is running.')});}send.disabled=false;send.textContent='Send';paint();};
     send.onclick=submit;input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit();}});root.querySelector('#am-ai-clear').onclick=()=>{messages=[];paint();};paint();loadAtlasModels();
   }
 
   /* ---------- the sections ---------- */
   const views = {
-    async overview(m) {
-      await need(); const S = M.services || [];
+    async overview(m, fresh) {
+      const M = await need('summary', fresh), S = M.services || [];
       const tabs = A.order.filter(t => A.tabs[t]).length, gl = A.guide && A.guide.list ? A.guide.list().length : 0;
       m.innerHTML = '<div class="am-atlas-head"><div style="flex:1;min-width:220px"><h2>🗺️ Moundshroud Atlas</h2><div class="small mute">A live, interactive 3D map of the app. Drag to orbit, scroll to zoom, and select a glowing section to open it.</div></div><button class="ib" data-open="globe">🌍 Open real-world globe</button><button class="ib" data-refresh>↻ Refresh map</button></div>' +
         '<div class="am-atlas-layout"><div><div class="am-atlas-stage"><canvas class="am-atlas-canvas" id="am-atlas-canvas" aria-label="Interactive 3D map of Moundshroud sections"></canvas><div class="am-atlas-hud"><span class="am-atlas-title">✦ MOUNDshroud · LIVE SYSTEM MAP</span><span class="am-atlas-hint">drag · orbit · scroll to zoom</span></div><div class="am-atlas-legend" id="am-atlas-legend"></div></div><div class="am-atlas-node" id="am-node-info"><b>Moundshroud</b><div class="small mute">Drag to rotate · scroll to zoom · select a glowing section.</div></div><div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><input id="am-atlas-search" type="search" placeholder="Find a section on the map…" style="flex:1;min-width:180px"><button class="ib" id="am-atlas-reset">⟲ Reset view</button></div></div>' +
-        '<aside class="am-atlas-side"><div class="am-atlas-sidehead"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:21px">🤖</span><div style="flex:1"><b>Ask the App Map</b><div class="small mute">A private guide to Moundshroud</div></div><button class="ib" id="am-ai-clear">Clear</button></div><div class="row" style="margin-top:8px"><span class="small mute">Local model</span><select id="am-ai-model" style="max-width:100%;flex:1"><option>Finding installed models…</option></select></div></div><div class="am-atlas-log" id="am-ai-log" aria-live="polite"></div><div class="am-atlas-compose"><textarea id="am-ai-input" rows="2" placeholder="Where is something? How does a feature work? Or: open Studio"></textarea><button class="pri" id="am-ai-send">Send</button></div></aside></div>' +
-        '<div class="am-atlas-stats">' + [['App sections', tabs], ['Guide topics', gl], ['Code files', (M.files || []).length], ['Server routes', (M.endpoints || []).length], ['Version', M.version || '?'], ['This PC', (M.cpus || '?') + ' CPU · ' + (M.ramGB || '?') + ' GB RAM']].map(([a,b]) => '<div class="am-atlas-stat"><span class="small mute">' + a + '</span><b style="display:block;font-size:19px">' + esc(String(b)) + '</b></div>').join('') + '</div>' +
+        '<aside class="am-atlas-side"><div class="am-atlas-sidehead"><div style="display:flex;align-items:center;gap:8px"><span style="font-size:21px">🤖</span><div style="flex:1"><b>Ask the App Map</b><div class="small mute">A private guide to Moundshroud</div></div><button class="ib" id="am-ai-clear">Clear</button></div><div class="row" style="margin-top:8px"><span class="small mute">Local model</span><select id="am-ai-model" style="max-width:100%;flex:1"><option value="">Finding installed models…</option></select></div></div><div class="am-atlas-log" id="am-ai-log" aria-live="polite"></div><div class="am-atlas-compose"><textarea id="am-ai-input" rows="2" placeholder="Where is something? How does a feature work? Or: open Studio"></textarea><button class="pri" id="am-ai-send">Send</button></div></aside></div>' +
+        '<div class="am-atlas-stats">' + [['App sections', tabs], ['Guide topics', gl], ['Code files', M.fileCount], ['Server routes', M.endpointCount], ['Version', M.version || '?'], ['This PC', (M.cpus || '?') + ' CPU · ' + (M.ramGB || '?') + ' GB RAM']].map(([a,b]) => '<div class="am-atlas-stat"><span class="small mute">' + a + '</span><b style="display:block;font-size:19px">' + esc(String(b)) + '</b></div>').join('') + '</div>' +
         '<div class="am-card"><h4>How it fits together</h4><div class="am-flow">' +
         '<div class="am-box"><b>🪟 The window</b><span class="small">Microsoft Edge in app mode with its own private profile. It talks to the Moundshroud server on this PC.</span></div>' +
         '<div class="am-box"><b>🧠 The server</b><span class="small">Node.js reads and writes your files, runs local helpers, and handles the online features you switch on.</span></div>' +
@@ -242,8 +264,8 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
         '<div class="am-card"><h4>Running parts</h4>' + S.map(s => '<div style="padding:3px 0"><span class="am-dot" style="background:' + (s.up ? 'var(--ok)' : '#555c70') + '"></span><b>' + esc(s.name) + '</b> <span class="small mute">' + (s.up ? 'running' : 'not running (starts when needed)') + '</span></div>').join('') + '</div>' +
         '<div class="am-card"><h4>Where it lives</h4><div class="small">Moundshroud folder: <code>' + esc(M.root || '') + '</code><br>Your documents and notes: ' + (M.docs || []).map(d => '<code>' + esc(d) + '</code>').join(', ') + '<br>Node ' + esc(M.node || '') + ' · ' + esc(M.os || '') + '</div></div>';
     },
-    async tabs(m) {
-      await need();
+    async tabs(m, fresh) {
+      const M = await need('summary', fresh);
       const secsByFile = M.sections || [], groupOf = t => (A.NAVGROUPS || []).find(g => g.tabs.includes(t));
       const lists = t => secsByFile.filter(s => s.tabs.some(x => x.id === t)).flatMap(s => s.lists);
       const glist = A.guide && A.guide.list ? A.guide.list() : [];
@@ -269,16 +291,27 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
       const S2 = [['appearance', '🎨 Appearance', 'The look: modern or classic, grouped tab bar, themes, styles, fonts, motion.'], ['voice', '🔊 Voice & sound', 'The read-aloud voice, speed and pitch; game sounds and theme music volumes.'], ['buddy', '🦉 Your buddy', 'The companion in the corner.'], ['ai', '🧠 AI & power', 'Low-power mode, internet access, Claude, model behaviour.'], ['privacy', '🔒 Privacy', 'Everything that can leave this PC, with its switch.'], ['chess', '♟ Chess', 'Board, pieces, sounds, clock, premoves.'], ['games', '🎮 Games & cards', 'Game options.'], ['help', '🧭 Walkthroughs & help', 'The tours and walkthroughs.'], ['data', '💾 Backup & data', 'Backups, restore, the self-test, the problem log, storage.'], ['keys', '⌨ Shortcuts & about', 'The shortcuts, version and about.']].filter(x => has(x[1], x[2]));
       m.innerHTML = '<h2 style="margin:0 0 12px">⚙ Settings</h2>' + S2.map(([id, t, d]) => '<div class="am-card" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><b>' + hl(esc(t)) + '</b><div class="small mute">' + hl(esc(d)) + '</div></div><button class="ib" data-set="' + id + '">Open ›</button></div>').join('');
     },
-    async data(m) {
-      await need();
+    async data(m, fresh) {
+      const measured = snapshots.get('data')?.value;
+      const M = measured || await need('data-preview', fresh);
       const keys = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i), v = localStorage.getItem(k) || ''; keys.push({ k, b: (k.length + v.length) * 2 }); } } catch (e) { }
       const area = k => { const s = k.replace(/^oa_/, ''); return /^(news|mk_)/.test(s) ? (s.startsWith('mk_') ? 'Markets' : 'News') : /^(chess|cb|ch)/.test(s) ? 'Chess' : /^(money)/.test(s) ? 'Money' : /^(journal|jr)/.test(s) ? 'Journal' : /^(lang|lg)/.test(s) ? 'Languages' : /^imperium/.test(k) ? 'Imperium' : /^(music|ml|mx)/.test(s) ? 'Music' : /^(kitchen|garden|cal|study|notes|fav)/.test(s) ? s.replace(/[_\d].*$/, '').replace(/^\w/, c => c.toUpperCase()) : 'Other settings'; };
       const byArea = {}; keys.forEach(x => { const a = area(x.k); (byArea[a] = byArea[a] || { n: 0, b: 0, keys: [] }); byArea[a].n++; byArea[a].b += x.b; byArea[a].keys.push(x.k); });
-      const D = (M.data || []).filter(d => has(d.name, d.note));
-      m.innerHTML = '<h2 style="margin:0 0 4px">💾 Where your things are kept</h2><p class="mute" style="margin:0 0 12px;max-width:860px">Everything stays on this PC. Three places hold it: the <b>data</b> folder (the server’s files), the <b>window’s storage</b> (settings and the things each tab keeps in the browser), and your <b>Documents</b> folder (documents and notes you make). Backups (Settings › Backup & data) copy all three.</p>' +
-        '<div class="am-card"><h4>The data folder · ' + esc((M.root || '') + '\\data') + '</h4><table class="am-t"><tr><th>File</th><th>What it holds</th><th style="width:90px">Size</th></tr>' + D.map(d => '<tr><td><code>' + hl(esc(d.name)) + (d.dir ? '\\' : '') + '</code></td><td>' + hl(esc(d.note || '')) + '</td><td>' + gbs(d.bytes) + '</td></tr>').join('') + '</table></div>' +
+      const rows = data => data.filter(d => has(d.name, d.note)).map(d => '<tr><td><code>' + hl(esc(d.name)) +
+        (d.dir ? '\\' : '') + '</code></td><td>' + hl(esc(d.note || '')) + '</td><td>' +
+        (d.bytes == null ? '—' : gbs(d.bytes)) + '</td></tr>').join('');
+      m.innerHTML = '<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 style="margin:0 0 4px">💾 Where your things are kept</h2><button type="button" class="ib" data-refresh>Measure again</button></div><p class="mute" style="margin:0 0 12px;max-width:860px">Everything stays on this PC. Three places hold it: the <b>data</b> folder (the server’s files), the <b>window’s storage</b> (settings and the things each tab keeps in the browser), and your <b>Documents</b> folder (documents and notes you make). Backups (Settings › Backup & data) copy all three.</p>' +
+        '<div class="am-card"><h4>The data folder · ' + esc(M.dataRoot || '') + '</h4><p class="mute small" id="am-storage-status" role="status">Measuring folders…</p><table class="am-t"><thead><tr><th>File</th><th>What it holds</th><th style="width:90px">Size</th></tr></thead><tbody id="am-storage-rows">' + rows(M.data || []) + '</tbody></table></div>' +
         '<div class="am-card"><h4>The window’s storage (' + keys.length + ' entries, ' + gbs(keys.reduce((a, x) => a + x.b, 0)) + ')</h4><table class="am-t"><tr><th>Area</th><th>Entries</th><th>Size</th></tr>' + Object.entries(byArea).filter(([a, v]) => has(a, v.keys.join(' '))).sort((a, b) => b[1].b - a[1].b).map(([a, v]) => '<tr><td><b>' + hl(esc(a)) + '</b><div class="small mute" style="max-width:640px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(v.keys.slice(0, 12).join(', ')) + (v.keys.length > 12 ? '…' : '') + '</div></td><td>' + v.n + '</td><td>' + gbs(v.b) + '</td></tr>').join('') + '</table></div>' +
         '<div class="am-card"><h4>Your Documents</h4><div class="small">' + ((M.docs || []).map(d => '<code>' + esc(d) + '</code>').join('<br>') || 'Nothing made yet.') + '</div></div>';
+      const status = m.querySelector('#am-storage-status');
+      const table = m.querySelector('#am-storage-rows');
+      need('data', fresh).then(result => {
+        table.innerHTML = rows(result.data || []);
+        status.hidden = true;
+      }, error => {
+        status.textContent = 'Could not finish measuring storage. ' + error.message;
+      });
     },
     async downloads(m) {
       m.innerHTML = '<h2 style="margin:0 0 4px">📦 Everything downloaded</h2><p class="mute">Measuring…</p>';
@@ -292,19 +325,19 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
       const rows = [['Internet access switch', on ? 'On' : 'Off', 'Web search (DuckDuckGo), reading pages, News › Research, News feeds from each outlet, Markets (CNBC, Yahoo Finance, the SEC, the Treasury, FRED), the weather (Open-Meteo).'], ['News through Google', PRV.news && PRV.news.google ? 'On' : 'Off', 'AP, Reuters, CNN and USA Today headlines through Google News.'], ['Claude', PRV.claude ? 'Connected' : 'Not connected', 'Chats where you pick a Claude model go to Anthropic.'], ['Stock up downloads', 'When you press Download', 'Kiwix library, the Ollama model library, Hugging Face (voices, voice typing), GitHub (Stockfish, CyberChef, the picture maker), the Internet Archive (music), the Tor Project (Tor Browser, checked against its published fingerprint).'], ['Lichess', 'Only when you connect it', 'lichess.org: your moves, chat and challenges in real games, with your own token.'], ['Mail', 'When you open Mail', 'Your own email provider, encrypted (IMAP). Nothing is ever sent; drafts are saved to your Drafts folder.'], ['Pictures in an email', 'Only when you press Show pictures', 'The sites the email’s pictures are on, fetched by Moundshroud without cookies.'], ['Tor Browser', 'Only when you open it', 'Its own separate program and connection, through the Tor network. Moundshroud does not see or keep what you do in it.'], ['Online read-aloud voices', ls.get('online_voices', '0') === '1' ? 'Allowed' : 'Off', 'Windows’ online voices send the text to Microsoft.'], ['Links you open', 'When you click', 'Open in the window’s own browser profile, with no referrer, third-party cookies blocked and Do Not Track sent.']].filter(r => has(r[0], r[2]));
       m.innerHTML = '<div style="display:flex;gap:8px;align-items:center"><h2 style="margin:0;flex:1">🌐 Everything that can reach the internet</h2><button class="ib" data-set="privacy">Privacy settings ›</button></div><p class="mute" style="margin:4px 0 12px">Nothing else does. No accounts, analytics, ads, update checks or crash reports.</p><div class="am-card"><table class="am-t"><tr><th>What</th><th style="width:150px">Now</th><th>Goes to</th></tr>' + rows.map(r => '<tr><td><b>' + hl(esc(r[0])) + '</b></td><td>' + esc(r[1]) + '</td><td>' + hl(esc(r[2])) + '</td></tr>').join('') + '</table></div>';
     },
-    async running(m) {
-      M = null; await need();
+    async running(m, fresh) {
+      const M = await need('running', fresh);
       m.innerHTML = '<div style="display:flex;gap:8px;align-items:center"><h2 style="margin:0;flex:1">🔌 Running parts</h2><button class="ib" data-refresh>↻ Check again</button></div><p class="mute" style="margin:4px 0 12px">The programs Moundshroud uses, and whether each is running now. Most start only when needed and stop when Moundshroud closes.</p><div class="am-card"><table class="am-t"><tr><th>Part</th><th>What it does</th><th>Where</th><th>Now</th></tr>' + (M.services || []).filter(s => has(s.name, s.what, s.where)).map(s => '<tr><td><b>' + hl(esc(s.name)) + '</b></td><td>' + hl(esc(s.what)) + '</td><td><code>' + esc(s.where) + '</code></td><td><span class="am-dot" style="background:' + (s.up ? 'var(--ok)' : '#555c70') + '"></span>' + (s.up ? 'running' : 'stopped') + '</td></tr>').join('') + '</table></div>';
     },
-    async code(m) {
-      await need();
+    async code(m, fresh) {
+      const M = await need('code', fresh);
       const F = (M.files || []).filter(f => has(f.path, f.desc)), groups = {};
       F.forEach(f => { const g = f.path.includes('/') ? f.path.replace(/\/[^/]+$/, '') : '(the Moundshroud folder)'; (groups[g] = groups[g] || []).push(f); });
       m.innerHTML = '<h2 style="margin:0 0 4px">🧱 Code files (' + F.length + ')</h2><p class="mute" style="margin:0 0 12px;max-width:860px">Every file Moundshroud is made of, with the description written at its top. <b>web</b> is the window (one file per feature), <b>lib</b> is the server’s modules, <b>web/games</b> the games, <b>py</b> the Python helpers, <b>tests</b> the automatic checks.</p>' +
-        Object.entries(groups).map(([g, fs2]) => '<details class="am-card"' + (q ? ' open' : '') + '><summary style="cursor:pointer"><b>' + esc(g) + '</b> <span class="small mute">' + fs2.length + ' files · ' + gbs(fs2.reduce((a, f) => a + f.bytes, 0)) + '</span></summary><table class="am-t" style="margin-top:6px">' + fs2.sort((a, b) => a.path.localeCompare(b.path)).map(f => '<tr><td style="width:230px"><code>' + hl(esc(f.path.split('/').pop())) + '</code><div class="small mute">' + gbs(f.bytes) + '</div></td><td class="small">' + hl(esc(f.desc || '')) + '</td></tr>').join('') + '</table></details>').join('');
+        Object.entries(groups).map(([g, fs2]) => '<details class="am-card"' + (q ? ' open' : '') + '><summary style="cursor:pointer"><b>' + esc(g) + '</b> <span class="small mute">' + fs2.length + ' files · ' + gbs(fs2.reduce((a, f) => a + f.bytes, 0)) + '</span></summary><table class="am-t" style="margin-top:6px">' + fs2.sort((a, b) => a.path.localeCompare(b.path)).map(f => '<tr><td style="width:230px"><code>' + hl(esc(f.path.split('/').pop())) + '</code><div class="small mute">' + gbs(f.bytes) + '</div></td><td class="small">' + hl(esc(f.desc || (f.unreadable ? 'Could not read this file.' : ''))) + '</td></tr>').join('') + '</table></details>').join('');
     },
-    async api(m) {
-      await need();
+    async api(m, fresh) {
+      const M = await need('api', fresh);
       const E = (M.endpoints || []).filter(e => has(e.path, e.group, e.method)), groups = {};
       E.forEach(e => { (groups[e.group] = groups[e.group] || []).push(e); });
       m.innerHTML = '<h2 style="margin:0 0 4px">🔗 Server addresses (' + E.length + ')</h2><p class="mute" style="margin:0 0 12px;max-width:860px">Everything the Moundshroud server answers, grouped as in <code>server.js</code>. It only answers this PC, and only the Moundshroud window (requests from any web page are refused).</p>' +
@@ -317,24 +350,28 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
     root.querySelector('.am-nav').onclick = e => { const b = e.target.closest('[data-s]'); if (!b) return; sec = b.dataset.s; ls.set('map_sec', sec); root.querySelectorAll('.am-nav [data-s]').forEach(x => x.classList.toggle('on', x.dataset.s === sec)); draw(); };
     let t = 0; root.querySelector('#amq').oninput = e => { clearTimeout(t); t = setTimeout(() => { q = e.target.value.trim(); draw(); }, 200); };
     root.querySelector('#ammain').onclick = e => {
-      const o = e.target.closest('[data-open]'); if (o) { A.showTab(o.dataset.open); return; }
+      const o = e.target.closest('[data-open],[data-atlas-open]'); if (o) { A.showTab(o.dataset.open || o.dataset.atlasOpen); return; }
       const g = e.target.closest('[data-guide]'); if (g) { e.preventDefault(); A.showTab('guide'); setTimeout(() => { const el = document.getElementById('g-' + g.dataset.guide); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250); return; }
       const st = e.target.closest('[data-set]'); if (st) { A.settings.open(st.dataset.set); return; }
       if (e.target.closest('[data-stock]')) { if (A.prep && A.prep.open) A.prep.open('stock'); else A.showTab('health'); return; }
       if (e.target.closest('[data-print]')) { window.print(); return; }
-      if (e.target.closest('[data-refresh]')) { draw(); }
+      if (e.target.closest('[data-refresh]')) { draw(true); }
     };
   }
   /* each drawing works in its own box; a slow one that finishes after you have moved on is thrown away */
   let drawTok = 0;
-  async function draw() {
+  async function draw(fresh = false) {
     const main = root.querySelector('#ammain'); if (!main) return;
+    stopAtlas();
     const my = ++drawTok, box = document.createElement('div');
-    main.innerHTML = '<div class="mute">' + (sec === 'downloads' ? 'Measuring everything on this PC (the first time after a start takes about 15 seconds)…' : 'Loading…') + '</div>';
-    try { await views[sec](box); } catch (e) { box.innerHTML = '<div class="am-card" style="color:var(--bad)">' + esc(e.message) + '</div>'; }
+    const current = sec;
+    main.innerHTML = '<div class="mute" role="status">' + (current === 'downloads' || current === 'data' ? 'Measuring storage…' : 'Loading…') + '</div>';
+    try { await (views[current] || views.overview)(box, fresh); } catch (error) {
+      box.innerHTML = '<div class="am-card" role="alert">' + esc(error.message) + ' <button type="button" class="ib" data-refresh>Try again</button></div>';
+    }
     if (my !== drawTok) return;
     main.innerHTML = ''; main.appendChild(box); main.scrollTop = 0;
-    if (sec === 'overview') { initAtlas(); initAtlasAssistant(); }
+    if (current === 'overview' && box.querySelector('#am-atlas-canvas')) { initAtlas(); initAtlasAssistant(); }
   }
   /* every task on the reference sheet is also a "How do I…" command in Ctrl+K, which takes you straight there */
   function goTo(where, task) {
@@ -366,6 +403,11 @@ mark{background:rgba(242,201,76,.35);color:inherit;border-radius:3px}
   try {
     if (A.cmd && A.cmd.reg) A.cmd.reg(REF.flatMap(([g, rows]) => rows.map(x => ({ title: 'How do I: ' + x[0].replace(/^\w/, c => c.toLowerCase()) + '?', sub: x[1].replace(/<[^>]+>/g, '').slice(0, 110), icon: '❓', group: 'How do I', keys: x[2] || undefined, tags: 'how do i where is help find ' + g + ' ' + x[0] + ' ' + x[1].replace(/<[^>]+>/g, ''), run: () => goTo(x[1], x[0]) }))).concat([{ title: 'App map', sub: 'The whole app laid out: tabs, how-to, data, downloads, files', icon: '🗺️', group: 'Go to', tags: 'app map structure skeleton reference sheet how everything', run: () => A.showTab('map') }]));
   } catch (e) { }
+  A.on?.('tab:hide', previous => {
+    if (previous !== 'map') return;
+    drawTok++;
+    stopAtlas();
+  });
   A.registerTab('map', 'App map', () => { if (!root.querySelector('.am')) shell(); INV = null; PRV = null; draw(); });
   A.appMap = { reference: () => REF.map(([g, rows]) => g + ':\n' + rows.map(x => '- ' + x[0] + ': ' + x[1].replace(/<[^>]+>/g, '') + (x[2] ? ' (' + x[2] + ')' : '')).join('\n')).join('\n'), open: s => { if (s) { sec = s; ls.set('map_sec', s); } A.showTab('map'); } };
 })();

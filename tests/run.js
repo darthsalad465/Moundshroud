@@ -573,6 +573,8 @@ try {
     try { await require('./president-test.js')(ok); } catch (e) { ok('the president simulator loads', false, e.message); }
     try { await require('./codestamp-test.js')(ok); } catch (e) { ok('the code check loads', false, e.message); }
     try { await require('./thinking-test.js')(ok); } catch (e) { ok('the show thinking test loads', false, e.message); }
+    try { await require('./model-effort-test.js')(ok); } catch (e) { ok('the model effort test loads', false, e.message); }
+    try { await require('./chat-transport-test.js')(ok); } catch (e) { ok('the chat transport tests pass', false, e.message); }
     try { await require('./activity-test.js')(ok); } catch (e) { ok('the activity and timing test loads', false, e.message); }
     try { await require('./patch-test.js')(ok); } catch (e) { ok('the patch engine test loads', false, e.message); }
     try { await require('./learn-test.js')(ok); } catch (e) { ok('the Learn test loads', false, e.message); }
@@ -582,6 +584,7 @@ try {
     try { await require('./sheetmusic-test.js')(ok); } catch (e) { ok('the sheet music test loads', false, e.message); }
     try { await require('./kronos-test.js')(ok); } catch (e) { ok('the Kronos test loads', false, e.message); }
     try { await require('./ghidra-test.js')(ok); } catch (e) { ok('the Ghidra test loads', false, e.message); }
+    try { await require('./torlink-erinyes-test.js')(ok); } catch (e) { ok('the torlink and erinyes test loads', false, e.message); }
     try { await require('./office-lan-test.js')(ok); } catch (e) { ok('the sandbox office network test loads', false, e.message); }
     try { await require('./playground-langs-test.js')(ok); } catch (e) { ok('the playground languages test loads', false, e.message); }
     try { await require('./code-sandbox-test.js')(ok); } catch (e) { ok('the safe sandbox test loads', false, e.message); }

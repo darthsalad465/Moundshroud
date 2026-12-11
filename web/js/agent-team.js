@@ -22,6 +22,23 @@
         </div>
         <label class="teamfield">Default local model<input data-team="default" list="team-models" placeholder="Choose an installed tool-capable model"></label>
         <datalist id="team-models"></datalist>
+        <datalist id="team-role-models"></datalist>
+        <details class="team-model-picker">
+          <summary>Choose models for this team</summary>
+          <p class="small mute">Each selected model gets its own agent. Hosted agents receive relevant task and project context.</p>
+          <label class="teamfield">Filter models<input type="search" data-team="model-filter" spellcheck="false"></label>
+          <div class="teamactions">
+            <button type="button" class="ib" data-act="select-featured">Select MiniMax and DeepSeek</button>
+            <button type="button" class="ib" data-act="select-hosted">Select all connected online models</button>
+            <button type="button" class="ib" data-act="clear-models">Clear selection</button>
+          </div>
+          <div class="team-model-list" data-team="model-choices"></div>
+          <div class="teamactions">
+            <span class="small mute" data-team="model-count" role="status"></span>
+            <button type="button" class="ib" data-act="add-models">Add selected to team</button>
+            <button type="button" class="ib on" data-act="use-models">Replace roster with selected</button>
+          </div>
+        </details>
         <div data-team="roles"></div>
         <div class="teamactions">
           <button type="button" class="ib" data-act="add">Add agent</button>
@@ -70,6 +87,8 @@
     const write = (el, html) => { if (el._teamHtml !== html) { el.innerHTML = html; el._teamHtml = html; } };
     let visible = false, initialized = false, settingsPending, polling = false, sampling = false;
     let models = [], connections = [], run, sequence = 0, entries = [], focus = '', logKey = '', sending = false;
+    let hostedModels = [];
+    const selectedModels = new Set();
     let inventoryAt = 0;
     const fields = () => [...get('roles').querySelectorAll('.teamrole')];
     const field = (row, name) => row.querySelector('[data-field="' + name + '"]');
@@ -92,7 +111,7 @@
     function drawRoles(next) {
       get('roles').innerHTML = next.map(role => `<div class="teamrole">
         <label class="teamfield">Role<input data-field="name" maxlength="16" value="${esc(role.name)}"></label>
-        <label class="teamfield">Model<input data-field="model" list="team-models" value="${esc(role.model)}" placeholder="Default local model"></label>
+        <label class="teamfield">Model<input data-field="model" list="team-role-models" value="${esc(role.model)}" placeholder="Default local model"></label>
         <label class="teamfield">Job<input data-field="job" maxlength="200" value="${esc(role.job)}"></label>
         <label class="chk small"><input type="checkbox" data-field="lead" ${role.lead ? 'checked' : ''}> Orchestrator</label>
         <label class="teamfield">Direction from<select data-field="route" data-route="${esc(role.route)}"></select></label>
@@ -111,6 +130,31 @@
       drawRoles(current);
       fields().at(-1).querySelector('[data-field="name"]').focus();
     }
+    const teamModels = () => [...hostedModels, ...models.map(name => ({ name, label: name, provider: 'local' }))];
+
+    function modelSelectionStatus() {
+      get('model-count').textContent = selectedModels.size + ' selected';
+      action('add-models').disabled = action('use-models').disabled = !selectedModels.size;
+      action('select-featured').disabled = !hostedModels.some(model => model.featuredOrder);
+      action('select-hosted').disabled = !hostedModels.length;
+    }
+    function drawModelChoices() {
+      const query = get('model-filter').value.trim().toLowerCase();
+      const choices = teamModels().filter(model => !query || (model.label + ' ' + model.name).toLowerCase().includes(query));
+      write(get('model-choices'), choices.map(model => '<label class="chk"><input type="checkbox" data-model-choice="' +
+        esc(model.name) + '"' + (selectedModels.has(model.name) ? ' checked' : '') + '> ' + esc(model.label) + '</label>').join('') ||
+        '<span class="small mute">No models match.</span>');
+      modelSelectionStatus();
+    }
+    function applyModelSelection(replace, selected = teamModels().filter(model => selectedModels.has(model.name))) {
+      const current = replace ? [] : roster();
+      const added = McodeSwarm.addModelRoles(current, selected);
+      if (!added.length) { message('The selected models are already assigned to this team.'); return; }
+      drawRoles([...current, ...added]);
+      selectedModels.clear();
+      drawModelChoices();
+      message(added.length + ' agents ready in the roster. Enter a task to start.');
+    }
     async function loadSettings() {
       if (settingsPending) return settingsPending;
       settingsPending = (async () => {
@@ -118,8 +162,14 @@
           const response = await api('settings');
           if (!response?.ok) throw new Error(response?.error || 'Could not load the team.');
           models = response.models;
+          hostedModels = response.hostedModels || [];
           connections = response.providers;
           write(root.querySelector('#team-models'), models.map(model => '<option value="' + esc(model) + '"></option>').join(''));
+          write(root.querySelector('#team-role-models'), root.querySelector('#team-models').innerHTML +
+            hostedModels.map(model => '<option value="' + esc(model.name) + '">' + esc(model.label) + '</option>').join(''));
+          const available = new Set(teamModels().map(model => model.name));
+          for (const name of selectedModels) if (!available.has(name)) selectedModels.delete(name);
+          drawModelChoices();
           if (!initialized) {
             drawRoles(response.roles);
             get('default').value = models.includes(options.model?.()) ? options.model() : models[0] || '';
@@ -127,11 +177,11 @@
           initialized = true;
           write(get('providers'), (response.offline ? '<p>App Offline Lockdown is on.</p>' : '') +
             connections.map(provider => '<div><strong>' + esc(provider.label) + '</strong> · ' +
-              (provider.configured ? 'Key configured' : 'Set ' + esc(provider.variables.join(' or ')) + ' before opening Moundshroud') +
-              ' · <code>' + esc(provider.id) + '/&lt;model-id&gt;</code></div>').join(''));
+              (provider.anonymous ? 'No key needed' : provider.configured ? 'Key configured' : 'Set ' + esc(provider.variables.join(' or ')) + ' before opening Moundshroud') +
+              ' · <code>' + (provider.catalogOnly ? 'free:' : '') + esc(provider.id) + '/&lt;model-id&gt;</code></div>').join(''));
           const chosen = get('provider').value;
-          write(get('provider'), connections.map(provider => '<option value="' + esc(provider.id) + '">' + esc(provider.label) + '</option>').join(''));
-          if (chosen) get('provider').value = chosen;
+          write(get('provider'), connections.filter(provider => !provider.anonymous).map(provider => '<option value="' + esc(provider.id) + '">' + esc(provider.label) + '</option>').join(''));
+          if (connections.some(provider => provider.id === chosen && !provider.anonymous)) get('provider').value = chosen;
           keyControls();
         } catch (error) { message(error.message); }
       })().finally(() => { settingsPending = null; });
@@ -280,6 +330,19 @@
       if (['/pc', '/specs'].includes(cmd)) { showPc(verb === 'off' ? false : verb ? true : undefined); return true; }
       if (cmd === '/think') { options.changeThinking?.(verb !== 'off'); return true; }
       if (cmd === '/swarm' && (!verb || verb === 'board')) return true;
+      if (cmd === '/swarm' && ['models', 'use', 'add-models'].includes(verb)) {
+        if (!initialized) await loadSettings();
+        if (!initialized) return true;
+        showSetup(true);
+        get('model-choices').closest('details').open = true;
+        if (verb === 'models') get('model-filter').focus();
+        else {
+          const selected = McodeSwarm.selectModelGroup(teamModels(), tail);
+          if (selected?.length) applyModelSelection(verb === 'use', selected);
+          else message('Choose featured, all, a provider, or exact connected model IDs.');
+        }
+        return true;
+      }
       if (cmd === '/swarm' && verb === 'hide') { options.close?.(); return true; }
       if (cmd === '/swarm' && ['run', 'start'].includes(verb)) { await send(tail, ''); return true; }
       if (cmd === '/swarm' && verb === 'tell') { await send(rest.join(' '), name); return true; }
@@ -355,7 +418,7 @@
         return true;
       }
       if (cmd === '/help' || (cmd === '/swarm' && verb === 'help')) {
-        message('/swarm add · /swarm set · /swarm lead · /swarm route · /swarm run · /swarm tell · /swarm view · /swarm approvals · /swarm stop · /pc');
+        message('/swarm models · /swarm use featured|all · /swarm add-models · /swarm set · /swarm run · /swarm tell · /swarm approvals · /swarm stop · /pc');
         return true;
       }
       return false;
@@ -370,6 +433,14 @@
       if (act === 'edit') showSetup(get('setup').hidden);
       if (act === 'pc') showPc();
       if (act === 'add') addRole();
+      if (act === 'add-models' || act === 'use-models') applyModelSelection(act === 'use-models');
+      if (['select-featured', 'select-hosted', 'clear-models'].includes(act)) {
+        selectedModels.clear();
+        if (act !== 'clear-models') {
+          for (const model of hostedModels) if (act === 'select-hosted' || model.featuredOrder) selectedModels.add(model.name);
+        }
+        drawModelChoices();
+      }
       if (act === 'remove' && fields().length > 1) { button.closest('.teamrole').remove(); routes(); }
       if (act === 'save') await perform('save', { roles: roster() });
       if (act === 'stop') await perform('stop', {});
@@ -384,6 +455,14 @@
     });
     get('roles').addEventListener('change', event => {
       if (['name', 'lead'].includes(event.target.dataset.field)) routes();
+    });
+    get('model-filter').addEventListener('input', drawModelChoices);
+    get('model-choices').addEventListener('change', event => {
+      const name = event.target.dataset.modelChoice;
+      if (!name) return;
+      if (event.target.checked) selectedModels.add(name);
+      else selectedModels.delete(name);
+      modelSelectionStatus();
     });
     get('provider').addEventListener('change', () => { get('key').value = ''; keyControls(); });
     get('thinking').checked = !!options.think?.();
@@ -402,6 +481,7 @@
         get('form').requestSubmit();
       }
     });
+    modelSelectionStatus();
     draw();
     const timer = setInterval(() => { if (visible && root.getClientRects().length) { poll(); sample(); } }, 550);
     return {

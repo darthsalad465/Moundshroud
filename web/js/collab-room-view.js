@@ -1,5 +1,6 @@
 'use strict';
 
+// Renders collaboration chat, participants, and project activity.
 const CollabRoomView = (() => {
   const R = CollabRoom;
   const time = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });

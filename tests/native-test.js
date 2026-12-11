@@ -582,7 +582,7 @@ module.exports = async ok => {
       rs.length === 1 && /analysis_mode|clean_room/.test(rs[0]) && !ev.some(e => e.kind === 'ask'), (rs[0] || '(nothing)').slice(0, 90));
     try { fs.rmSync(dirC, { recursive: true, force: true }); } catch (e) { }
   }
-  ok('mcode: /model opens a list walked with the arrow keys, and the frame can see it', /^let MODELS = \[\];/m.test(cli) && /state\.pick = \{ i: Math\.max\(0, cur\) \}/.test(cli) && /key\.name === 'up'\) \{ p\.i = \(p\.i - 1 \+ n\) % n/.test(cli) && /panel\('models'/.test(cli) && /↑↓ choose/.test(cli));
+  ok('mcode: /model opens a list walked with the arrow keys, and the frame can see it', /^let MODELS = \[\];/m.test(cli) && /state\.pick = \{ i: modelPickIndex\(\) \}/.test(cli) && /key\.name === 'up'\) \{ p\.i = \(p\.i - 1 \+ n\) % n/.test(cli) && /panel\('models'/.test(cli) && /↑↓ choose/.test(cli));
   ok('mcode: a model that cannot use tools is still chosen, in chat mode', /cannot use tools\/i\.test\(c\.error \|\| ''\)/.test(cli) && /const alt = checkFor\(m\.name, 'chat', state\.ctx\)/.test(cli) && /const mode = fell \? 'chat' : state\.mode/.test(cli) && /Hn\.start\(\{ check: c, dir, mode, keep: true \}\)/.test(cli));
   ok('mcode: /net and /reach are switches, not just reports', /cmd === '\/net'/.test(cli) && /Hn\.setWeb/.test(cli) && /cmd === '\/reach'/.test(cli) && /Hn\.setReach/.test(cli));
 

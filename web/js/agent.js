@@ -8,6 +8,7 @@
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };
   const lsPut = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { } };
   const KEY = 'agentdir', MKEY = 'agentmodel', GKEY = 'agentguard', CKEY = 'agentctx', SKEY = 'agentside';
+  const MODEKEY = 'agent-conversation-mode';
   const get = () => lsGet(KEY, ''), put = v => lsPut(KEY, v);
   const gb = n => n ? (n / 1073741824).toFixed(1) + ' GB' : '';
   const bare = m => String(m || '').replace(/:latest$/, '');
@@ -21,27 +22,37 @@
   let wantView = '';      // A.agent.open('routines') asks for a page before the tab is drawn
 
   function render(b) {
-    let alive = true, st = null, H = null;
-    b.innerHTML = '<div class="agx" id="agx">' +
+    let alive = true, st = null, H = null, sending = false;
+    const replies = new WeakMap();
+    b.innerHTML = '<div class="agx agdesktop" id="agx">' +
       /* ---- the session list ---- */
-      '<aside class="agside" id="agside"><div class="agsidetop"><button class="agnew" id="hnew" title="Start a fresh conversation">✎ New session</button>' +
-      '<input id="agsq" type="search" placeholder="Search sessions" autocomplete="off"></div>' +
-      '<button class="agnavr" id="agrbtn" title="Tasks the agent does by itself on a schedule">⏱ Routines<span class="agbadge" id="agrbadge"></span></button>' +
+      '<aside class="agside" id="agside" aria-label="Agent sessions"><div class="agsidetop">' +
+      '<div class="agworkspace-mark"><span class="agworkspace-sign" aria-hidden="true">✦</span><strong>Agent workspace</strong><button type="button" class="agicon" id="agcollapse" aria-label="Collapse session sidebar">‹</button></div>' +
+      '<button class="agnew" id="hnew" title="Start a fresh conversation"><span aria-hidden="true">＋</span> New session</button>' +
+      '<label class="agsession-search"><input id="agsq" type="search" aria-label="Search sessions" placeholder="Search sessions" autocomplete="off"><kbd id="agsqkey" aria-hidden="true"></kbd></label></div>' +
+      '<nav class="agworkspace-nav" aria-label="Workspace views">' +
+      '<button class="agnavr" id="agteam" aria-pressed="false" title="Open the Moundshroud Code team workspace">Team workspace</button>' +
+      '<button class="agnavr" id="agrbtn" title="Tasks the agent does by itself on a schedule">Routines<span class="agbadge" id="agrbadge"></span></button></nav>' +
       '<div class="session-select" id="agselect"></div><div class="agslist" id="aglist" data-selection-area></div>' +
       '<div class="agsidefoot"><button class="agnavr" id="hset">⚙ Agent settings</button></div></aside>' +
       /* ---- the main column ---- */
-      '<section class="agmain"><div class="aghead"><button class="ib agtog" id="agtog" title="Show or hide the session list">☰</button>' +
+      '<section class="agmain"><div class="aghead"><button type="button" class="ib agtog" id="agtog" aria-controls="agside" aria-expanded="false" title="Show or hide the session list">Sessions</button>' +
       '<div class="aghtitle"><button class="collection-title" id="agtitle" title="Rename session" disabled>New session</button><span class="small mute" id="agsub"></span></div>' +
-      '<span class="agstat" id="hline"></span><button type="button" class="ib" id="agteam" aria-pressed="false" title="Open the Moundshroud Code team workspace">◈ Team workspace</button><button class="ib" id="hcont" style="display:none" title="Pick this conversation up where it stopped">↻ Continue</button><button class="ib dang" id="hstop" style="display:none">■ Stop</button></div>' +
+      '<div class="aghead-actions"><span class="agstat" id="hline"></span><button type="button" class="ib" id="agactivity-toggle" aria-controls="agactivity" aria-expanded="false" title="Show terminal, browser, and screen activity">Activity</button><button class="ib" id="hcont" style="display:none" title="Pick this conversation up where it stopped">Resume</button><button class="ib dang" id="hstop" style="display:none">Stop</button></div></div>' +
       '<div id="agteamview" class="agteam" style="display:none"></div>' +
       '<div id="hconv" class="scroll agconv"><div id="hmsgs" class="agtx"></div></div>' +
-      '<div class="agcomp" id="hcomp"><div class="agshot" id="agshot" style="display:none"><img id="agshotimg" alt=""><span id="agshotname"></span><button class="agshotx" id="agshotx" title="Remove the picture">✕</button></div><div class="agbox"><textarea id="hin" rows="2" placeholder="Tell the agent what to build or fix…"></textarea>' +
-      '<input type="file" id="agfile" accept="image/*" style="display:none"><label class="agchip agshowthink"><input type="checkbox" id="agshowthink"> Show thinking</label>' +
-      '<div class="agchips"><button class="agchip" id="agphoto" title="Give it a picture to look at or work from — you can also paste one straight into the box">📎 Picture</button><button class="agchip" id="agcdir"></button><select class="agchip" id="agcmod" aria-label="Model" title="Every AI model on this PC, grouped by what it does: chat and agent models drive the session; the others make pictures, video, speech or music, search by meaning, or turn speech into text"></select><button class="agchip" id="agmic" style="display:none" title="Talk: the chosen speech-to-text model writes it in the box">🎙 Talk</button><button class="agchip" id="agcreach"></button><button class="agchip" id="agceng" title="The engine running the agent. Click to switch."></button><button class="agchip" id="agwhip" title="OpenWhip (Alt+W) — Crack the whip to interrupt slow turns & engage Turbo speed! Right-click for options.">🪢 Whip</button><span style="flex:1"></span><span class="small mute agkeys">Enter to send · Shift+Enter new line</span><button class="agsend" id="hsend" title="Send (Enter)">↑</button></div></div></div>' +
+      '<div class="agcomp" id="hcomp"><div class="agbox"><div class="agshot" id="agshot" style="display:none"><img id="agshotimg" alt=""><span id="agshotname"></span><button class="agshotx" id="agshotx" aria-label="Remove the picture">✕</button></div><textarea id="hin" rows="2" aria-label="Message Agent" placeholder="Tell the agent what to build or fix…"></textarea>' +
+      '<input type="file" id="agfile" accept="image/*" hidden>' +
+      '<div class="agchips"><button type="button" class="agchip agattach" id="agphoto" aria-label="Attach a picture" title="Attach a picture">＋</button>' +
+      '<select class="agchip" id="agcmod" aria-label="Model"></select><select class="agchip" id="agmode" aria-label="Agent mode" title="Ask answers without tools. Build can work with files and commands."><option value="chat">Ask</option><option value="code">Build</option></select>' +
+      '<button type="button" class="agchip" id="agcdir"></button><button type="button" class="agchip" id="agmic" style="display:none" title="Dictate your message">Talk</button>' +
+      '<details class="agcompose-options" id="agopts"><summary class="agchip">Options</summary><div class="agcompose-menu"><label class="agshowthink"><input type="checkbox" id="agshowthink"> Show thinking</label><button type="button" class="agchip" id="agcreach"></button><button type="button" class="agchip" id="agceng" title="Choose the agent engine"></button><button type="button" class="agchip" id="agwhip" title="Interrupt a slow turn with OpenWhip. Right-click for options.">OpenWhip</button></div></details>' +
+      '<span class="agcomposer-spacer"></span><button type="button" class="agsend" id="hsend" title="Send (Enter)" aria-label="Send message">↑</button></div></div>' +
+      '<div class="agcomposer-meta"><span id="agcompose-note"></span><span class="agkeys">Shift+Enter for a new line</span></div></div>' +
       '<div id="agrout" class="scroll pad" style="flex:1;min-height:0;display:none"></div>' +
       '<div id="agset" class="scroll pad" style="flex:1;min-height:0;display:none"><div style="max-width:760px">' +
       '<h2>⚙ Agent settings</h2>' +
-      '<div class="mute small" style="margin:2px 0 14px">A free coding helper that runs on this PC. Tell it what to build or fix; it reads, writes and edits files and runs commands. It uses a model in Ollama, so nothing leaves this PC. These choices are used by the next session you start, and are also under the message box.</div>' +
+      '<div class="mute small" style="margin:2px 0 14px">The agent edits files and runs commands within the reach you choose. Local models run on this PC. Hosted models receive the task and the tool results needed for it. You can also set these options under the message box.</div>' +
       '<div class="card" id="ageng"><div style="font-weight:600;margin-bottom:6px">Conversation engine</div><div class="small mute" style="margin-bottom:8px">Switching the engine stops the current conversation. The team workspace uses Moundshroud Code.</div><div class="ageng" id="agengs"></div></div>' +
       '<div class="card" id="agst" style="margin-top:10px"><div class="mute small">Checking...</div></div>' +
       '<div class="card" style="margin-top:10px"><div style="font-weight:600;margin-bottom:6px">Model</div>' +
@@ -55,13 +66,12 @@
       '<label class="chk" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="agguard" style="margin-top:3px"><span><b>Whole PC, guarded</b><div class="small mute">Off: it works in its folder and asks before every command.<br>On: it reads files anywhere on this PC and runs harmless commands (listing files, git status, checking a script for mistakes) unasked. It asks before running a program, deleting, moving, installing, downloading or editing outside its folder. Disk formatting, boot changes and deleting Windows or Program Files are always refused.</div></span></label></div>' +
       '<div class="row" style="gap:8px;margin:14px 0;align-items:center"><button class="ib on" id="hback" style="padding:9px 18px">← Back to the conversation</button><button class="ib" id="aggo" style="padding:9px 18px" title="The same agent in a console window of its own, with the same harness, model, memory, folder and reach chosen here">🖥 Open in a terminal window instead</button><span class="small mute" id="agmsg"></span></div>' +
       '<div class="card"><div style="font-weight:600;margin-bottom:6px">Good to know</div><ul class="small" style="margin:0;padding-left:18px;line-height:1.6">' +
-      '<li><b>Good for:</b> small scripts, single-file projects and games, simple edits, explaining code.</li>' +
-      '<li><b>Not good for:</b> big projects, careful debugging or long jobs left running unattended. These are small models: they can be confidently wrong and they forget after about 32,000 tokens.</li>' +
+      '<li><b>Working on a project:</b> choose its folder and tell the agent what to build or fix. Watch commands and public web activity from the Activity panel.</li>' +
       '<li><b>Approvals:</b> read each command before you approve it. The guard catches known harmful commands; it cannot judge a command it has never seen, so those reach you as a question.</li>' +
       '<li><b>Sessions:</b> the list on the left keeps your last 60 conversations. Click one to read it; type in it to pick it up again. Only one runs at a time.</li>' +
       '<li><b>Safety:</b> point it at a folder you have backed up, not at your documents or this app.</li>' +
       '<li><b>First run:</b> the first start with a model makes a copy of it with the chosen memory, which takes a minute. The terminal window also asks you to pick a text style once.</li>' +
-      '</ul></div></div></div></section></div>';
+      '</ul></div></div></div></section><aside class="agactivity" id="agactivity" aria-label="Agent activity" hidden></aside></div>';
     const $ = id => b.querySelector('#' + id);
     const collections = A.collectionSelect;
     $('agselect').innerHTML = collections.toolbar('<button class="ib dang" data-selection="forget">Forget selected</button>');
@@ -85,6 +95,8 @@
     $('agguard').checked = lsGet(GKEY, '') === '1';
     $('agguard').onchange = () => { lsPut(GKEY, $('agguard').checked ? '1' : ''); chips(); };
     const isNative = () => (st && st.harness === 'native') || (H && H.harness === 'native');
+    const draftMode = () => lsGet(MODEKEY, 'code') === 'chat' ? 'chat' : 'code';
+    const modelTitle = name => (st?.models || []).find(model => model.name === name)?.displayName || bare(name);
     const chosen = () => { const s = $('agmodel'); return s && s.value ? (st && st.models || []).find(m => m.name === s.value) : null; };
     function modelNote() {
       const m = chosen(), n = $('agmnote'); if (!n) return;
@@ -93,7 +105,7 @@
       const made = +$('agctx').value === st.ctxDefault ? m.ready : (m.readyCtx || []).includes(+$('agctx').value);
       /* measured on this PC: Gemma 4 (6.1 GB) fits on the 8 GB graphics card even at 128k; Bonsai 2 27b at 128k needed 17 GB, more than the PC has */
       const heavy = (m.size > 6.6 * 1073741824 && +$('agctx').value > 32768) || (m.size > 6.2 * 1073741824 && +$('agctx').value > 65536) ? ' Warning: this model with this memory size needs more memory than this PC has free, so it will run very slowly. Gemma 4 (e4b) is the one that handles a large memory well here.' : '';
-      n.textContent = (!m.tools ? (isNative() ? 'Chat-only model: Moundshroud Code runs it in chat mode.' : 'This model cannot use tools, so it cannot drive the agent.') : made ? 'Ready to use.' : 'First start makes a copy of this model with this memory size (about a minute, no download).') + heavy;
+      n.textContent = (m.freeCatalog ? 'Online model. Your task and the project context used by the agent are sent to its provider.' : !m.tools ? (isNative() ? 'Chat-only model: Moundshroud Code runs it in chat mode.' : 'This model cannot use tools, so it cannot drive the agent.') : made ? 'Ready to use.' : 'First start makes a copy of this model with this memory size (about a minute, no download).') + heavy;
       $('aggo').disabled = isNative() ? false : (!st || !st.installed || !(st.claude || st.jcode) || !m.tools);
       chips();
     }
@@ -116,7 +128,14 @@
       }
       sel.disabled = false;
       const optLabel = m => A.modelOrder ? A.modelOrder.label(m, { toolsNote: true }) : ((m.free ? (m.label || '✦ Free frontier (free, no key)') : bare(m.name)) + (!m.free && m.size ? '  ·  ' + gb(m.size) : '') + (m.tools ? '' : '  ·  cannot use tools'));
-      const optHtml = list.filter(m => !m.embedding).map(m => '<option value="' + esc(m.name) + '"' + (m.tools || nat ? '' : ' disabled') + '>' + esc(optLabel(m)) + '</option>').join('');
+      const option = m => '<option value="' + esc(m.name) + '"' + (m.tools || nat ? '' : ' disabled') + '>' + esc(optLabel(m)) + '</option>';
+      const featured = list.filter(m => m.featuredOrder).sort((a, b) => a.featuredOrder - b.featuredOrder);
+      const locked = st?.offlineFeaturedModels || [];
+      const featuredOptions = locked.length
+        ? '<optgroup label="Featured free models · Offline Lockdown" disabled>' + locked.map(m => '<option disabled>' + esc(optLabel(m)) + '</option>').join('') + '</optgroup>'
+        : featured.length ? '<optgroup label="Featured free models">' + featured.map(option).join('') + '</optgroup>' : '';
+      const remaining = list.filter(m => !m.embedding && !m.featuredOrder).map(option).join('');
+      const optHtml = featuredOptions + (featuredOptions && remaining ? '<optgroup label="Other models">' + remaining + '</optgroup>' : remaining);
       sel.innerHTML = optHtml;
       const canUse = m => m && (m.tools || nat);
       const saved = lsGet(MKEY, ''), ok = n => list.some(m => m.name === n && canUse(m));
@@ -126,7 +145,7 @@
       sel.value = picked;
       if (barSel) {
         barSel.disabled = false;
-        barSel.innerHTML = list.filter(m => !m.embedding).map(m => '<option value="' + esc(m.name) + '"' + (m.tools || nat ? '' : ' disabled') + '>🧠 ' + esc(optLabel(m)) + '</option>').join('');
+        barSel.innerHTML = optHtml;
         barSel.value = picked;
         addAnyModels();
       }
@@ -186,11 +205,18 @@
       if ($('agcmod')) $('agcmod').value = name;
       lsPut(MKEY, name);
       modelNote();
+      composer();
       if (H && H.running) {
         if (isNative() && !H.busy && !H.preparing) {
           const r = await post('/api/harness/control', { cmd: 'model', value: name });
           if (r && r.ok) { A.toast('Switched model to ' + bare(r.model || name) + (r.chat ? ' (chat mode)' : '')); tick(); }
-          else A.toast((r && r.error) || 'Could not switch model.');
+          else {
+            A.toast((r && r.error) || 'Could not switch model.');
+            if (H.model && sortedModels().some(m => m.name === H.model)) {
+              lsPut(MKEY, H.model);
+              fillModels();
+            }
+          }
         } else later();
       }
     }
@@ -227,7 +253,7 @@
         + row(s.ollama, s.ollama ? 'Ollama is running' : 'Ollama is not running', s.ollama ? '' : 'The agent starts it for you when it opens.')
         + (s.ollama ? row(can > 0, can + ' of ' + (s.models || []).length + ' models can drive the agent', can ? '' : 'Pick any model from the dropdown, or pull one in Models.') : '');
       $('aggo').disabled = nat ? false : (!s.installed || !(s.claude || s.jcode));
-      fillModels(); drawEngines(); if (view === 'routines') drawRoutines();
+      fillModels(); drawEngines(); composer(); if (view === 'routines') drawRoutines();
     }
     /* ---------- the three engines: Moundshroud Code (built in), Claude Code and jcode ---------- */
     const ENGINES = [
@@ -282,11 +308,12 @@
        It travels with the message and is kept in the session folder, so the agent can look at it (a model that can
        see pictures) and use the file itself (any model). It is shrunk to 1400 px so a phone photo is not 40 MB. */
     let shot = null;
-    const shotEnd = () => { if (shot && shot.url) URL.revokeObjectURL(shot.url); shot = null; const box = $('agshot'), f = $('agfile'); if (box) box.style.display = 'none'; if (f) f.value = ''; };
+    const shotEnd = () => { if (shot && shot.url) URL.revokeObjectURL(shot.url); shot = null; const box = $('agshot'), f = $('agfile'); if (box) box.style.display = 'none'; if (f) f.value = ''; composer(); };
     function shotShow() {
       const box = $('agshot'); if (!box || !shot) return;
       $('agshotimg').src = shot.url; $('agshotname').textContent = shot.name + ' · ' + Math.max(1, Math.round(shot.bytes / 1024)) + ' KB';
       box.style.display = 'flex';
+      composer();
     }
     function shotTake(file) {
       if (!file) return;
@@ -336,14 +363,37 @@
     let seq = 0, starting = false, view = 'live', recId = '', rec = null, rseq = 0, SESS = [], RT = null, rform = null, NS = 0;
     const timers = [];
     let teamView;
-    b._cleanup = () => { alive = false; selection.destroy(); timers.forEach(clearInterval); offThinking(); teamView?.destroy(); ro && ro.disconnect(); if (shot && shot.url) URL.revokeObjectURL(shot.url); };
+    const activity = A.agentActivity.mount($('agactivity'), $('agactivity-toggle'), () => {
+      if (narrow()) setSessions(false);
+      if (view === 'rec') activity.update('record:' + recId, rec?.events);
+      else if (view === 'rlive') rtick();
+      else tick();
+    }, async enabled => {
+      if (view !== 'live' || H?.harness !== 'native') return;
+      const result = await post('/api/harness/control', { cmd: 'web', value: enabled });
+      if (!result.ok) A.toast(result.error || 'Could not update Agent web access.');
+      await tick();
+    });
+    const offScreen = A.on('tab:hide', name => { if (name === 'chat') activity.closeScreen(); });
+    const offAvailability = A.on('model-availability', () => { if (alive && b.isConnected) check(); });
+    b._cleanup = () => {
+      alive = false; activity.closeScreen(); offScreen(); selection.destroy(); timers.forEach(clearInterval);
+      offThinking(); offAvailability(); teamView?.destroy(); ro && ro.disconnect();
+      document.removeEventListener('keydown', workspaceKeys);
+      document.removeEventListener('pointerdown', closeOptionsOutside);
+      if (shot && shot.url) URL.revokeObjectURL(shot.url);
+    };
     function show(v, opts) {
       view = v; opts = opts || {};
+      $('agopts').open = false;
       const conv = v === 'live' || v === 'rec' || v === 'rlive';
+      $('agactivity-toggle').hidden = !conv;
+      activity.visible(conv);
+      if (v === 'rec') activity.update('record:' + recId, rec?.events);
       $('hconv').style.display = conv ? '' : 'none'; $('hcomp').style.display = v === 'live' || v === 'rec' ? '' : 'none';
       $('agset').style.display = v === 'set' ? '' : 'none'; $('agrout').style.display = v === 'routines' ? '' : 'none';
       $('agteamview').style.display = v === 'team' ? '' : 'none';
-      $('agteam').textContent = v === 'team' ? '← Conversation' : '◈ Team workspace';
+      $('agteam').textContent = v === 'team' ? '← Conversation' : 'Team workspace';
       $('agteam').setAttribute('aria-pressed', String(v === 'team'));
       if (v === 'team' && !teamView) teamView = A.agentTeam.render($('agteamview'), { dir: get, model: () => chosen()?.name,
         ctx: () => Number($('agctx').value), guard: () => $('agguard').checked, close: showConversation, think: showThinking, changeThinking });
@@ -351,7 +401,7 @@
       $('hset').classList.toggle('on', v === 'set'); $('agrbtn').classList.toggle('on', v === 'routines');
       if (v === 'routines') { drawRoutines(); post('/api/routines/seen', {}).then(loadRoutines); }
       if (!opts.keep && conv) $('hmsgs').innerHTML = '';
-      if (narrow()) $('agx').classList.remove('sideopen');
+      if (narrow()) setSessions(false);
       head(); drawList();
     }
     $('hset').onclick = () => show(view === 'set' ? 'live' : 'set'); $('hback').onclick = () => show('live');
@@ -372,12 +422,16 @@
       if (i.command) return String(i.command);
       return JSON.stringify(i).slice(0, 4000);
     };
-    const PLAIN = { Bash: 'It wants to run this command on your PC:', Write: 'It wants to create this file, or replace it if it exists:', Edit: 'It wants to change this file:', Read: 'It wants to read this file:', Glob: 'It wants to look for files named like this:', Grep: 'It wants to search inside files for this:' };
+    const PLAIN = { Bash: 'It wants to run this command on your PC:', open_browser: 'It wants to open this page in your default browser:', Write: 'It wants to create this file, or replace it if it exists:', Edit: 'It wants to change this file:', Read: 'It wants to read this file:', Glob: 'It wants to look for files named like this:', Grep: 'It wants to search inside files for this:' };
     const note = t => '<div class="agnote">' + esc(t) + '</div>';
     function draw(e, box, ro2) {
       const el = document.createElement('div'); el.dataset.seq = e.seq;
       if (e.kind === 'user') el.innerHTML = '<div class="aguser">' + esc(e.text) + '</div>' + (e.photo ? '<div class="agshotline">🖼 ' + esc(e.photo) + '</div>' : '');
-      else if (e.kind === 'text') el.innerHTML = '<div class="agtext">' + mdx(e.text) + '</div>';
+      else if (e.kind === 'text') {
+        el.className = 'agreply';
+        el.innerHTML = '<div class="agtext">' + mdx(e.text) + '</div><div class="agreply-actions"><button type="button" class="agicon" data-copy-reply>Copy</button></div>';
+        replies.set(el, String(e.text || ''));
+      }
       else if (e.kind === 'thought') el.innerHTML = thoughtHtml(e.text, showThinking());
       /* a step the agent took: one line to read the gist, click it to open the whole command, file and answer, click again to put it away */
       else if (e.kind === 'tool') {
@@ -454,28 +508,57 @@
       else if (sp) sp.remove();
     }
     function welcome() {
-      return '<div class="agwel" data-welcome="1"><div class="aglogo">✻</div><h2>What should we build?</h2>' +
-        '<div class="mute">The agent writes files and runs commands in one folder on this PC, and asks you before anything risky. Nothing leaves this PC.</div>' +
-        '<div class="agex">' + EX.map(x => '<span class="chip" data-ex="' + esc(x) + '">' + esc(x) + '</span>').join('') + '</div>' +
-        '<div class="small mute">Want it to do something by itself every day? <a href="#" data-goroutines="1">Set up a routine →</a></div></div>';
+      return '<div class="agwel" data-welcome="1"><span class="agwelcome-sign" aria-hidden="true">✦</span><h2>What would you like to work on?</h2>' +
+        '<div class="agstarters">' + EX.map((item, i) => '<button type="button" class="agstarter" data-ex="' + i + '"><strong>' + esc(item.title) +
+          '</strong><span>' + esc(item.detail) + '</span><span class="agstarter-go" aria-hidden="true">↗</span></button>').join('') + '</div></div>';
     }
-    const EX = ['Make a snake game in one file called snake.html', 'Write a script that sorts the files in this folder by type', 'Read the files in this folder and explain what they do'];
+    const EX = [
+      { title: 'Plan a project', detail: 'Turn an idea into concrete steps', mode: 'chat', prompt: 'Help me turn a project idea into an implementation plan. Ask me what I want to build and what constraints I have.' },
+      { title: 'Explore this folder', detail: 'Map the files and explain how they fit', mode: 'code', prompt: 'Read this folder and explain what the project does, how it is organized, and how to run it. Leave the files as they are.' },
+      { title: 'Build a prototype', detail: 'Start small and test the result', mode: 'code', prompt: 'Help me build and test a working prototype. Ask me for the idea and requirements before making changes.' },
+    ];
 
     $('hmsgs').addEventListener('click', async ev => {
-      const ex = ev.target.closest('[data-ex]'); if (ex) { $('hin').value = ex.dataset.ex; $('hin').focus(); return; }
-      if (ev.target.closest('[data-goroutines]')) { ev.preventDefault(); show('routines'); return; }
+      const ex = ev.target.closest('[data-ex]');
+      if (ex) {
+        const item = EX[Number(ex.dataset.ex)];
+        if (!item) return;
+        $('hin').value = item.prompt;
+        if (isNative()) lsPut(MODEKEY, item.mode);
+        head(); $('hin').focus(); return;
+      }
+      const copy = ev.target.closest('[data-copy-reply]');
+      if (copy) { await A.copy(replies.get(copy.closest('.agreply')) || ''); return; }
       const a = ev.target.closest('[data-allow],[data-refuse]'); if (!a) return;
       const id = a.dataset.allow || a.dataset.refuse; a.parentElement.querySelectorAll('button').forEach(x => { x.disabled = true; });
       const r = await post('/api/harness/answer', { id, allow: !!a.dataset.allow }); if (!r.ok) A.toast(r.error || 'That question is no longer open.'); tick();
     });
 
     /* ---------- the header: which conversation this is, and what it is doing ---------- */
+    const canStop = () => view === 'live' && !!(H?.running && H.busy);
+    function composer() {
+      const s = H || {}, mode = $('agmode'), send = $('hsend');
+      const active = view === 'live' && s.running;
+      const existing = view === 'rec' || (!active && !!s.sessionId);
+      mode.hidden = !isNative();
+      mode.disabled = existing || starting || (active && (s.busy || s.preparing)) || chosen()?.tools === false;
+      mode.value = (view === 'rec' ? rec?.mode : active || existing ? s.mode : draftMode()) === 'chat' || (!active && !existing && chosen()?.tools === false) ? 'chat' : 'code';
+      const model = active ? s.model : view === 'rec' ? rec?.model : $('agcmod').value;
+      const privacy = model ? (A.ai.isCloud(model) || model === 'free-agent' ? 'Online model · shares task context' : 'Local model') : '';
+      $('agcompose-note').textContent = privacy;
+      const stop = canStop();
+      send.textContent = stop ? '■' : '↑';
+      send.title = stop ? 'Stop the current turn' : 'Send (Enter)';
+      send.setAttribute('aria-label', stop ? 'Stop the current turn' : 'Send message');
+      send.classList.toggle('stopping', stop);
+      send.disabled = !stop && (starting || sending || !!(view === 'live' && s.preparing) || (!$('hin').value.trim() && !shot));
+    }
     function head() {
       const s = H || {}, T = $('agtitle'), sub = $('agsub'), line = $('hline');
       let title = 'New session', info = '', stat = '', k = '';
       if (view === 'live') {
         title = SESS.find(x => x.id === s.sessionId)?.title || s.title || (s.sessionId ? 'Untitled session' : 'New session');
-        info = s.sessionId || s.running ? [base(s.dir), bare(s.model), s.guard ? 'whole PC, guarded' : 'this folder only'].filter(Boolean).join(' · ') : 'Starts with: ' + [get() ? base(get()) : 'workspace', modelNow()].join(' · ');
+        info = s.sessionId || s.running ? [base(s.dir), modelTitle(s.model), s.guard ? 'whole PC, guarded' : 'this folder only'].filter(Boolean).join(' · ') : [get() ? base(get()) : 'Workspace', modelTitle(modelNow())].filter(Boolean).join(' · ');
         if (starting || s.preparing) { stat = 'Starting'; k = 'busy'; } else if (s.running) { stat = s.pending && s.pending.length ? 'Needs your answer' : s.busy ? (s.thinking ? 'Thinking' : 'Working') : 'Ready'; k = s.pending && s.pending.length ? 'ask' : s.busy ? 'busy' : 'ok'; } else if (s.sessionId) { stat = 'Not running'; k = 'off'; }
       } else if (view === 'rec' && rec) {
         title = rec.title || 'Untitled session'; info = [rec.routine ? '⏱ routine' : '', base(rec.dir), bare(rec.model), new Date(rec.at).toLocaleString()].filter(Boolean).join(' · ');
@@ -486,11 +569,12 @@
       else if (view === 'team') { title = 'Moundshroud Code'; }
       T.disabled = !sessionToRename();
       T.textContent = plain(title) || title; sub.textContent = info; line.textContent = stat; line.dataset.k = k;
-      $('hstop').style.display = (view === 'live' && s.running) || (view === 'rlive' && RT && RT.running) ? '' : 'none';
+      $('hstop').style.display = (view === 'live' && s.running && !s.busy) || (view === 'rlive' && RT && RT.running) ? '' : 'none';
+      $('hstop').textContent = view === 'rlive' ? 'Stop' : 'End session';
       $('hcont').style.display = view === 'live' && !s.running && s.sessionId && !starting ? '' : 'none';
-      $('hsend').disabled = view === 'live' && (starting || !!s.busy || !!s.preparing);
       $('hin').placeholder = view === 'rec' ? 'Type to pick this session up again…' : s.running ? 'Reply to the agent…' : 'Tell the agent what to build or fix…';
       $('hin').dataset.ph0 = $('hin').placeholder; anyHint();
+      composer();
     }
 
     /* ---------- the session list ---------- */
@@ -502,7 +586,7 @@
       const liveListed = s.sessionId && SESS.some(x => x.id === s.sessionId);
       let html = '';
       if (RT && RT.running) html += '<div class="agrow' + (view === 'rlive' ? ' on' : '') + '" data-rlive="1"><div class="agrt"><span class="agdotlive"></span>⏱ ' + esc(RT.running.name) + '</div><div class="agrm">routine running now</div></div>';
-      if (!liveListed && (s.running || s.title || (view === 'live' && !q))) html += '<div class="agrow' + (view === 'live' ? ' on' : '') + '" data-live="1"><div class="agrt">' + (s.running ? '<span class="agdotlive"></span>' : '') + esc(plain(s.title) || 'New session') + '</div><div class="agrm">' + esc(s.running ? 'running · ' + base(s.dir) : 'not started yet') + '</div></div>';
+      if (!liveListed && (s.running || s.title)) html += '<div class="agrow' + (view === 'live' ? ' on' : '') + '" data-live="1"><div class="agrt">' + (s.running ? '<span class="agdotlive"></span>' : '') + esc(plain(s.title) || 'Untitled session') + '</div><div class="agrm">' + esc(base(s.dir)) + '</div></div>';
       const groups = [['Today', 0], ['Yesterday', 1], ['Previous 7 days', 7], ['Older', 1e9]], day0 = new Date(); day0.setHours(0, 0, 0, 0);
       const gOf = t => t >= day0.getTime() ? 0 : t >= day0.getTime() - 86400000 ? 1 : t >= day0.getTime() - 7 * 86400000 ? 2 : 3;
       groups.forEach((g, gi) => {
@@ -580,13 +664,17 @@
 
     /* ---------- polling: the live session always (so the list and header stay right), a running routine when it is on screen ---------- */
     async function tick() {
-      let s; try { s = await A.api('/api/harness/state?since=' + (view === 'live' ? seq : 1e12)); } catch (e) { return; }
+      let s; try {
+        const live = view === 'live';
+        s = await A.api('/api/harness/state?since=' + (live ? seq : 1e12) + (live && activity.isOpen() ? '&activity=1' : ''));
+      } catch (e) { return; }
       if (!alive || !s) return;
       const was = H; H = s;
       if (view === 'live') {
         if (s.seq < seq) { seq = 0; $('hmsgs').innerHTML = ''; return tick(); }      // the server began a new conversation
         const stick = nearEnd(), box = $('hmsgs');
         (s.events || []).forEach(e => draw(e, box, false)); seq = s.seq;
+        activity.update('live:' + (s.sessionId || ''), s.events, s.activity, s);
         const wel = box.querySelector('[data-welcome]'), blank = !s.sessionId && !s.running && !starting && !s.preparing && ![...box.children].some(c => !c.dataset.welcome);
         if (blank && !wel) box.insertAdjacentHTML('afterbegin', welcome()); else if (!blank && wel) wel.remove();
         liveFoot(s, box); if (stick) toEnd();
@@ -610,12 +698,13 @@
       if (!s || s.none) { liveFoot(null, box); if (!box.querySelector('[data-rdone]')) box.insertAdjacentHTML('beforeend', '<div class="agnote" data-rdone="1">The routine has finished. Its conversation is in the list on the left, and its result is under Routines.</div>'); head(); return; }
       if (s.seq < rseq) { rseq = 0; box.innerHTML = ''; }
       const fin = box.querySelector('[data-rdone]'); if (fin) fin.remove();
+      activity.update('routine:' + (s.sessionId || ''), s.events);
       const stick = nearEnd(); (s.events || []).forEach(e => draw(e, box, true)); rseq = s.seq; liveFoot(s, box); if (stick) toEnd();
     }
     const begin = async resume => {
       if (starting) return false; starting = true; head();
       if (!resume) { seq = 0; $('hmsgs').innerHTML = ''; }
-      const r = await post('/api/harness/start', { model: $('agmodel').value || '', ctx: +$('agctx').value || undefined, guard: $('agguard').checked, dir: get(), resume: resume || undefined, think: showThinking() });
+      const r = await post('/api/harness/start', { model: $('agmodel').value || '', ctx: +$('agctx').value || undefined, guard: $('agguard').checked, dir: get(), resume: resume || undefined, mode: !resume && isNative() ? draftMode() : undefined, think: showThinking() });
       starting = false; if (!alive) return false;
       if (!r.ok) { A.toast('Could not start the agent: ' + (r.error || 'unknown problem')); head(); return false; }
       if (r.switched) await engineMoved(r.switched);
@@ -634,6 +723,23 @@
     };
     $('hcont').onclick = () => { show('live', { keep: true }); begin(H && H.sessionId); };
     $('hstop').onclick = async () => { if (view === 'rlive') { await post('/api/routines/stop'); loadRoutines(); return; } await post('/api/harness/stop'); tick(); };
+    async function interrupt() {
+      const result = await post('/api/harness/interrupt');
+      if (!result.ok) A.toast(result.error || 'Could not stop the current turn.');
+      await tick();
+    }
+    $('agmode').onchange = async () => {
+      const next = $('agmode').value;
+      if (view !== 'live' || !isNative()) return;
+      if (H?.running) {
+        const r = await post('/api/harness/control', { cmd: 'mode', value: next });
+        if (!r.ok) A.toast(r.error || 'Could not switch modes.');
+        await tick();
+      } else {
+        lsPut(MODEKEY, next);
+        head();
+      }
+    };
     async function sendNow() {
       const t = $('hin').value.trim(); if ((!t && !shot) || starting) return;
       if (t.startsWith('/')) { $('hin').value = ''; await cmd(t); return; }      // a command acts here, and is never sent to the model
@@ -784,6 +890,7 @@
         return;
       }
       if (c === '/stop') {
+        if (canStop()) { await interrupt(); return; }
         if ($('hstop').style.display === 'none') { say('Nothing is running.'); return; }
         await $('hstop').onclick();
         return;
@@ -849,7 +956,15 @@
       say('No such command. /help lists them.');
     }
 
-    $('hsend').onclick = sendNow;
+    async function submitDraft() {
+      if (sending || canStop() || $('hsend').disabled) return;
+      sending = true;
+      composer();
+      try { await sendNow(); }
+      finally { sending = false; if (alive) composer(); }
+    }
+    $('hsend').onclick = () => canStop() ? interrupt() : submitDraft();
+    $('hin').addEventListener('input', composer);
     if ($('agwhip')) {
       $('agwhip').onclick = async () => {
         if (window.A && A.openwhip) await A.openwhip.crack('', { target: 'agent' });
@@ -862,7 +977,7 @@
       };
       if (window.A && A.openwhip && A.openwhip.isTurbo && A.openwhip.isTurbo()) $('agwhip').classList.add('on');
     }
-    $('hin').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendNow(); } });
+    $('hin').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submitDraft(); } });
 
     /* ---------- routines ---------- */
     const hm = s => String(s.h).padStart(2, '0') + ':' + String(s.m).padStart(2, '0');
@@ -925,16 +1040,65 @@
 
     /* ---------- a narrow window: the session list slides over the conversation ---------- */
     const narrow = () => b.clientWidth < 760;
-    $('agx').classList.add('sidehide'); // start collapsed by default when opening the app
-    $('agtog').onclick = () => { if (narrow()) $('agx').classList.toggle('sideopen'); else $('agx').classList.toggle('sidehide'); };
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => $('agx').classList.toggle('narrow', narrow())) : null;
-    if (ro) ro.observe(b); $('agx').classList.toggle('narrow', narrow());
+    $('agx').classList.toggle('sidehide', lsGet(SKEY, '') === 'collapsed');
+    const sessionsOpen = () => narrow() ? $('agx').classList.contains('sideopen') : !$('agx').classList.contains('sidehide');
+    function setSessions(open) {
+      if (narrow()) {
+        if (open && activity.isOpen()) activity.collapse();
+        $('agx').classList.toggle('sideopen', open);
+      }
+      else {
+        $('agx').classList.toggle('sidehide', !open);
+        lsPut(SKEY, open ? 'expanded' : 'collapsed');
+      }
+      syncSessions();
+    }
+    function syncSessions() {
+      const open = sessionsOpen();
+      $('agtog').setAttribute('aria-expanded', String(open));
+      $('agside').inert = !open;
+    }
+    $('agtog').onclick = () => setSessions(!sessionsOpen());
+    $('agcollapse').onclick = () => { setSessions(false); $('agtog').focus(); };
+    $('agsqkey').textContent = /Mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl+K';
+    function workspaceKeys(e) {
+      if (!alive || !b.isConnected || A.cur !== 'chat' || mode !== 'agent' || e.defaultPrevented) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        if (document.querySelector('dialog[open]')) return;
+        e.preventDefault();
+        $('agopts').open = false;
+        setSessions(true);
+        $('agsq').focus();
+      } else if (e.key === 'Escape' && $('agopts').open) {
+        $('agopts').open = false;
+        $('agopts').querySelector('summary').focus();
+      } else if (e.key === 'Escape' && narrow() && sessionsOpen()) {
+        setSessions(false);
+        $('agtog').focus();
+      }
+    }
+    function closeOptionsOutside(e) {
+      if ($('agopts').open && !$('agopts').contains(e.target)) $('agopts').open = false;
+    }
+    document.addEventListener('keydown', workspaceKeys);
+    document.addEventListener('pointerdown', closeOptionsOutside);
+    const headBar = b.querySelector('.aghead');
+    const sizeActivity = () => {
+      $('agx').classList.toggle('narrow', narrow());
+      if (narrow() && activity.isOpen()) $('agx').classList.remove('sideopen');
+      $('agx').style.setProperty('--activity-top', headBar.offsetHeight + 'px');
+      syncSessions();
+    };
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sizeActivity) : null;
+    if (ro) { ro.observe(b); ro.observe(headBar); }
+    sizeActivity();
 
     timers.push(setInterval(tick, 700), setInterval(() => { if (view === 'rlive') rtick(); }, 900), setInterval(loadRoutines, 5000), setInterval(loadList, 15000));
     loadList(); loadRoutines();
     if (A.on) A.on('default-model', () => { if (!alive || !b.isConnected) return; fillModels(true); if (view === 'routines') drawRoutines(); });
     if (wantView) { const target = wantView; wantView = ''; show(target); } else { show('live'); tick().then(toEnd); }
     b._onShow = () => { check(); if (wantView) { const target = wantView; wantView = ''; show(target); } };      // refresh models & harness whenever the Agent tab is opened
+    b._onHide = activity.closeScreen;
   }
 
   /* ---- the tabs of the Chat page: the normal chat, the agent, and the swarm (web/js/swarm.js) ---- */
@@ -948,6 +1112,7 @@
   function tab(m) {
     if (!panel || !bar) return;
     mode = PANES[m] && PANES[m].el ? m : 'chat';
+    if (mode !== 'agent') PANES.agent.el?._onHide?.();
     Object.keys(PANES).forEach(k => { if (PANES[k].el) panel.classList.toggle('mode-' + k, mode === k); });
     bar.querySelectorAll('[data-ct]').forEach(x => x.classList.toggle('on', x.dataset.ct === mode));
     const P = PANES[mode]; if (!P || !P.el) return;

@@ -55,6 +55,7 @@ module.exports = async ok => {
   let started;
   const startingPhone = new Promise(resolve => { started = resolve; });
   vm.runInNewContext((await req('/phone.js')).text, {
+    MoundChatStream: require('../web/js/chat-stream'),
     document: { getElementById: element, querySelector: element },
     Option: function (text, value, defaultSelected, selected) { Object.assign(this, { value, selected }); },
     setInterval() {}, TextDecoder,

@@ -1,5 +1,6 @@
 'use strict';
 
+// Defines the shared room's messages, participant state, and activity records.
 const CollabRoom = (() => {
   const kinds = { message: 'Message', idea: 'Idea', task: 'Task', decision: 'Decision', review: 'Review', terminal: 'Terminal' };
   const MESSAGE_LIMIT = 6000;

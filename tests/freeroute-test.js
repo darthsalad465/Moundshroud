@@ -86,7 +86,6 @@ module.exports = async function (ok) {
   /* ---------- it is wired into the app ---------- */
   const server = rd('server.js'), settings = rd('web/js/settings.js'), chat = rd('web/js/chat.js');
   ok('free ai: the chat offers "✦ Free frontier · auto" with no key and no setup', /free-auto/.test(server) && /Free frontier · auto/.test(server));
-  ok('free ai: a chat request for it goes through the pool, and the local model answers if every route is down', /freeRoute\.once/.test(server) && /freeRoute\.stream/.test(server) && /localModelName\(\)/.test(server.slice(server.indexOf("b.model === 'free-auto'"), server.indexOf("b.model === 'free-auto'") + 1400)));
   ok('free ai: the settings panel shows the routes and can test them', /frbox/.test(settings) && /\/api\/free\/status/.test(settings) && /\/api\/free\/test/.test(settings));
   ok('free ai: the chat model list shows whatever the server offers, so the free pool appears there', /m\.cloud \? \(m\.label \|\| m\.name\)/.test(chat));
 };

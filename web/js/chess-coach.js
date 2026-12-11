@@ -13,13 +13,8 @@
     const sel = $('model'), model = (sel && sel.value) || '', call = m => fetch('/api/chat', { method: 'POST', signal, body: JSON.stringify({ model: m, stream: true, think: false, keep_alive: '5m', options: { temperature: opts.temp || 0.4 }, messages }) });
     let r = await call(model), note = '';
     if (!r.ok) { /* the big model may not fit in memory right now: fall back to the small one */ const alt = sel ? [...sel.options].map(o => o.value).find(v => /(2b|0\.8b)/i.test(v) && v !== model) : null; if (alt) { r = await call(alt); note = opts.quiet ? '' : '_(The main AI model could not start, probably because graphics memory is full, so the small model answered.)_\n\n'; } }
-    if (!r.ok) throw new Error('The AI engine did not answer. Close other programs that use the graphics card, or turn on Low-power mode in Settings.');
-    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '', out = note; if (note) onText(note);
-    for (;;) {
-      const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i;
-      while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; try { const j = JSON.parse(ln); if (j.message && j.message.content) { out += j.message.content; onText(out); } } catch (e) { } }
-    }
-    return out;
+    if (note && r.ok) onText(note);
+    return note + await MoundChatStream.text(r, answer => onText(note + answer));
   }
 
   /* facts about the current position and game, written out for the AI */

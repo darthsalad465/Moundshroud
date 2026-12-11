@@ -1,5 +1,6 @@
 'use strict';
 
+// Validates, compares, and serializes the shared workspace's files.
 const CollabProject = (() => {
   const encoder = new TextEncoder();
   const size = value => encoder.encode(JSON.stringify(value)).length;

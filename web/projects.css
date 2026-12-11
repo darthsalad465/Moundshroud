@@ -1,3 +1,4 @@
+/* Layout and appearance for Projects and its Today shortcuts. */
 .prj-today {
   align-items: center;
   border-top: 1px solid var(--line, #8885);

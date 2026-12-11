@@ -5,14 +5,14 @@
   const root = $('p-tools');
   let sub = 'sys', chefLoaded = false;
   root.innerHTML = '<div class="row" style="padding:8px 12px;gap:6px;border-bottom:1px solid var(--line);flex-wrap:wrap" id="tsub"></div><div id="tbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
-  const SUBS = [['sys', 'System'], ['conv', '🔄 Converter'], ['md', '📝 MarkItDown'], ['micro', '🧩 Micro Tools'], ['repos', '📦 Repositories'], ['apis', '🌐 API Explorer'], ['safe', '🛡 File safety'], ['opt', '✨ Prompt optimizer']];   // the Agent moved to Chat > Agent (web/js/agent.js)
+  const SUBS = [['sys', 'System'], ['conv', '🔄 Converter'], ['md', '📝 MarkItDown'], ['micro', '🧩 Micro Tools'], ['repos', '📦 Repositories'], ['apis', '🌐 API Explorer'], ['safe', '🛡 File safety'], ['torrents', '🧲 Torrents'], ['opt', '✨ Prompt optimizer']];   // the Agent moved to Chat > Agent (web/js/agent.js)
   /* a tool is still running only while the page it was opened in is the one on screen */
   const live = b => !!(b && b.isConnected && b.closest('.panel.on'));
   function tabs() { $('tsub').innerHTML = SUBS.filter(s => s[0] !== 'chef' || A.caps.chef).map(s => '<button class="ib' + (sub === s[0] ? ' on' : '') + '" data-s="' + s[0] + '">' + s[1] + '</button>').join(''); }
   $('tsub').onclick = e => { const b = e.target.closest('[data-s]'); if (b) go(b.dataset.s); };
   let tok = 0;
   /* the one list of pages: the Tools buttons (go) and the other tabs (A.tools.show) both read it, so a page added here works in both */
-  const RENDER = () => ({ docs: (x, my) => A.docs.render(x, my), office: x => A.officeEdit.render(x), sys, repos, apis: x => A.apiExplorer.render(x), safe, calc, rem, trans, clip, prm, cyber: x => A.cyber.render(x), codes: x => A.cbLab.render(x), course: x => A.cybercourse.render(x), conv: x => A.converter.render(x), md: x => A.markitdown && A.markitdown.render(x), micro: x => A.micro && A.micro.render(x), opt: x => A.promptOpt.render(x), agent: x => A.agent.render(x), scan: x => A.scanner.render(x), meet: x => A.meetings.render(x), vault: x => A.vault.render(x), puzz: x => A.puzzlemaker.render(x), journal: x => A.journal.render(x), storage: x => A.storage.render(x), chef });
+  const RENDER = () => ({ docs: (x, my) => A.docs.render(x, my), office: x => A.officeEdit.render(x), sys, repos, apis: x => A.apiExplorer.render(x), safe, torrents: x => A.torrents.render(x), calc, rem, trans, clip, prm, cyber: x => A.cyber.render(x), codes: x => A.cbLab.render(x), course: x => A.cybercourse.render(x), conv: x => A.converter.render(x), md: x => A.markitdown && A.markitdown.render(x), micro: x => A.micro && A.micro.render(x), opt: x => A.promptOpt.render(x), agent: x => A.agent.render(x), scan: x => A.scanner.render(x), meet: x => A.meetings.render(x), vault: x => A.vault.render(x), puzz: x => A.puzzlemaker.render(x), journal: x => A.journal.render(x), storage: x => A.storage.render(x), chef });
   function go(s) { if (s === 'agent' && A.agent && A.agent.open) return A.agent.open(); if (!SUBS.some(x => x[0] === s)) s = 'sys'; sub = s; tabs(); const b = $('tbody'); const f = RENDER()[s] || sys; A.keep(b, s, el => f(el, ++tok)); }
 
   /* ---- system dashboard ---- */
@@ -230,9 +230,9 @@ const paint = async () => {
       const prompt = 'Translate the text below ' + (from === 'Detect language' ? '' : 'from ' + from + ' ') + 'into ' + to + '. Reply with ONLY the translation, no notes, no quotes.\n\n' + text.slice(0, 6000);
       try {
         const r = await fetch('/api/chat', { method: 'POST', body: JSON.stringify({ model: $('model').value, stream: true, think: false, keep_alive: '3m', messages: [{ role: 'user', content: prompt }] }) });
-        const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
-        for (;;) { const { value, done } = await rd.read(); if (done) break; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n')) >= 0) { const ln = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!ln) continue; try { const j = JSON.parse(ln); if (j.message && j.message.content && $('tout')) $('tout').textContent += j.message.content; } catch (e) {} } }
-      } catch (e) { A.toast('The AI engine did not answer'); }
+        const translation = await MoundChatStream.text(r, answer => { if ($('tout')) $('tout').textContent = answer; });
+        if (!translation.trim()) throw new Error('The model finished without a translation.');
+      } catch (error) { A.toast(error.message); }
       if ($('tst')) { $('tst').textContent = ''; $('tgo').disabled = false; }
     };
     $('tgo').onclick = go; $('tin').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) go(); };
