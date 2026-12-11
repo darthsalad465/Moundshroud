@@ -28,6 +28,7 @@
   const CHANGELOG = [
     ['2026-12-10', [
       '<b>🧲 Torrents and 🐍 Malware hunter.</b> <b>Tools › Torrents</b> searches YTS, The Pirate Bay, EZTV, Nyaa, SubsPlease and FitGirl at once and downloads inside the app with torlink. <b>Cyber › Malware hunter</b> runs erinyes over a folder on this PC, or over a GitHub repository before you download it, and flags malware hidden in source code.',
+      '<b>🗡️ Arsenal, 🤖 Pentest Copilot and 🔗 Ligolo-ng.</b> <b>Cyber › Arsenal</b> is a searchable library of 254 security tool cheat sheets (3,016 commands) from arsenal-ng. <b>Cyber › Copilot</b> browses the 112 capabilities and 40 agent tools from bugbasesecurity/pentest-copilot. <b>Cyber › Ligolo</b> starts and stops the ligolo-ng tunnel proxy for authorized pentesting.',
       '<b>🧩 Big models run in Chat and Moundshroud Code.</b> Moundshroud Server (mserver, called mruntime before), the app\'s own model engine, now feeds the model list. It finds GGUF models in Ollama, LM Studio, the Hugging Face and Magnitude caches, and runs ones too big for the graphics card by splitting them across graphics memory, RAM and the SSD. Qwen4 35B (28 GB) answers at 11 to 21 tokens a second on an 8 GB card. In Chat they show as <i>name · Moundshroud Server</i> with 🧩 GPU + RAM or 💾 GPU + RAM + SSD. In mcode, <b>/model qwen4</b> picks one and it uses tools in code mode. Choosing one clears Ollama\'s models off the graphics card first, and choosing an Ollama model clears the runtime\'s.',
     ]],
     ['2026-12-09', [
@@ -541,6 +542,31 @@
 <li>Each flagged file shows <b>Malicious</b>, <b>Suspicious</b> or <b>Weak signal</b>, a confidence, its score against the signature's threshold, the malware family, and the indicators that matched (such as an XOR decoder or an encrypted blob).</li>
 <li>The signatures cover trojanized Python and JavaScript, npm install hooks, VS Code tasks that run when a folder opens, MSBuild build events, download-and-run droppers and invisible Unicode characters.</li>
 </ul>` },
+    { id: 'arsenal', icon: '🗡️', title: 'Arsenal (Cyber)', html: `
+<p><b>Cyber › 🗡️ Arsenal</b> is a searchable library of 254 security tool cheat sheets with 3,016 ready-to-use commands. The data comes from <b>arsenal-ng</b> v2.1 (github.com/halilkirazkaya/arsenal-ng, MIT licence), stored in <kbd>engines\\arsenal-ng\\cheat-files</kbd>.</p>
+<ul>
+<li>Search by <b>tool name</b> (nmap, ffuf, hashcat), by <b>tag</b> (network, scanner, reconnaissance, forensics, stego, crypto) or by <b>command text</b> (a flag you half-remember).</li>
+<li>Each cheat sheet shows the tool name, its tags, and every command with a title, a description and the command line, with <kbd>{{placeholders}}</kbd> for parameters.</li>
+<li>Click a command to select it for copying.</li>
+</ul>
+<p>Only use these commands on systems you own or have written permission to test.</p>` },
+    { id: 'copilot', icon: '🤖', title: 'Pentest Copilot (Cyber)', html: `
+<p><b>Cyber › 🤖 Pentest Copilot</b> is a capability browser for the 112 security tools and 40 agent actions cataloged by <b>bugbasesecurity/pentest-copilot</b> (MIT licence). The data is in <kbd>engines\\pentest-copilot\\copilot.json</kbd>.</p>
+<ul>
+<li>Browse by <b>bucket</b>: core, reverse engineering, binary exploitation, cryptography, forensics, steganography, network, web, cloud.</li>
+<li>Search by <b>name or description</b> to find the right capability for a task.</li>
+<li>The <b>40 agent tools</b> section lists what an AI pentesting agent can do: run commands, spawn shells, install tools, report findings, drive Burp Suite, control Caido, and talk to Mythic C2.</li>
+</ul>
+<p>Running the full Pentest Copilot needs Docker, WSL2 and an API key. This page is the reference library.</p>` },
+    { id: 'ligolo', icon: '🔗', title: 'Ligolo-ng (Cyber)', html: `
+<p><b>Cyber › 🔗 Ligolo-ng</b> manages the <b>ligolo-ng</b> v0.9.3 tunnel proxy (github.com/nicocha30/ligolo-ng, GPL-3.0). The proxy binary is in <kbd>engines\\ligolo-ng\\proxy\\proxy.exe</kbd>.</p>
+<ul>
+<li><b>Start</b> the proxy on a port of your choice (default 11601). It creates a self-signed certificate automatically.</li>
+<li>Copy the <b>agent command</b> and run it on the target machine. Replace YOUR_IP with this PC's address.</li>
+<li><b>Stop</b> the proxy when you are done.</li>
+<li>The <b>agent binary</b> was quarantined by Windows Defender because it is a tunneling tool. Add an exclusion for the engines\\ligolo-ng folder in Windows Security if you need it.</li>
+</ul>
+<p>Only use Ligolo-ng on networks you own or have written authorization to test.</p>` },
     { id: 'cybertoolkit', icon: '🧰', title: 'Security Toolkit (Cyber)', html: `
 <p><b>Cyber &rsaquo; 🧰 Toolkit</b> is a set of 17 easy security and networking tools, the kind a tester finds on <b>Kali Linux</b>, running on this PC with nothing to install (the packet capture uses Wireshark if it is installed). They are for <b>learning</b> and for testing systems you <b>own</b> or have <b>written permission</b> to test. Every tool only looks, reads or asks; none attacks, floods or breaks in.</p>
 <ul>

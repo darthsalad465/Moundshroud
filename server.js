@@ -66,6 +66,9 @@ fs.mkdirSync(DATA, { recursive: true });
 const hibp = require('./lib/hibp').create(DATA);                   /* Cyber > 🕵️ Leak check: breach lookups (lib/hibp.js) */
 const torlink = require('./lib/torlink').create(DATA);             /* Tools > 🧲 Torrents: torlink search and downloads (lib/torlink.js) */
 const erinyes = require('./lib/erinyes').create(DATA);             /* Cyber > 🐍 Malware hunter: erinyes signature scans (lib/erinyes.js) */
+const arsenal = require('./lib/arsenal').create(DATA);             /* Cyber > 🗡️ Arsenal: 254 tool cheat sheets (lib/arsenal.js) */
+const copilot = require('./lib/pentest-copilot').create();         /* Cyber > 🤖 Pentest Copilot: 112 capability reference (lib/pentest-copilot.js) */
+const ligolo  = require('./lib/ligolo').create(DATA);              /* Cyber > 🔗 Ligolo-ng: network tunnel proxy (lib/ligolo.js) */
 const PORT = +process.env.MOUNDSHROUD_PORT || +process.env.ATLAS_PORT || 47231, OLLAMA = { host: '127.0.0.1', port: 11434 };
 const LIBPORT = PORT + 9;                       // the offline library's own address (see the end of this file); the window works it out the same way
 /* GitHub (lib/github.js): a linked account and a real push from MoundHub. The token stays in data/github.json */
@@ -1281,6 +1284,21 @@ if (url === '/api/learn/delete' && req.method === 'POST') { let b = {}; try { b 
     if (url === '/api/erinyes/status' && req.method === 'GET') return json(res, 200, erinyes.status());
     if (url === '/api/erinyes/scan' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await erinyes.scan(b.path)); }
     if (url === '/api/erinyes/sweep' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await erinyes.sweep(b.repo)); }
+    /* Cyber > 🗡️ Arsenal (lib/arsenal.js): searchable command cheat sheets from arsenal-ng */
+    if (url === '/api/arsenal/status' && req.method === 'GET') return json(res, 200, arsenal.status());
+    if (url === '/api/arsenal/search' && req.method === 'GET') return json(res, 200, arsenal.search(q.get('q') || '', Number(q.get('limit')) || 40));
+    if (url === '/api/arsenal/tool' && req.method === 'GET') return json(res, 200, arsenal.tool(q.get('name') || '') || { error: 'not found' });
+    if (url === '/api/arsenal/tags' && req.method === 'GET') return json(res, 200, arsenal.tags());
+    /* Cyber > 🤖 Pentest Copilot (lib/pentest-copilot.js): capability reference from bugbasesecurity/pentest-copilot */
+    if (url === '/api/copilot/status' && req.method === 'GET') return json(res, 200, copilot.status());
+    if (url === '/api/copilot/buckets' && req.method === 'GET') return json(res, 200, copilot.buckets());
+    if (url === '/api/copilot/search' && req.method === 'GET') return json(res, 200, copilot.search(q.get('q') || '', Number(q.get('limit')) || 50));
+    if (url === '/api/copilot/tools' && req.method === 'GET') return json(res, 200, copilot.agentTools());
+    /* Cyber > 🔗 Ligolo-ng (lib/ligolo.js): network tunnel proxy for authorized pentesting */
+    if (url === '/api/ligolo/status' && req.method === 'GET') return json(res, 200, ligolo.status());
+    if (url === '/api/ligolo/start' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, await ligolo.start(b)); }
+    if (url === '/api/ligolo/stop' && req.method === 'POST') return json(res, 200, ligolo.stop());
+    if (url === '/api/ligolo/agent-command' && req.method === 'GET') return json(res, 200, { command: ligolo.agentCommand(q.get('connect') || '') });
     /* ---- Radio: live stations, fetched here and passed to the page (see lib/radio.js) ---- */
     if (url === '/api/radio') return json(res, 200, radio.status());
     if (url === '/api/radio/search') return json(res, 200, await radio.search({ q: q.get('q') || '', cat: q.get('cat') || '', cc: q.get('cc') || '', n: +q.get('n') || 0 }));
