@@ -69,6 +69,9 @@ const erinyes = require('./lib/erinyes').create(DATA);             /* Cyber > �
 const arsenal = require('./lib/arsenal').create(DATA);             /* Cyber > 🗡️ Arsenal: 254 tool cheat sheets (lib/arsenal.js) */
 const copilot = require('./lib/pentest-copilot').create();         /* Cyber > 🤖 Pentest Copilot: 112 capability reference (lib/pentest-copilot.js) */
 const ligolo  = require('./lib/ligolo').create(DATA);              /* Cyber > 🔗 Ligolo-ng: network tunnel proxy (lib/ligolo.js) */
+const openface = require('./lib/openface').create({ netOn: () => net.on() });   /* Tools > ⬇ Model downloads: OpenFace made easy (lib/openface.js) */
+const agentTools = require('./lib/agent-tools').create(DATA);      /* Agent settings › Tools: one switch per agent tool, data\agent-tools.json */
+const secTools = require('./lib/agent-sectools').create({ ghidra, erinyes, arsenal, copilot, ligolo });   /* the security tools the agent may use once switched on */
 const PORT = +process.env.MOUNDSHROUD_PORT || +process.env.ATLAS_PORT || 47231, OLLAMA = { host: '127.0.0.1', port: 11434 };
 const LIBPORT = PORT + 9;                       // the offline library's own address (see the end of this file); the window works it out the same way
 /* GitHub (lib/github.js): a linked account and a real push from MoundHub. The token stays in data/github.json */
@@ -115,6 +118,7 @@ function cleanup() {
     ['Routines', () => routines.shutdown()],
     ['Phone', () => remote.stop()],
     ['Bible index', () => bibleLib.close()],
+    ['OpenFace download', () => openface.stopAll()],
     ['OPSEC Bible', () => require('./lib/opsec-bible').stop()],
     ['Long Video', () => longvideo.shutdown()],
     ['Code Team', () => codeTeam?.close()],
@@ -465,7 +469,9 @@ function cmdNote(text) {
 const cmdNotes = since => { const n = +since || 0; return { seq: CMDNOTE.seq, notes: CMDNOTE.list.filter(x => x.seq > n) }; };
 /* three agent harnesses: Claude Code, jcode, and Moundshroud Code, the default built into this app;
    Settings picks one and every /api/harness route uses it */
-const harnesses = { claude: harnessLib.create({ save: rec => harnessStore.save(rec) }), jcode: jcodeLib.create({ save: rec => harnessStore.save(rec) }), native: nativeLib.create({ save: rec => harnessStore.save(rec), dataDir: DATA, ollamaEffort }) };
+/* Moundshroud's own features as agent tools (lib/agent-apptools.js), each behind its switch in Agent settings › Tools */
+const appTools = require('./lib/agent-apptools').create({ kiwix, docs, bible: bibleLib, toolkit, office, godot, brain: { searchAllIndexed: (q, n) => require('./lib/pc-brain').searchAllIndexed(q, n), inspectFile: p => require('./lib/pc-brain').inspectFile(p) }, juiceshop, mail, netOn: () => net.on() });
+const harnesses = { claude: harnessLib.create({ save: rec => harnessStore.save(rec) }), jcode: jcodeLib.create({ save: rec => harnessStore.save(rec) }), native: nativeLib.create({ save: rec => harnessStore.save(rec), dataDir: DATA, ollamaEffort, tools: agentTools, sec: require('./lib/agent-apptools').combine(secTools, appTools) }) };
 const HKIND_FILE = path.join(DATA, 'harness-kind.json');
 let harnessKind = (() => { try { const k = JSON.parse(fs.readFileSync(HKIND_FILE, 'utf8')).kind; return harnesses[k] ? k : 'native'; } catch (e) { return 'native'; } })();
 const harness = ['start', 'send', 'answer', 'stop', 'state', 'show', 'clear'].reduce((o, k) => { o[k] = (...a) => { const r = harnesses[harnessKind][k](...a); if (k === 'state' && r && !r.harness) r.harness = 'claude'; return r; }; return o; }, {});
@@ -500,6 +506,7 @@ function startHarness(b, internal) {
       ? agent.resolveNative({ model: b.model, guard: !!b.guard, ctx: b.ctx }, models)
       : agent.check({ model: b.model, guard: !!b.guard, ctx: b.ctx }, models);
     if (!c.ok) return done(c);
+    if (harnessKind === 'claude') c.tools = agentTools.claudeTools();   /* Agent settings › Tools */
     let dir = String(b.dir || '').trim();
     if (!dir) { dir = path.join(agent.DIR, 'workspace'); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { } }
     /* Only the explicit, user-initiated repository integration flow can use the app root. Normal agent sessions stay
@@ -531,6 +538,7 @@ const routines = require('./lib/routines').create({ dataDir: DATA, harnessLib, s
   userBusy: () => { const s = harness.state(1e12); return !!(s.busy || s.preparing); },
   resolve: r => new Promise(res => ensureOllama(() => agent.list((up, models) => {
     const c = agent.check({ model: r.model, guard: !!r.guard }, models); if (!c.ok) return res(c);
+    c.tools = agentTools.claudeTools();   /* routines run Claude Code: the same switches as the Agent tab */
     let dir = String(r.dir || '').trim();
     if (!dir) { dir = path.join(agent.DIR, 'workspace'); try { fs.mkdirSync(dir, { recursive: true }); } catch (e) { } }
     const sd = safeDir.check(dir); if (!sd.ok) return res(sd);
@@ -1272,6 +1280,14 @@ if (url === '/api/learn/delete' && req.method === 'POST') { let b = {}; try { b 
     if (url === '/api/hibp/key' && req.method === 'GET') return json(res, 200, hibp.keyInfo());
     if (url === '/api/hibp/key' && req.method === 'POST') { const b = await jbody(req, 1e4); return json(res, 200, hibp.setKey(b.key)); }
     /* Tools > 🧲 Torrents (lib/torlink.js): search the curated sources, then download in the hidden torlink child */
+    /* Tools > ⬇ Model downloads (lib/openface.js): search, sizes, one download at a time into the Hugging Face cache */
+    if (url === '/api/openface/status' && req.method === 'GET') { const ram = os.totalmem(); return json(res, 200, Object.assign(openface.status(), { memory: { ram, gpu: 0, total: ram } })); }
+    if (url === '/api/openface/job' && req.method === 'GET') return json(res, 200, openface.job());
+    if (url === '/api/openface/search' && req.method === 'POST') { const b = await jbody(req, 4e3); return json(res, 200, await openface.search(b.q)); }
+    if (url === '/api/openface/files' && req.method === 'POST') { const b = await jbody(req, 4e3); return json(res, 200, await openface.files(b.repo)); }
+    if (url === '/api/openface/pull' && req.method === 'POST') { const b = await jbody(req, 4e4); return json(res, 200, openface.pull(b)); }
+    if (url === '/api/openface/cancel' && req.method === 'POST') return json(res, 200, openface.cancel());
+    if (url === '/api/openface/seed-off' && req.method === 'POST') return json(res, 200, await openface.seedOff());
     if (url === '/api/torlink/status' && req.method === 'GET') return json(res, 200, await torlink.status());
     if (url === '/api/torlink/search' && req.method === 'GET') return json(res, 200, await torlink.search(q.get('q') || '', q.get('c') || 'all'));
     if (url === '/api/torlink/downloads' && req.method === 'GET') return json(res, 200, await torlink.downloads());
@@ -1729,6 +1745,13 @@ if (url === '/api/pcshell/updates') return json(res, 200, pcshell.pollUpdates({ 
       return json(res, 404, { ok: false, error: 'No such team operation.' });
     }
     if (url === '/api/harness/kind' && req.method === 'POST') { const b = await jbody(req, 1e3); return json(res, 200, setHarnessKind(String((b || {}).kind || ''))); }
+    /* Agent settings › Tools: the switches for the engine in use; a change is saved at once */
+    if (url === '/api/agent-tools' && req.method === 'GET') return json(res, 200, agentTools.list(harnessKind));
+    if (url === '/api/agent-tools' && req.method === 'POST') {
+      const b = (await jbody(req, 2e3)) || {};
+      const r = b.reset === true ? agentTools.reset() : agentTools.set(String(b.name || ''), b.on);
+      return json(res, 200, r.ok ? Object.assign({}, r, agentTools.list(harnessKind)) : r);
+    }
     if (url === '/api/harness/kind') return json(res, 200, { kind: harnessKind, jcode: jcodeLib.installed(), native: true, name: nativeLib.NAME });
     if (url === '/api/harness/state') return json(res, 200, harness.state(q.get('since'), q.get('activity') === '1'));
     if (url === '/api/harness/sessions') return json(res, 200, { sessions: harnessStore.list() });

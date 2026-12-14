@@ -64,6 +64,9 @@
       '<div class="row" style="gap:6px;flex-wrap:wrap"><button class="ib" id="agpick">Choose a folder...</button><button class="ib" id="agreset">Use its own workspace</button></div></div>' +
       '<div class="card" style="margin-top:10px"><div style="font-weight:600;margin-bottom:6px">How far it may reach</div>' +
       '<label class="chk" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="agguard" style="margin-top:3px"><span><b>Whole PC, guarded</b><div class="small mute">Off: it works in its folder and asks before every command.<br>On: it reads files anywhere on this PC and runs harmless commands (listing files, git status, checking a script for mistakes) unasked. It asks before running a program, deleting, moving, installing, downloading or editing outside its folder. Disk formatting, boot changes and deleting Windows or Program Files are always refused.</div></span></label></div>' +
+      '<div class="card" id="agtools" style="margin-top:10px"><div style="font-weight:600;margin-bottom:6px">Tools it may use</div>' +
+      '<div class="small mute" id="agtoolsnote" style="margin-bottom:8px"></div><div id="agtoolslist"><div class="mute small">Loading...</div></div>' +
+      '<div class="row" style="gap:6px;margin-top:10px"><button class="ib" id="agtoolsreset" title="Everyday tools on, security tools off">Reset to the starting switches</button></div></div>' +
       '<div class="row" style="gap:8px;margin:14px 0;align-items:center"><button class="ib on" id="hback" style="padding:9px 18px">← Back to the conversation</button><button class="ib" id="aggo" style="padding:9px 18px" title="The same agent in a console window of its own, with the same harness, model, memory, folder and reach chosen here">🖥 Open in a terminal window instead</button><span class="small mute" id="agmsg"></span></div>' +
       '<div class="card"><div style="font-weight:600;margin-bottom:6px">Good to know</div><ul class="small" style="margin:0;padding-left:18px;line-height:1.6">' +
       '<li><b>Working on a project:</b> choose its folder and tell the agent what to build or fix. Watch commands and public web activity from the Activity panel.</li>' +
@@ -105,6 +108,8 @@
       const made = +$('agctx').value === st.ctxDefault ? m.ready : (m.readyCtx || []).includes(+$('agctx').value);
       /* measured on this PC: Gemma 4 (6.1 GB) fits on the 8 GB graphics card even at 128k; Bonsai 2 27b at 128k needed 17 GB, more than the PC has */
       const heavy = (m.size > 6.6 * 1073741824 && +$('agctx').value > 32768) || (m.size > 6.2 * 1073741824 && +$('agctx').value > 65536) ? ' Warning: this model with this memory size needs more memory than this PC has free, so it will run very slowly. Gemma 4 (e4b) is the one that handles a large memory well here.' : '';
+      /* a Moundshroud Server model is never copied: the server loads it with this memory size, moving model weights to RAM to make room */
+      if (m.runtime && m.tools) { n.textContent = 'Moundshroud Server loads it with this memory size. A bigger memory lets it work longer before it forgets; the server makes room by moving more of the model into RAM, so it writes more slowly.'; $('aggo').disabled = isNative() ? false : (!st || !st.installed || !(st.claude || st.jcode)); chips(); return; }
       n.textContent = (m.freeCatalog ? 'Online model. Your task and the project context used by the agent are sent to its provider.' : !m.tools ? (isNative() ? 'Chat-only model: Moundshroud Code runs it in chat mode.' : 'This model cannot use tools, so it cannot drive the agent.') : made ? 'Ready to use.' : 'First start makes a copy of this model with this memory size (about a minute, no download).') + heavy;
       $('aggo').disabled = isNative() ? false : (!st || !st.installed || !(st.claude || st.jcode) || !m.tools);
       chips();
@@ -275,10 +280,32 @@
       const r = await post('/api/harness/kind', { kind: k });
       if (!r || !r.ok) { A.toast((r && r.error) || 'Could not switch.'); drawEngines(); return; }
       A.toast('Agent engine: ' + engName(k));
-      await check(); try { await tick(); } catch (e) { }
+      await check(); loadTools(); try { await tick(); } catch (e) { }
       say('Agent engine · <b>' + esc(engName(k)) + '</b>' + (k === 'native' ? ' — every model on this PC is in the chip under the box.' : '.'));
     }
     $('agceng').onclick = () => show('set');
+    /* Agent settings › Tools: one switch per tool, saved on the server (lib/agent-tools.js) */
+    function drawTools(r) {
+      const list = $('agtoolslist'), note = $('agtoolsnote'); if (!list) return;
+      if (!r || !Array.isArray(r.groups)) { list.innerHTML = '<div class="mute small">' + esc((r && r.error) || 'The tool list could not be read.') + '</div>'; return; }
+      note.textContent = r.note || '';
+      list.innerHTML = r.groups.length ? r.groups.map(g => '<div style="font-weight:600;margin:10px 0 4px">' + esc(g.label) + '</div>' +
+        g.tools.map(t => '<label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin:3px 0"><input type="checkbox" data-agtool="' + esc(t.name) + '"' + (t.on ? ' checked' : '') + ' style="margin-top:3px"><span style="flex:1;text-align:left">' + esc(t.label) +
+          ' <span class="small mute">' + esc(t.name) + '</span>' + (t.note ? '<div class="small mute">' + esc(t.note) + '</div>' : '') + '</span></label>').join('')).join('')
+        : '<div class="mute small">This engine has no switches.</div>';
+      list.querySelectorAll('input[data-agtool]').forEach(x => { x.onchange = () => setTool(x.dataset.agtool, x.checked); });
+    }
+    async function loadTools() { let r; try { r = await A.api('/api/agent-tools'); } catch (e) { r = { error: String(e.message || e) }; } if (alive) drawTools(r); }
+    async function setTool(name, on) {
+      const r = await post('/api/agent-tools', { name, on });
+      if (!r || !r.ok) { A.toast((r && r.error) || 'The switch was not saved.'); return loadTools(); }
+      drawTools(r); A.toast(name + (on ? ' is on' : ' is off'));
+    }
+    $('agtoolsreset').onclick = async () => {
+      const r = await post('/api/agent-tools', { reset: true });
+      if (!r || !r.ok) { A.toast((r && r.error) || 'The switches were not reset.'); return loadTools(); }
+      drawTools(r); A.toast('Tools are back to the starting switches');
+    };
     dirLine(); check();
     async function pickFolder() {
       $('agmsg').textContent = 'Choose a folder in the window that opened...'; A.toast('Choose a folder in the window that opened');
@@ -400,6 +427,7 @@
       teamView?.show(v === 'team');
       $('hset').classList.toggle('on', v === 'set'); $('agrbtn').classList.toggle('on', v === 'routines');
       if (v === 'routines') { drawRoutines(); post('/api/routines/seen', {}).then(loadRoutines); }
+      if (v === 'set') loadTools();
       if (!opts.keep && conv) $('hmsgs').innerHTML = '';
       if (narrow()) setSessions(false);
       head(); drawList();
@@ -713,7 +741,7 @@
     /* an old conversation made by another engine goes on in that engine, since only it can load the conversation */
     async function engineMoved(k) {
       A.toast('This conversation was made with ' + engName(k) + ', so it carries on there');
-      await check();
+      await check(); loadTools();
     }
     const busyElsewhere = () => H && H.running && (H.busy || (H.pending && H.pending.length));
     $('hnew').onclick = async () => {

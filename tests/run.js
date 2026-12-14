@@ -586,6 +586,10 @@ try {
     try { await require('./ghidra-test.js')(ok); } catch (e) { ok('the Ghidra test loads', false, e.message); }
     try { await require('./torlink-erinyes-test.js')(ok); } catch (e) { ok('the torlink and erinyes test loads', false, e.message); }
     try { await require('./pentest-tools-test.js')(ok); } catch (e) { ok('the pentest tools test loads', false, e.message); }
+    try { await require('./agent-tools-test.js')(ok); } catch (e) { ok('the agent tool switches test loads', false, e.message); }
+    try { await require('./agent-apptools-test.js')(ok); } catch (e) { ok('the agent app tools test loads', false, e.message); }
+    try { await require('./openface-test.js')(ok); } catch (e) { ok('the model downloads test loads', false, e.message); }
+    try { await require('./runtime-ctx-test.js')(ok); } catch (e) { ok('the runtime memory test loads', false, e.message); }
     try { await require('./office-lan-test.js')(ok); } catch (e) { ok('the sandbox office network test loads', false, e.message); }
     try { await require('./playground-langs-test.js')(ok); } catch (e) { ok('the playground languages test loads', false, e.message); }
     try { await require('./code-sandbox-test.js')(ok); } catch (e) { ok('the safe sandbox test loads', false, e.message); }
@@ -596,6 +600,7 @@ try {
     try { await require('./agent-modes-test.js')(ok); } catch (e) { ok('the agent modes module loads', false, e.message); }
     try { await require('./bible-test.js')(ok); } catch (e) { ok('the bible expert test loads', false, e.message); }
     try { await require('./bible-book-test.js')(ok); } catch (e) { ok('the bible book test loads', false, e.message); }
+    try { await require('./bible-scripture-test.js')(ok); } catch (e) { ok('the bible scripture search test loads', false, e.message); }
     try { await require('./freeroute-test.js')(ok); } catch (e) { ok('the free ai test loads', false, e.message); }
     try { await require('./cyber-offsec-test.js')(ok); } catch (e) { ok('the Cyber labs test loads', false, e.message); }
     try { await require('./agentbridge-test.js')(ok); } catch (e) { ok('the free-agent bridge test loads', false, e.message); }
