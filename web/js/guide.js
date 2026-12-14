@@ -3,7 +3,7 @@
 // (3) add a hotkey to KEYS if it has one, and (4) add a STEPS entry if it deserves a mention in the tour. Bump GUIDE_UPDATED.
 (() => {
   const root = $('p-guide');
-  const GUIDE_UPDATED = '2026-12-09';
+  const GUIDE_UPDATED = '2026-12-10';
 
   const KEYS = [
     ['Ctrl + Alt + A', 'Open or hide Moundshroud, from anywhere'],
@@ -26,6 +26,11 @@
 
   /* newest first */
   const CHANGELOG = [
+    ['2026-12-10', [
+      '<b>🧲 Torrents and 🐍 Malware hunter.</b> <b>Tools › Torrents</b> searches YTS, The Pirate Bay, EZTV, Nyaa, SubsPlease and FitGirl at once and downloads inside the app with torlink. <b>Cyber › Malware hunter</b> runs erinyes over a folder on this PC, or over a GitHub repository before you download it, and flags malware hidden in source code.',
+      '<b>🗡️ Arsenal, 🤖 Pentest Copilot and 🔗 Ligolo-ng.</b> <b>Cyber › Arsenal</b> is a searchable library of 254 security tool cheat sheets (3,016 commands) from arsenal-ng. <b>Cyber › Copilot</b> browses the 112 capabilities and 40 agent tools from bugbasesecurity/pentest-copilot. <b>Cyber › Ligolo</b> starts and stops the ligolo-ng tunnel proxy for authorized pentesting.',
+      '<b>🧩 Big models run in Chat and Moundshroud Code.</b> Moundshroud Server (mserver, called mruntime before), the app\'s own model engine, now feeds the model list. It finds GGUF models in Ollama, LM Studio, the Hugging Face and Magnitude caches, and runs ones too big for the graphics card by splitting them across graphics memory, RAM and the SSD. Qwen4 35B (28 GB) answers at 11 to 21 tokens a second on an 8 GB card. In Chat they show as <i>name · Moundshroud Server</i> with 🧩 GPU + RAM or 💾 GPU + RAM + SSD. In mcode, <b>/model qwen4</b> picks one and it uses tools in code mode. Choosing one clears Ollama\'s models off the graphics card first, and choosing an Ollama model clears the runtime\'s.',
+    ]],
     ['2026-12-09', [
       '<b>🎓 Learn by Playing.</b> A new section in <b>Games</b> has 16 learning games from Game-Anything (sorting algorithms, chords, courtroom evidence, orbits, triage, genetics, monetary policy and more): to win you have to use the idea. <b>✨ Make a learning game</b> turns any topic into a new game with your chosen AI model. It designs the rules, writes the game, checks it, fixes what breaks, and keeps it under <b>Your games</b>, where <b>✏️ Change it</b> improves it from your description. Games run from the library\'s separate address, so they cannot reach your files or the app.',
       '<b>🛠 Moundshroud Code grows up.</b> <b>/undo</b> puts back the files the last turn changed. An <b>AGENTS.md</b> in the project is read as its instructions. With <b>/net on</b> it can search the web and read pages as short numbered lists it follows by number. Every edit to a .js, .json or .py file is syntax-checked and errors go straight back to it, and a new check_code tool runs the project\'s tsc and eslint. It can use tools from <b>MCP servers</b> listed in mcp.json (<b>/mcp</b>). A 30-job bench (scripts\\harness-bench.js) scores any model, and <code>node scripts\\build-mcode.js</code> makes a standalone mcode.exe with its own Node and llama.cpp plus an installer.',
@@ -520,6 +525,48 @@
 <li><b>⌗ Base:</b> see a number in hex, decimal, octal and binary at once, flip single bits, and use AND, OR, XOR, NOT, shifts and whole-number sums. In Calculate, <kbd>hex(255)</kbd>, <kbd>bin(10)</kbd>, <kbd>0xFF</kbd> and <kbd>0b1010</kbd> also work.</li>
 <li><b>⇄ Units</b> converts length, mass, volume, temperature, speed, area, time and data. The other tabs above the calculator (Convert, Tip &amp; split, Percent, Dates, Smart box) are still there.</li>
 </ul>` },
+    { id: 'torrents', icon: '🧲', title: 'Torrents (Tools)', html: `
+<p><b>Tools › 🧲 Torrents</b> searches a short, fixed list of torrent sites at once and downloads inside Moundshroud. It runs <b>torlink</b> (github.com/baairon/torlink, MIT licence), installed in <kbd>engines\\torlink</kbd>.</p>
+<ul>
+<li><b>Search:</b> type a title and pick Everything, Movies, TV, Anime or Games. Games come from FitGirl only; movies from YTS, The Pirate Bay and BitTorrented; TV from EZTV; anime from Nyaa and SubsPlease. Each row shows the size, seeders, leechers and source.</li>
+<li><b>Download</b> on a row, or paste a magnet link or a 40-character info hash. The <b>Downloads</b> card shows progress, speed and peers every two seconds, with Pause, Resume, Remove (keeps the files) and Delete (removes the files too).</li>
+<li><b>Finished files</b> are listed by name and size. They go to <kbd>Downloads\\torlink</kbd>; type another folder and press <b>Use this folder</b> to change it.</li>
+<li>Downloads and sharing stop when Moundshroud closes and pick up again the next time you add or open one. Offline mode blocks search and downloads.</li>
+</ul>
+<p>Only download what you have the right to.</p>` },
+    { id: 'malwarehunter', icon: '🐍', title: 'Malware hunter (Cyber)', html: `
+<p><b>Cyber › 🐍 Malware hunter</b> looks for malware hidden inside source code before you build or run it. It runs <b>erinyes</b> 0.2.0 (github.com/CarterPerez-dev/erinyes, AGPL-3.0), installed in <kbd>engines\\erinyes</kbd>.</p>
+<ul>
+<li><b>Scan a folder on this PC:</b> type the full path of a project or file. Nothing leaves the PC. Installed packages (node_modules, virtual environments) are skipped.</li>
+<li><b>Sweep a GitHub repository:</b> type <kbd>owner/repo</kbd>, or just an owner to read up to 25 of their repositories. It reads the files through the GitHub API with the gh tool's login, so you can check a project before downloading it.</li>
+<li>Each flagged file shows <b>Malicious</b>, <b>Suspicious</b> or <b>Weak signal</b>, a confidence, its score against the signature's threshold, the malware family, and the indicators that matched (such as an XOR decoder or an encrypted blob).</li>
+<li>The signatures cover trojanized Python and JavaScript, npm install hooks, VS Code tasks that run when a folder opens, MSBuild build events, download-and-run droppers and invisible Unicode characters.</li>
+</ul>` },
+    { id: 'arsenal', icon: '🗡️', title: 'Arsenal (Cyber)', html: `
+<p><b>Cyber › 🗡️ Arsenal</b> is a searchable library of 254 security tool cheat sheets with 3,016 ready-to-use commands. The data comes from <b>arsenal-ng</b> v2.1 (github.com/halilkirazkaya/arsenal-ng, MIT licence), stored in <kbd>engines\\arsenal-ng\\cheat-files</kbd>.</p>
+<ul>
+<li>Search by <b>tool name</b> (nmap, ffuf, hashcat), by <b>tag</b> (network, scanner, reconnaissance, forensics, stego, crypto) or by <b>command text</b> (a flag you half-remember).</li>
+<li>Each cheat sheet shows the tool name, its tags, and every command with a title, a description and the command line, with <kbd>{{placeholders}}</kbd> for parameters.</li>
+<li>Click a command to select it for copying.</li>
+</ul>
+<p>Only use these commands on systems you own or have written permission to test.</p>` },
+    { id: 'copilot', icon: '🤖', title: 'Pentest Copilot (Cyber)', html: `
+<p><b>Cyber › 🤖 Pentest Copilot</b> is a capability browser for the 112 security tools and 40 agent actions cataloged by <b>bugbasesecurity/pentest-copilot</b> (MIT licence). The data is in <kbd>engines\\pentest-copilot\\copilot.json</kbd>.</p>
+<ul>
+<li>Browse by <b>bucket</b>: core, reverse engineering, binary exploitation, cryptography, forensics, steganography, network, web, cloud.</li>
+<li>Search by <b>name or description</b> to find the right capability for a task.</li>
+<li>The <b>40 agent tools</b> section lists what an AI pentesting agent can do: run commands, spawn shells, install tools, report findings, drive Burp Suite, control Caido, and talk to Mythic C2.</li>
+</ul>
+<p>Running the full Pentest Copilot needs Docker, WSL2 and an API key. This page is the reference library.</p>` },
+    { id: 'ligolo', icon: '🔗', title: 'Ligolo-ng (Cyber)', html: `
+<p><b>Cyber › 🔗 Ligolo-ng</b> manages the <b>ligolo-ng</b> v0.9.3 tunnel proxy (github.com/nicocha30/ligolo-ng, GPL-3.0). The proxy binary is in <kbd>engines\\ligolo-ng\\proxy\\proxy.exe</kbd>.</p>
+<ul>
+<li><b>Start</b> the proxy on a port of your choice (default 11601). It creates a self-signed certificate automatically.</li>
+<li>Copy the <b>agent command</b> and run it on the target machine. Replace YOUR_IP with this PC's address.</li>
+<li><b>Stop</b> the proxy when you are done.</li>
+<li>The <b>agent binary</b> was quarantined by Windows Defender because it is a tunneling tool. Add an exclusion for the engines\\ligolo-ng folder in Windows Security if you need it.</li>
+</ul>
+<p>Only use Ligolo-ng on networks you own or have written authorization to test.</p>` },
     { id: 'cybertoolkit', icon: '🧰', title: 'Security Toolkit (Cyber)', html: `
 <p><b>Cyber &rsaquo; 🧰 Toolkit</b> is a set of 17 easy security and networking tools, the kind a tester finds on <b>Kali Linux</b>, running on this PC with nothing to install (the packet capture uses Wireshark if it is installed). They are for <b>learning</b> and for testing systems you <b>own</b> or have <b>written permission</b> to test. Every tool only looks, reads or asks; none attacks, floods or breaks in.</p>
 <ul>
@@ -1612,7 +1659,7 @@
     ['web', 'Browser', 'Search Moundshroud’s offline archived internet: ask any question and get a written answer with sources from every offline library, your files and notes. Pages open in tabs with back, forward, find, zoom and print. Star pages into folders with <b>⭐ Favorites</b> and clear your history any time.'],
     ['cal', 'Calendar', 'Your events and reminders with feasts, moon phases and study cards, in month, week and day views, with Windows notifications.'],
     ['journal', 'Journal', 'A private daily journal with a mood tracker, a prompt each day, a streak and a mood calendar. It is in the <b>🏡 Personal</b> menu with Kitchen, Garden, Money and <b>Albums</b>.'],
-    ['cyber', 'Cyber', 'Everything about security in one tab. <b>Learn</b>: an 11-module <b>Course</b> with quizzes and a certificate, and the <b>Cyber Lab</b> guides. <b>Tools</b>: your encrypted <b>Passwords</b> vault, the <b>Code Breaker</b> and CyberChef. <b>Play</b>: six hacker-style <b>Cyber games</b>, all safe sandboxes.'],
+    ['cyber', 'Cyber', 'Everything about security in one tab. <b>Learn</b>: an 11-module <b>Course</b> with quizzes and a certificate, and the <b>Cyber Lab</b> guides. <b>Tools</b>: your encrypted <b>Passwords</b> vault, the <b>Code Breaker</b>, the <b>Malware hunter</b> and CyberChef. <b>Play</b>: six hacker-style <b>Cyber games</b>, all safe sandboxes.'],
     ['kitchen', 'Kitchen', 'A weekly meal planner, a pantry, an automatic shopping list and 8,000 old recipes you can search by what you have.'],
     ['garden', 'Garden', 'What to plant now from your frost dates, a plant guide, a bed planner that warns about bad neighbours, and a harvest log.'],
     ['lab', 'Lab', 'The periodic table plus simulators for projectiles, pendulums, orbits and circuits.'],

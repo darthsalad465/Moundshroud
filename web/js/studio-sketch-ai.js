@@ -194,14 +194,14 @@
 
   async function models() {
     const r = await (await fetch('/api/models')).json();
-    return (r.models || []).filter(m => !m.cloud && !/embed|nomic|bible|rerank/i.test(m.name)).map(m => m.name);
+    return A.ai.textPickerModels(r.models).filter(m => !/nomic|bible/i.test(m.name));
   }
   async function fillModels(sel) {
     let list = []; try { list = await models(); } catch (e) { }
-    if (!list.length) { sel.innerHTML = '<option value="">No AI model on this PC (is the AI engine running?)</option>'; return; }
-    let want = lsg('skai_model', ''); if (!list.includes(want)) { try { want = await A.ai.localModel(); } catch (e) { } }
-    if (!list.includes(want)) want = list.find(m => /qwen9b:|gemma12b:|qwen4b:/i.test(m)) || list[0];
-    sel.innerHTML = list.map(m => '<option value="' + esc(m) + '"' + (m === want ? ' selected' : '') + '>' + esc(m.replace(/:latest$/, '')) + '</option>').join('');
+    if (!list.length) { sel.innerHTML = '<option value="">No AI models available</option>'; return; }
+    let want = lsg('skai_model', ''); if (!list.some(m => m.name === want)) { try { want = await A.ai.localModel(); } catch (e) { } }
+    if (!list.some(m => m.name === want)) want = (list.find(m => /qwen9b:|gemma12b:|qwen4b:/i.test(m.name)) || list.find(m => !m.cloud))?.name || '';
+    sel.innerHTML = '<option value="">Choose a model</option>' + list.map(m => '<option value="' + esc(m.name) + '"' + (m.name === want ? ' selected' : '') + '>' + esc(A.modelOrder.label(m, { showWhere: true })) + '</option>').join('');
   }
 
   function open(view) {
@@ -209,7 +209,7 @@
     if (panel && panel.isConnected) { panel.style.display = ''; return; }
     panel = document.createElement('div'); panel.className = 'skai';
     panel.innerHTML = '<div class="h"><span>🤖 AI draws</span><button class="ib" data-k="x" title="Hide (drawing keeps going)">✕</button></div>' +
-      '<div><label>Model on this PC</label><select data-k="model"></select></div>' +
+      '<div><label>AI model</label><select data-k="model"></select></div>' +
       '<div><label>What should it draw?</label><textarea data-k="what" placeholder="a lighthouse on a cliff at sunset"></textarea></div>' +
       '<div class="row"><div style="flex:1"><label>Style</label><select data-k="style">' + Object.keys(STYLES).map(k => '<option value="' + k + '">' + STYLES[k].label + '</option>').join('') + '</select></div>' +
       '<div style="width:96px"><label>Speed</label><input type="range" data-k="speed" min="1" max="5" step="1" style="width:100%"></div></div>' +

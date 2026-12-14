@@ -10,6 +10,8 @@
     return /(?:^claude-|^free[-:]|(?:^|[-:])cloud$)/i.test(model);
   }
   const allowed = kind => { try { return ls.get('cl_ok_' + kind, '0') === '1'; } catch (e) { return false; } };
+  const textPickerModels = (models = []) => models.filter(m =>
+    m?.name && !/embed|rerank/i.test(m.name) && (!m.cloud || m.featuredOrder));
   let localCache = null;
   async function localModel() {
     if (localCache) return localCache;
@@ -51,7 +53,7 @@
   }
   const once = async (messages, opts) => stream(messages, null, null, opts);
   const refreshModels = () => A.chat && A.chat.loadModels && A.chat.loadModels();
-  A.ai = { stream, json, once, model, isCloud, allowed, localModel, refreshModels };
+  A.ai = { stream, json, once, model, isCloud, allowed, localModel, refreshModels, textPickerModels };
   if (A.on) A.on('default-model', () => { localCache = null; });
   /* remember the last model on this PC, so the private fallback uses the one you chose */
   document.addEventListener('change', e => { if (e.target && e.target.id === 'model' && !isCloud(e.target.value)) { try { ls.set('local_model', e.target.value); localCache = null; } catch (x) { } } });

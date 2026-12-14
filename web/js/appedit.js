@@ -32,7 +32,7 @@
       '<textarea id="aeta" data-code data-save="aesave" spellcheck="false" placeholder="Open a file on the left. Nothing here is saved until you press 💾 Save."></textarea>' +
       '<div class="small mute" id="aehint" style="margin-top:6px">Ctrl+S saves · Ctrl+F finds · Ctrl+H replaces · Ctrl+Shift+P opens the command palette · Ctrl+G goes to a line · Ctrl+W closes the tab · Ctrl+/ comments. A save that would break the JavaScript is refused and the reason is shown above.</div>' +
       '<div id="aestats"></div>' +
-      '<section class="ae-chat"><div class="row" style="padding:6px 9px;border-bottom:1px solid var(--line);gap:8px"><b>Local code helper</b><select id="aecmodel" aria-label="Local model" style="max-width:250px"><option value="">Loading local models…</option></select><span class="small mute" style="flex:1">Ask about this file; suggested code stays unsaved until you save.</span><button class="ib" id="aeclear">Clear</button></div><div class="ae-chatlog" id="aeclog" aria-live="polite"><div class="small mute">Open any file, choose a local model, and ask it to explain, debug, or revise the code.</div></div><div class="ae-chatbar"><textarea id="aecinput" rows="2" placeholder="Ask the local model to explain, debug, or revise the open file…"></textarea><button class="pri" id="aesend">Send</button></div></section></div></div>';
+      '<section class="ae-chat"><div class="row" style="padding:6px 9px;border-bottom:1px solid var(--line);gap:8px"><b>Code helper</b><select id="aecmodel" aria-label="AI model" style="max-width:250px"><option value="">Loading models…</option></select><span id="aecprivacy" class="small mute" style="flex:1">Suggestions stay unsaved until you save.</span><button class="ib" id="aeclear">Clear</button></div><div class="ae-chatlog" id="aeclog" aria-live="polite"><div class="small mute">Open any file, choose an AI model, and ask it to explain, debug, or revise the code.</div></div><div class="ae-chatbar"><textarea id="aecinput" rows="2" placeholder="Ask the model to explain, debug, or revise the open file…"></textarea><button class="pri" id="aesend">Send</button></div></section></div></div>';
     $('#aeq').addEventListener('input', e => { search = e.target.value.trim().toLowerCase(); drawFiles(); });
     $('#aechanged').onclick = changedFiles;
     $('#aereload').onclick = async () => { if (anyDirty() && !(await A.confirm('Discard the unsaved changes and reload the page?'))) return; location.reload(); };
@@ -217,25 +217,31 @@
 
   function renderChat() {
     const box = $('#aeclog'); if (!box) return;
-    box.innerHTML = chat.map((m, i) => '<div class="ae-chatmsg ' + (m.role === 'user' ? 'user' : '') + '"><b>' + (m.role === 'user' ? 'You' : 'Local model') + '</b><div>' + esc(m.content) + '</div>' + (m.role === 'assistant' && suggestions[i] ? '<button class="ib" data-apply="' + i + '">Apply code to open file (unsaved)</button>' : '') + '</div>').join('') || '<div class="small mute">Open a file and ask the local model to explain, debug, or revise it.</div>';
+    box.innerHTML = chat.map((m, i) => '<div class="ae-chatmsg ' + (m.role === 'user' ? 'user' : '') + '"><b>' + (m.role === 'user' ? 'You' : 'Assistant') + '</b><div>' + esc(m.content) + '</div>' + (m.role === 'assistant' && suggestions[i] ? '<button class="ib" data-apply="' + i + '">Apply code to open file (unsaved)</button>' : '') + '</div>').join('') || '<div class="small mute">Open a file and ask the model to explain, debug, or revise it.</div>';
     box.scrollTop = box.scrollHeight;
     box.onclick = e => { const b = e.target.closest('[data-apply]'); if (!b) return; const code = suggestions[+b.dataset.apply]; if (code == null || !curTab()) return; const ta = $('#aeta'); ta.value = code; ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); A.toast('Suggested code is in the editor, unsaved. Review it before saving.', 4500); };
   }
   async function loadLocalModels() {
     const r = await A.api('/api/models').catch(() => null), sel = $('#aecmodel'); if (!sel) return;
-    localModels = ((r && r.models) || []).filter(m => m && !m.cloud && m.name && m.name !== 'free-auto');
+    localModels = A.ai.textPickerModels(r?.models);
     const preferred = r && r.defaultModel;
-    sel.innerHTML = localModels.length ? localModels.map(m => '<option value="' + esc(m.name) + '"' + (m.name === preferred ? ' selected' : '') + '>' + esc(m.label || m.name) + '</option>').join('') : '<option value="">No local models found</option>';
+    sel.innerHTML = '<option value="">Choose a model</option>' + localModels.map(m =>
+      '<option value="' + esc(m.name) + '">' + esc(A.modelOrder.label(m, { showWhere: true })) + '</option>').join('');
+    sel.value = localModels.find(m => m.name === preferred && !m.cloud)?.name || localModels.find(m => !m.cloud)?.name || '';
+    const notice = $('#aecprivacy');
+    const updateNotice = () => { notice.textContent = A.ai.isCloud(sel.value) ? 'Sends the open file and chat to the model provider.' : 'Suggestions stay unsaved until you save.'; };
+    sel.onchange = updateNotice;
+    updateNotice();
   }
   async function sendChat() {
     const input = $('#aecinput'), ask = input.value.trim(), model = $('#aecmodel').value;
     if (!ask) return;
-    if (!model) return A.toast('Download or start a local Ollama model first.', 5000);
+    if (!model) return A.toast('Choose a model first.', 5000);
     const t = curTab();
     chat.push({ role: 'user', content: (t ? 'File: ' + t.id + '\n' : '') + ask }); input.value = ''; renderChat();
     const btn = $('#aesend'); btn.disabled = true; btn.textContent = '…';
     const context = t ? '\n\nCurrent file (' + t.id + '):\n```\n' + $('#aeta').value.slice(0, 50000) + '\n```' : '\n\nNo file is open. Ask what file to open before proposing edits.';
-    const system = 'You are the local coding helper inside Moundshroud Edit the app. Help debug, explain, and revise the currently open file. The user may open another file between messages; use the file path and contents in the latest prompt. If revising, return the complete replacement file in one fenced code block and explain key changes briefly. Never claim you saved or tested code. Do not ask the user to run destructive commands.' + context;
+    const system = 'You are the coding helper inside Moundshroud Edit the app. Help debug, explain, and revise the currently open file. The user may open another file between messages; use the file path and contents in the latest prompt. If revising, return the complete replacement file in one fenced code block and explain key changes briefly. Never claim you saved or tested code. Do not ask the user to run destructive commands.' + context;
     const messages = [{ role: 'system', content: system }, ...chat.slice(-12)];
     try {
       const r = await A.api('/api/chat', { model, messages, stream: false });
@@ -244,7 +250,7 @@
       const match = String(text).match(/```(?:[\w+-]+)?\s*\n([\s\S]*?)```/);
       chat.push({ role: 'assistant', content: String(text) });
       suggestions[chat.length - 1] = match ? match[1].replace(/\n$/, '') : null;
-    } catch (e) { chat.push({ role: 'assistant', content: 'I could not get a reply: ' + (e.message || 'Check that the local model is running.') }); }
+    } catch (e) { chat.push({ role: 'assistant', content: 'I could not get a reply: ' + (e.message || 'Check that the selected model is available.') }); }
     btn.disabled = false; btn.textContent = 'Send'; renderChat();
   }
 

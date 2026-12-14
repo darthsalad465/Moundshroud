@@ -1,0 +1,53 @@
+{
+ "built": "2026-12-09T20:57:10.035Z",
+ "lines": 100000,
+ "bytes": 842511,
+ "read": 308893,
+ "files": [
+  {
+   "source": "SecLists-master/Passwords/Common-Credentials/10k-most-common.txt",
+   "lines": 10002,
+   "added": 10001
+  },
+  {
+   "source": "SecLists-master/Passwords/Common-Credentials/2025-199_most_used_passwords.txt",
+   "lines": 200,
+   "added": 117
+  },
+  {
+   "source": "SecLists-master/Passwords/Common-Credentials/2024-197_most_used_passwords.txt",
+   "lines": 197,
+   "added": 34
+  },
+  {
+   "source": "SecLists-master/Passwords/Common-Credentials/2023-200_most_used_passwords.txt",
+   "lines": 200,
+   "added": 30
+  },
+  {
+   "source": "SecLists-master/Passwords/Common-Credentials/2020-200_most_used_passwords.txt",
+   "lines": 198,
+   "added": 30
+  },
+  {
+   "source": "SecLists-master/Passwords/Common-Credentials/500-worst-passwords.txt",
+   "lines": 500,
+   "added": 2
+  },
+  {
+   "source": "Top-common-passwords-main/Top-common-passwords.v1.txt",
+   "lines": 146,
+   "added": 123
+  },
+  {
+   "source": "Top-common-passwords-main/Top-common-passwords.v2.txt",
+   "lines": 200425,
+   "added": 1553
+  },
+  {
+   "source": "SecLists-master/Passwords/Common-Credentials/100k-most-used-passwords-NCSC.txt",
+   "lines": 97025,
+   "added": 88110
+  }
+ ]
+}

@@ -695,14 +695,20 @@ function readBudget(m) {
     });
   };
   /* ---------- models ---------- */
+  let modelLoadId = 0;
   async function loadModels(tries = 0, fromSettings = false) {
+    const requestId = ++modelLoadId;
+    const retry = () => setTimeout(() => {
+      if (requestId === modelLoadId) loadModels(tries + 1, fromSettings);
+    }, 2500);
     if (!fromSettings) $('status').textContent = tries ? 'starting the AI engine...' : 'connecting...';
     try {
       const r = await A.api('/api/models');
       const catalog = A.anyModel && await A.anyModel.list().catch(() => null);
+      if (requestId !== modelLoadId) return;
       const excluded = new Set((catalog?.models || []).filter(m => m.ollama && m.use !== 'talk').map(m => m.ollama));
       const chatModels = r.models.filter(m => !excluded.has(m.name) && !/^any:/i.test(m.name));
-      if (!chatModels.length) { if (tries < 8) { setTimeout(() => loadModels(tries + 1), 2500); return; } $('model').innerHTML = '<option>(no model)</option>'; $('status').textContent = 'AI engine not available'; return; }
+      if (!chatModels.length) { if (tries < 8) { retry(); return; } $('model').innerHTML = '<option>(no model)</option>'; $('status').textContent = 'AI engine not available'; return; }
       const def = A.modelOrder ? A.modelOrder.sync(r.defaultModel) : '';
       const list = A.modelOrder ? A.modelOrder.sort(chatModels, def) : chatModels;
       const saved = ls.get('model', ''), pref = list.map(m => m.name);
@@ -713,27 +719,35 @@ function readBudget(m) {
         if (m.cloud || !m.size) return '';
         const gb = m.size / 1073741824;
         if (hw.vramGB && gb <= hw.vramGB * .92) return ' · ⚡ fast';
+        /* Moundshroud Server splits a large model across graphics memory, RAM and the SSD, so it still runs */
+        if (m.runtime) return hw.ramGB && gb <= (hw.vramGB || 0) + hw.ramGB * .7 ? ' · 🧩 GPU + RAM' : ' · 💾 GPU + RAM + SSD';
         if (hw.ramGB && gb <= hw.ramGB * .7) return ' · 🐢 in RAM';
         return ' · ⚠ too big';
       };
       const online = m => !!m.cloud || /(?:^|[-:])cloud$/i.test(m.name);
-      const opt = m => '<option value="' + esc(m.name) + '" data-online="' + online(m) + '" data-ollama="' + (!online(m) && !m.openset && !/^(?:lms|gguf):/.test(m.name)) + '">' + esc(A.modelOrder ? A.modelOrder.label(m, { defaultModel: def }) : (m.cloud ? (m.label || m.name) : m.name.replace(/:latest$/, '') + (m.size ? ' · ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''))) + fit(m) + '</option>';
+      const opt = m => '<option value="' + esc(m.name) + '" data-online="' + online(m) + '" data-ollama="' + (!online(m) && !m.openset && !m.runtime && !/^(?:lms|gguf|runtime):/.test(m.name)) + '">' + esc(A.modelOrder ? A.modelOrder.label(m, { defaultModel: def }) : (m.cloud ? (m.label || m.name) : m.name.replace(/:latest$/, '') + (m.size ? ' · ' + (m.size / 1073741824).toFixed(1) + ' GB' : ''))) + fit(m) + '</option>';
       const isCopy = m => !m.cloud && /-agent(-\d+k)?(:|$)/i.test(m.name);
       const main = list.filter(m => !isCopy(m) && !m.freeCatalog), copies = list.filter(isCopy);
       const featured = list.filter(m => m.featuredOrder).sort((a, b) => a.featuredOrder - b.featuredOrder);
       const free = list.filter(m => m.freeCatalog && !m.featuredOrder);
       const group = (label, entries) => entries.length ? '<optgroup label="' + esc(label) + '">' + entries.map(opt).join('') + '</optgroup>' : '';
-      $('model').innerHTML = featured.length || copies.length || free.length
-        ? group('Featured free models', featured) + group('Models', main) + group('Agent tab copies', copies) + group('Other free online models', free)
+      const offlineFeatured = r.offlineFeaturedModels || [];
+      const featuredGroup = offlineFeatured.length
+        ? '<optgroup label="Featured free models · Offline Lockdown" disabled>' +
+          offlineFeatured.map(m => '<option disabled>' + esc(m.label || m.name) + '</option>').join('') + '</optgroup>'
+        : group('Featured free models', featured);
+      $('model').innerHTML = featuredGroup || copies.length || free.length
+        ? featuredGroup + group('Models', main) + group('Agent tab copies', copies) + group('Other free online models', free)
         : main.map(opt).join('');
-      $('model').title = 'The AI model that answers in Chat. Models are ordered largest first unless you choose a default in Settings.' + (hw.vramGB ? ' ⚡ fast = fits in the graphics memory (' + hw.vramGB + ' GB), 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.' : ' 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.');
+      $('model').title = 'The AI model that answers in Chat. Models are ordered largest first unless you choose a default in Settings.' + (hw.vramGB ? ' ⚡ fast = fits in the graphics memory (' + hw.vramGB + ' GB), 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.' : ' 🐢 in RAM = works but slower, ⚠ too big = more memory than this PC has.') + ' 🧩 and 💾 = Moundshroud Server splits it across graphics memory, RAM and the SSD: slower, but it runs.';
       const defHit = def && list.find(m => A.modelOrder && A.modelOrder.matches(m, def));
-      const biggestLocal = main.find(m => !online(m)) || list.find(m => !online(m));
+      /* the first pick is never a runtime model: a 30 GB model loading by itself would make Chat look frozen */
+      const biggestLocal = main.find(m => !online(m) && !m.runtime) || list.find(m => !online(m) && !m.runtime) || list.find(m => !online(m));
       const pick = defHit ? defHit.name : ((!fromSettings && pref.includes(saved)) ? saved : ((biggestLocal && biggestLocal.name) || pref[0]));
       $('model').value = pick;
       if (fromSettings && pick) ls.set('model', pick);
       $('status').textContent = 'ready'; warm(); cloudBanner();
-    } catch (e) { if (tries < 8) setTimeout(() => loadModels(tries + 1), 2500); }
+    } catch (e) { if (requestId === modelLoadId && tries < 8) retry(); }
   }
   const warm = () => { if (model() && model() !== '(no model)') A.api('/api/warm', { model: model() }); };
   $('model').onchange = () => { ls.set('model', model()); warm(); cloudBanner(); };

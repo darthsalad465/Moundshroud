@@ -727,6 +727,14 @@
     const select = el('model');
     if (!select) return;
     select.replaceChildren(...(localModels.length ? localModels.map(model => new Option(model, model)) : [new Option('No local Ollama model available', '')]));
+    const hosted = (data.models || []).filter(model => model.featuredOrder).concat(data.offlineFeaturedModels || []);
+    if (hosted.length) {
+      const group = document.createElement('optgroup');
+      group.label = 'Online models · this workspace uses local AI';
+      group.disabled = true;
+      group.append(...hosted.map(model => new Option(model.label, model.name)));
+      select.append(group);
+    }
     select.value = chosenModel;
     el('ask').disabled = !chosenModel || Boolean(modelRequest);
     changeProfile();

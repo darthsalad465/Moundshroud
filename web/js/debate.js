@@ -57,7 +57,7 @@
     if (!D) {
       const ms = A.modelOrder ? A.modelOrder.sort(MODELS || []) : (MODELS || []);
       const opt = sel => ms.map(m => '<option value="' + esc(m.name) + '"' + (m.name === sel ? ' selected' : '') + '>' + esc(A.modelOrder ? A.modelOrder.label(m) : m.label) + '</option>').join('');
-      const picks = ms.filter(m => !m.cloud || (A.modelOrder && A.modelOrder.isDefault(m)));
+      const picks = ms.filter(m => !m.cloud || m.featuredOrder || (A.modelOrder && A.modelOrder.isDefault(m)));
       let past = []; try { past = await A.api('/api/kv?name=debates'); } catch (e) { } if (!Array.isArray(past)) past = [];
       b.innerHTML = '<div class="card"><b>The motion</b><div class="olsug" style="margin-top:6px">' + TOPICS.slice(0, 12).map(t => '<button class="chip" data-t="' + esc(t) + '">' + esc(t) + '</button>').join('') + '</div>' +
         '<div class="row" style="gap:6px;margin-top:8px"><input id="dbt" placeholder="Type your own motion, e.g. Robots should pay taxes" style="flex:1"><button class="ib" data-a="rt" title="A random motion">🎲 Random topic</button></div></div>' +

@@ -408,6 +408,8 @@
         if (!r.ok) throw new Error('Restart Moundshroud once to activate App Offline Lockdown.');
         const d = await r.json();
         await load();
+        A.chat?.loadModels();
+        A.emit('model-availability', d.appOffline);
         if (onPrivacyRefresh) onPrivacyRefresh();
         A.toast(want ? '🛡️ App Offline Lockdown ON — zero external traffic can leave Moundshroud.' : 'App Offline Lockdown OFF — normal settings restored.', 5000);
       } catch (err) {

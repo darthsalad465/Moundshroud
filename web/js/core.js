@@ -432,7 +432,10 @@ A.modelOrder = (() => {
     try { localStorage.removeItem('agentmodel'); localStorage.removeItem('bible_model'); } catch (e) { }
     ['cmp_ai_model', 'gm_model', 'gd_model'].forEach(k => ls.set(k, ''));
     /* following Chat means the chat keeps the model it has: only a real model becomes the default everywhere */
-    if (v && v !== LAST) { ls.set('model', v); if (!/^claude-|free-auto|free-agent/i.test(v)) ls.set('local_model', v); }
+    if (v && v !== LAST) {
+      ls.set('model', v);
+      if (!(A.ai?.isCloud(v) ?? /^(?:claude-|free[-:])/i.test(v))) ls.set('local_model', v);
+    }
     try { await A.api('/api/default-model', { model: v }); } catch (e) { }
     A.emit('default-model', v);
     return v;
@@ -464,7 +467,8 @@ A.modelOrder = (() => {
   const label = (m, opts) => {
     opts = opts || {};
     const cloud = !!(m && (m.cloud || m.free));
-    let txt = cloud ? (m.label || m.name || '') : bare(m && m.name);
+    /* a Moundshroud Server model carries its own label: "Qwen4-35B-A3B-GGUF:Q2_K · Moundshroud Server" */
+    let txt = cloud || (m && m.runtime && m.label) ? (m.label || m.name || '') : bare(m && m.name);
     if (!cloud && m && m.size) txt += ' · ' + gb(m.size);
     if (opts.custom && m && m.custom) txt += ' (yours)';
     if (opts.showWhere) txt += cloud ? ' (online)' : ' (on this PC)';

@@ -62,6 +62,7 @@ async function check(ok) {
     localModelName: async () => 'fixture-local',
     ollamaChat: localReply, ollamaTry: async () => ({ started: false, error: 'Selected model failed.' }),
     openaiBridge: { handles: () => false }, openset: { handles: () => false },
+    runtime: { handles: model => model.startsWith('runtime:') },
     effortSettings: async (model, input) => ({ model, value: input?.value }),
     cloud: {
       cfg: () => config, set() {}, ready: Promise.resolve(),
@@ -101,6 +102,9 @@ async function check(ok) {
   const streamedPool = await request({ model: 'free-auto', messages: msg, stream: true });
   config = { provider: 'fixture' };
   const noKey = await request({ model: 'provider-model', messages: msg });
+  const runtime = await request({ model: 'runtime:qwen', messages: msg }, 'surface=main');
+  ok('chat routing: Runtime selections stay local when a cloud provider is selected',
+    runtime.route === 'ollama' && runtime.input.model === 'runtime:qwen');
   ok('chat routing: the free pool retains local fallback and non-streaming no-key providers return their reply',
     pool.input.model === 'fixture-local' && streamedPool.input.model === 'fixture-local' && noKey.data.message.content === 'fixture');
 

@@ -186,7 +186,9 @@
       if (!d || !d.teams) { $('swmsg').innerHTML = '<span class="bad">Moundshroud could not load the teams.</span>'; return; }
       D = d;
       if (A.modelOrder && typeof d.defaultModel === 'string') A.modelOrder.sync(d.defaultModel);
-      if (!d.ollama) $('swmsg').textContent = 'Ollama is not running yet. Open the Agent tab once and it starts.';
+      if (!d.ollama) $('swmsg').textContent = (d.models || []).some(model => model.featuredOrder)
+        ? 'Hosted steps use Claude Code. Start Ollama to use local models.'
+        : 'Ollama is not running yet. Open the Agent tab once and it starts.';
       redraw(); watch();
       if (A.on) A.on('default-model', () => { if (alive && b.isConnected && D) redraw(); });
     })();
